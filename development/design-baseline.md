@@ -6,7 +6,7 @@ The library favors exact readings, stable source colors, quiet structure and com
 
 ## Geometry and sources
 
-- Line and area connect supplied samples with straight segments. Bucket samples sit at interval centers. Explicit NULL/missing runs remain gaps. Preserve stack/baseline policy; styling never adds steps, smoothing or extrapolation.
+- Line and area connect supplied samples with straight segments. Bucket samples sit at interval centers. Explicit NULL/missing runs remain gaps. Preserve stack/baseline policy; styling never adds steps, smoothing or extrapolation. Grouped semantic axis series (log levels, HTTP status classes, gRPC status codes and status words) order calmly outward from zero on each side of a signed stack (bottom to top for positive values: `trace → debug → success/2xx → info/3xx → warning/4xx → error/5xx → critical → unknown/NULL`, retaining semantic rank for explicit color overrides) across bars, areas, legends and tooltips, while distribution charts keep value-descending order.
 - Values in readings come from the supplied source, not interpolated coordinates or cumulative stack heights. Keep zero, NULL and absent observations distinct.
 - Trace intervals retain timestamps, parentage and durations. Profiles retain source order and self/inclusive weights. Zero-width sources remain reachable without invented area.
 - Label fitting, viewport culling and pixel alignment never change source identity or event ownership. Exact values remain available when marks or labels are too small.
@@ -27,7 +27,7 @@ Exported HTML acts as a document host around this headless view. It shows author
 
 ## Color and state
 
-Ten categorical families have paired fill/line and light/dark values. Status/severity colors keep fixed meanings, including during error/warning inspection. Preserve identity under visibility and inspection changes for the chosen strategy. Hover keeps source hues; persistent selection uses neutral paint.
+Ten categorical families have paired fill/line and light/dark values. Status/severity colors keep fixed meanings, including during error/warning inspection (`--color-chart-semantic-warning` uses bright gold `#f2bd24` light / `#f5c438` dark with `#c58b06` / `#f8d05a` line roles). Preserve identity under visibility and inspection changes for the chosen strategy. Hover keeps source hues; persistent selection uses neutral paint.
 
 Brand blue identifies actions, keyboard focus and controlled ranges. Hover, pin/selection, reading lock, keyboard focus and range are independent states. Another source remains hoverable while a source is pinned. Leaving hover restores base paint and keeps persistent state. Local hover/pin takes precedence over passive linked highlights.
 

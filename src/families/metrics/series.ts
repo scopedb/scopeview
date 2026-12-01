@@ -3,8 +3,9 @@ import {
   effectiveColorStrategy,
   resolveAutoSemanticFamily,
   type SemanticFamily,
+  semanticFamily,
   semanticPaint,
-  semanticFamily
+  semanticSortRank
 } from '../../theme/colors.js';
 import { type ChartDataset, type ChartColumn, chartColumn, chartValue } from './dataset.js';
 import { type ChartMapping, fieldRef } from './spec.js';
@@ -91,7 +92,8 @@ function seriesInfoFromSums(
   strategy: ChartColorStrategy,
   field: string | undefined,
   singleMetric: boolean,
-  precomputedAutoFamily?: SemanticFamily | null
+  precomputedAutoFamily?: SemanticFamily | null,
+  orderSemantic = false
 ): SeriesInfo[] {
   const autoFamily =
     strategy === 'auto'
@@ -116,7 +118,7 @@ function seriesInfoFromSums(
         )
       : [];
   const ranks = new Map(ranking.map(([name], index) => [name, index]));
-  return [...sums].map(([name, sum]) => ({
+  const items = [...sums].map(([name, sum]) => ({
     name,
     sum,
     ...(colorOverrides?.has(name)
@@ -131,6 +133,12 @@ function seriesInfoFromSums(
                 : seriesColor(identity(name))
           ))
   }));
+  if (orderSemantic && mode === 'semantic') {
+    const rankOf = (name: string) =>
+      semanticSortRank(name === 'NULL' ? null : unquoteGroupSeriesName(name), paintFamily);
+    items.sort((left, right) => rankOf(left.name) - rankOf(right.name));
+  }
+  return items;
 }
 
 /** The explicitly mapped category, including categorical axes with one measure. */
@@ -180,7 +188,9 @@ function seriesContext(
       mapping.kind === 'axis'
         ? mapping.y.length === 1
         : mapping.kind === 'scatter' ||
-            (mapping.kind === 'aggregate' && mapping.values.length === 1)
+            (mapping.kind === 'aggregate' && mapping.values.length === 1),
+      undefined,
+      Boolean(dimension && mapping.kind === 'axis')
     );
   return { dimension, fromSums };
 }

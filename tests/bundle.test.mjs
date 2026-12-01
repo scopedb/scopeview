@@ -50,7 +50,7 @@ for (const [entry, limit] of Object.entries({
   'chart/treemap': 28,
   trace: 21,
   flame: 20,
-  headless: 40
+  headless: 41
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
