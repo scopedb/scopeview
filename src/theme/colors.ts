@@ -127,10 +127,10 @@ function isConsensusHttpToken(normalized: string): boolean {
   if (!/^[1-5]\d\d$/.test(normalized)) return false;
   const c = Number(normalized);
   return (
-    (c >= 101 && c <= 103) ||
+    (c >= 100 && c <= 103) ||
     (c >= 200 && c <= 208) ||
     c === 226 ||
-    (c >= 301 && c <= 304) ||
+    (c >= 300 && c <= 304) ||
     c === 307 ||
     c === 308 ||
     (c >= 400 && c <= 418) ||

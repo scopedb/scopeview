@@ -392,6 +392,11 @@ describe('chart color strategies', () => {
         (item) => item.color
       )
     ).toEqual(['success', 'error', 'success', 'error'].map(color));
+    expect(
+      buildSeriesInfo(dataset('outcome', ['OK', 'failed', '100', '300']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'error', 'info', 'info'].map(color));
 
     const grpcPairs = [
       ['0', 'OK', 'success'],
