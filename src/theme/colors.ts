@@ -275,7 +275,7 @@ export function semanticSortRank(value: string | null, family: SemanticFamily | 
     const c = +n;
     return ROLE_RANK[GRPC_CODE_ROLE[GRPC_CODES[c]]] + c;
   }
-  if (family !== 'level' && /^[1-5](?:\d\d|xx)$/.test(n)) {
+  if (family !== 'level' && family !== 'grpc' && /^[1-5](?:\d\d|xx)$/.test(n)) {
     return (n[0] === '1' ? 1500 : +n[0] * 1000) + (n[1] === 'x' ? 99 : +n.slice(1));
   }
   const u = unwrapSemanticToken(n);

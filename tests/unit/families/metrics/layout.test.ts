@@ -302,6 +302,49 @@ describe('native chart layout contracts', () => {
     expect(m.marks[0].kind === 'path' && m.marks[0].d.match(/A/g)).toHaveLength(4);
     expect(layout(doc, new Set(['api', 'worker'])).marks).toEqual([]);
   });
+
+  it('stacks semantic severity bars calm-to-severe from bottom to top even when source order differs', () => {
+    const doc: ChartDocument = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'severity_text', data_type: 'string' },
+          { name: 'count', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-10-01T00:00:00Z', 'ERROR', '1'],
+          ['2026-10-01T00:00:00Z', 'INFO', '2'],
+          ['2026-10-01T00:00:00Z', 'WARN', '1']
+        ]
+      },
+      spec: {
+        visualization: 'bar',
+        encoding: {
+          x: { name: 'time', data_type: 'timestamp', occurrence: 0 },
+          y: [{ name: 'count', data_type: 'number', occurrence: 0 }],
+          series: { name: 'severity_text', data_type: 'string', occurrence: 0 }
+        }
+      }
+    };
+    const m = layout(doc);
+    const bars = m.marks.filter(
+      (mark): mark is Extract<(typeof m.marks)[number], { kind: 'rect' }> => mark.kind === 'rect'
+    );
+    expect(bars.map((bar) => bar.fill)).toEqual([
+      'var(--color-chart-semantic-info)',
+      'var(--color-chart-semantic-warning)',
+      'var(--color-chart-semantic-error)'
+    ]);
+    expect(m.interactions[0].tooltip.rows.map((row) => row.label)).toEqual([
+      'INFO',
+      'WARN',
+      'ERROR'
+    ]);
+    // Canvas y increases downward: INFO sits at the bottom (largest y), WARN in the middle, ERROR on top (smallest y).
+    expect(bars[0].y).toBeGreaterThan(bars[1].y);
+    expect(bars[1].y).toBeGreaterThan(bars[2].y);
+  });
 });
 
 describe('linear scales', () => {

@@ -135,9 +135,7 @@ function seriesInfoFromSums(
   }));
   if (orderSemantic && mode === 'semantic') {
     const rankOf = (name: string) =>
-      colorOverrides?.has(name)
-        ? 9000
-        : semanticSortRank(name === 'NULL' ? null : unquoteGroupSeriesName(name), paintFamily);
+      semanticSortRank(name === 'NULL' ? null : unquoteGroupSeriesName(name), paintFamily);
     items.sort((left, right) => rankOf(left.name) - rankOf(right.name));
   }
   return items;

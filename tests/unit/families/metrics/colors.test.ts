@@ -467,7 +467,15 @@ describe('chart color strategies', () => {
         mapping,
         new Map([['Other', 'var(--color-chart-semantic-unknown)']])
       ).map((item) => item.name)
-    ).toEqual(['TRACE', 'DEBUG', 'INFO', 'INFO2', 'WARN', 'ERROR', 'FATAL', 'NULL', 'Other']);
+    ).toEqual(['TRACE', 'DEBUG', 'INFO', 'INFO2', 'WARN', 'ERROR', 'FATAL', 'Other', 'NULL']);
+
+    const recolored = buildSeriesInfo(
+      groupedAxis('severity_text', ['ERROR', 'INFO', 'WARN']),
+      mapping,
+      new Map([['INFO', 'var(--color-chart-series-3)']])
+    );
+    expect(recolored.map((item) => item.name)).toEqual(['INFO', 'WARN', 'ERROR']);
+    expect(recolored[0].color).toBe('var(--color-chart-series-3)');
 
     expect(
       buildSeriesInfo(
@@ -487,10 +495,10 @@ describe('chart color strategies', () => {
 
     expect(
       buildSeriesInfo(
-        groupedAxis('rpc.grpc.status_code', ['13', '0', '5', '1', '14', '3']),
+        groupedAxis('rpc.grpc.status_code', ['13', '404', '0', '5', '1', '14', '3']),
         mapping
       ).map((item) => item.name)
-    ).toEqual(['0', '3', '5', '13', '14', '1']);
+    ).toEqual(['0', '3', '5', '13', '14', '404', '1']);
 
     expect(
       buildSeriesInfo(groupedAxis('tag', ['ERROR', 'INFO', 'WARN']), mapping).map(
