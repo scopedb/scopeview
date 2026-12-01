@@ -1,6 +1,8 @@
 import {
   type ChartColorStrategy,
   effectiveColorStrategy,
+  resolveAutoSemanticFamily,
+  type SemanticFamily,
   semanticPaint,
   semanticFamily
 } from '../../theme/colors.js';
@@ -60,15 +62,52 @@ function seriesPaint(color: string): Pick<SeriesInfo, 'color' | 'lineColor' | 'l
   };
 }
 
+function unquoteGroupSeriesName(name: string): string {
+  if (!name.startsWith('"')) return name;
+  try {
+    const parsed: unknown = JSON.parse(name);
+    return typeof parsed === 'string' ? parsed : name;
+  } catch {
+    return name;
+  }
+}
+
+function seriesSampleValues(
+  sums: ReadonlyMap<string, number>,
+  colorOverrides: ReadonlyMap<string, string> | undefined
+): (string | null)[] {
+  const samples: (string | null)[] = [];
+  for (const name of sums.keys()) {
+    if (colorOverrides?.has(name)) continue;
+    samples.push(name === 'NULL' ? null : unquoteGroupSeriesName(name));
+  }
+  return samples;
+}
+
 function seriesInfoFromSums(
   sums: Map<string, number>,
   colorOverrides: ReadonlyMap<string, string> | undefined,
   identity: (name: string) => string,
   strategy: ChartColorStrategy,
   field: string | undefined,
-  singleMetric: boolean
+  singleMetric: boolean,
+  precomputedAutoFamily?: SemanticFamily | null
 ): SeriesInfo[] {
-  const mode = effectiveColorStrategy(strategy, field, singleMetric);
+  const autoFamily =
+    strategy === 'auto'
+      ? precomputedAutoFamily !== undefined
+        ? precomputedAutoFamily
+        : resolveAutoSemanticFamily(field, seriesSampleValues(sums, colorOverrides))
+      : null;
+  const mode =
+    strategy === 'auto'
+      ? autoFamily
+        ? 'semantic'
+        : !field && singleMetric
+          ? 'theme'
+          : 'consistent'
+      : effectiveColorStrategy(strategy, field, singleMetric);
+  const paintFamily = strategy === 'auto' ? autoFamily : semanticFamily(field);
   const ranking =
     mode === 'ranked'
       ? [...sums].sort(
@@ -83,7 +122,7 @@ function seriesInfoFromSums(
     ...(colorOverrides?.has(name)
       ? seriesPaint(colorOverrides.get(name)!)
       : mode === 'semantic'
-        ? semanticPaint(name, semanticFamily(field))
+        ? semanticPaint(unquoteGroupSeriesName(name), paintFamily)
         : seriesPaint(
             mode === 'theme'
               ? CHART_PALETTE[0]
@@ -168,21 +207,28 @@ export function buildAxisSeriesInfo(
       }
   const series = fromSums(sums);
   const category = !dimension ? chartColorField(dataset, mapping) : undefined;
-  if (category && (strategy !== 'auto' || semanticFamily(category.field.name))) {
+  if (category) {
     const values = new Map<string, number>();
     for (const row of prepared.rows) {
       const name = groupSeriesName(row.x);
       values.set(name, (values.get(name) ?? 0) + row.y);
     }
-    const categories = seriesInfoFromSums(
-      values,
-      undefined,
-      (name) => JSON.stringify(['dimension', colorField(dataset, category.id), name]),
-      strategy,
-      category.field.name,
-      false
-    );
-    return series.map((item) => ({ ...item, categories }));
+    const autoFamily =
+      strategy === 'auto'
+        ? resolveAutoSemanticFamily(category.field.name, seriesSampleValues(values, undefined))
+        : null;
+    if (strategy !== 'auto' || autoFamily) {
+      const categories = seriesInfoFromSums(
+        values,
+        undefined,
+        (name) => JSON.stringify(['dimension', colorField(dataset, category.id), name]),
+        strategy,
+        category.field.name,
+        false,
+        autoFamily
+      );
+      return series.map((item) => ({ ...item, categories }));
+    }
   }
   return series;
 }
