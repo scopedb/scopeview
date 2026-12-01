@@ -379,15 +379,15 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#d49915",
-            "dark": "#da9f22"
+            "light": "#f2bd24",
+            "dark": "#f5c438"
           }
         },
         "line": {
           "type": "color",
           "value": {
-            "light": "#8e6500",
-            "dark": "#e2a72e"
+            "light": "#c58b06",
+            "dark": "#f8d05a"
           }
         }
       },

@@ -104,8 +104,9 @@ describe('chart color strategies', () => {
     });
     const mapping = { kind: 'axis' as const, x: id(0), y: [id(2)], groupBy: id(1) };
     const series = buildSeriesInfo(source, mapping);
-    expect(series.map((item) => item.name)).toEqual(['NULL', '""', '"NULL"', 'INFO']);
-    expect(series.slice(0, 3).map((item) => item.color)).toEqual([
+    expect(series.map((item) => item.name)).toEqual(['INFO', '"NULL"', '""', 'NULL']);
+    expect(series.map((item) => item.color)).toEqual([
+      color('info'),
       color('unknown'),
       color('unknown'),
       color('unknown')
@@ -436,5 +437,72 @@ describe('chart color strategies', () => {
         result.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
       ).toBe(true);
     }
+  });
+
+  it('orders grouped semantic axis series calm-to-severe while keeping distribution value-descending', () => {
+    const groupedAxis = (field: string, values: (string | null)[]) =>
+      buildChartDataset({
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: field, data_type: 'string' },
+          { name: 'count', data_type: 'number' }
+        ],
+        rows: values.map((v, i) => [`2026-10-01T00:0${i}:00Z`, v, String((i + 1) * 10)])
+      });
+    const mapping = { kind: 'axis' as const, x: id(0), y: [id(2)], groupBy: id(1) };
+
+    expect(
+      buildSeriesInfo(
+        groupedAxis('severity_text', [
+          'Other',
+          'FATAL',
+          'INFO2',
+          null,
+          'ERROR',
+          'INFO',
+          'WARN',
+          'DEBUG',
+          'TRACE'
+        ]),
+        mapping,
+        new Map([['Other', 'var(--color-chart-semantic-unknown)']])
+      ).map((item) => item.name)
+    ).toEqual(['TRACE', 'DEBUG', 'INFO', 'INFO2', 'WARN', 'ERROR', 'FATAL', 'NULL', 'Other']);
+
+    expect(
+      buildSeriesInfo(
+        groupedAxis('http.response.status_code', [
+          '503',
+          '404',
+          '200',
+          '304',
+          '101',
+          '400',
+          '201',
+          '500'
+        ]),
+        mapping
+      ).map((item) => item.name)
+    ).toEqual(['101', '200', '201', '304', '400', '404', '500', '503']);
+
+    expect(
+      buildSeriesInfo(
+        groupedAxis('rpc.grpc.status_code', ['13', '0', '5', '1', '14', '3']),
+        mapping
+      ).map((item) => item.name)
+    ).toEqual(['0', '3', '5', '13', '14', '1']);
+
+    expect(
+      buildSeriesInfo(groupedAxis('tag', ['ERROR', 'INFO', 'WARN']), mapping).map(
+        (item) => item.name
+      )
+    ).toEqual(['INFO', 'WARN', 'ERROR']);
+
+    expect(
+      buildSeriesInfo(
+        dataset('severity_text', ['ERROR', 'INFO', 'WARN'], ['100', '50', '25']),
+        distribution
+      ).map((item) => item.name)
+    ).toEqual(['ERROR', 'INFO', 'WARN']);
   });
 });

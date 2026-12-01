@@ -255,6 +255,33 @@ export function semanticPaint(value: string, family: SemanticFamily | null) {
   };
 }
 
+const ROLE_RANK: Record<SemanticRole, number> = {
+  trace: 0,
+  debug: 1000,
+  success: 2000,
+  info: 2500,
+  warning: 4000,
+  error: 5000,
+  critical: 6000,
+  unknown: 7000
+};
+
+/** Calm-to-severe sort rank for semantic series (bottom-to-top in stacked charts). */
+export function semanticSortRank(value: string | null, family: SemanticFamily | null): number {
+  if (value === null) return 8000;
+  const n = normalizeSemanticValue(value);
+  if (!n) return 7500;
+  if (family === 'grpc' && /^(?:1[0-6]|[0-9])$/.test(n)) {
+    const c = +n;
+    return ROLE_RANK[GRPC_CODE_ROLE[GRPC_CODES[c]]] + c;
+  }
+  if (family !== 'level' && /^[1-5](?:\d\d|xx)$/.test(n)) {
+    return (n[0] === '1' ? 1500 : +n[0] * 1000) + (n[1] === 'x' ? 99 : +n.slice(1));
+  }
+  const u = unwrapSemanticToken(n);
+  return ROLE_RANK[semanticRoleFor(n, family)] + (OTEL_LEVEL_RE.test(u) ? +u[u.length - 1] : 0);
+}
+
 export function effectiveColorStrategy(
   strategy: ChartColorStrategy,
   field: string | undefined,
