@@ -226,16 +226,17 @@ export function buildAxisSeriesInfo(
         }
       }
     }
-    const fallbackCategories = (baseColor: string) =>
-      [...values].map(([name, sum]) => ({
-        name,
-        sum,
-        ...seriesPaint(categoryOverrides?.get(name) ?? baseColor)
-      }));
+    const sparseOverrides = () =>
+      categoryOverrides
+        ? [...categoryOverrides].map(([name, override]) => ({
+            name,
+            sum: values.get(name) ?? 0,
+            ...seriesPaint(override)
+          }))
+        : undefined;
     if (metricOverride) {
-      return categoryOverrides
-        ? series.map((item) => ({ ...item, categories: fallbackCategories(metricOverride) }))
-        : series;
+      const categories = sparseOverrides();
+      return categories ? series.map((item) => ({ ...item, categories })) : series;
     }
     const autoFamily =
       strategy === 'auto'
@@ -257,7 +258,7 @@ export function buildAxisSeriesInfo(
       return series.map((item) => ({ ...item, categories }));
     }
     if (categoryOverrides) {
-      const categories = fallbackCategories(series[0]?.color ?? CHART_PALETTE[0]);
+      const categories = sparseOverrides();
       return series.map((item) => ({ ...item, categories }));
     }
   }

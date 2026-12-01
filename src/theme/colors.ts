@@ -69,7 +69,7 @@ const STATUS_ONLY_MEANINGS = /* @__PURE__ */ indexRoles({
 });
 
 /** Canonical gRPC numeric codes 0..16 mapped to severity initials. */
-const GRPC_CODES = 'suwwewwwwweweeeew';
+const GRPC_CODES = 'suewewwwwweweeeew';
 const GRPC_CODE_ROLE: Record<string, SemanticRole> = {
   s: 'success',
   u: 'unknown',
@@ -199,12 +199,14 @@ export function resolveAutoSemanticFamily(
 
   const distinct = new Set<string>();
   let hasSpecificHttp = false;
+  let hasStatusWord = false;
   for (const raw of values) {
     if (raw === null) continue;
     const normalized = normalizeSemanticValue(raw);
     if (!normalized) continue;
     distinct.add(normalized);
     if (!hasSpecificHttp && isSpecificHttpToken(normalized)) hasSpecificHttp = true;
+    if (!hasStatusWord && statusWordRole(unwrapSemanticToken(normalized))) hasStatusWord = true;
   }
   if (distinct.size < 2) return null;
 
@@ -216,9 +218,10 @@ export function resolveAutoSemanticFamily(
   for (const normalized of distinct) {
     const unwrapped = unwrapSemanticToken(normalized);
     if (levelRole(unwrapped)) levelHits += 1;
-    const isHttp = hasSpecificHttp && isConsensusHttpToken(normalized);
+    const consensusHttp = isConsensusHttpToken(normalized);
+    const isHttp = hasSpecificHttp && consensusHttp;
     if (isHttp) httpHits += 1;
-    if (statusWordRole(unwrapped) || isHttp) {
+    if (statusWordRole(unwrapped) || ((hasSpecificHttp || hasStatusWord) && consensusHttp)) {
       statusHits += 1;
       statusConcrete += 1;
     } else if (NEUTRAL_STATUS_RE.test(unwrapped)) {

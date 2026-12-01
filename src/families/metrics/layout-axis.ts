@@ -25,9 +25,17 @@ import {
 const transparent = 'none';
 const point = (value: number) => Number(value.toFixed(3));
 const xy = (x: number, y: number) => `${point(x)},${point(y)}`;
+const categoryPaintIndex = new WeakMap<SeriesInfo, Map<string, SeriesInfo>>();
 function color(series: SeriesInfo, position: string | number, line = false) {
-  const paint =
-    series.categories?.find((item) => item.name === groupSeriesName(position)) ?? series;
+  let paint: SeriesInfo = series;
+  if (series.categories) {
+    let index = categoryPaintIndex.get(series);
+    if (!index) {
+      index = new Map(series.categories.map((item) => [item.name, item]));
+      categoryPaintIndex.set(series, index);
+    }
+    paint = index.get(groupSeriesName(position)) ?? series;
+  }
   return (line ? paint.lineColor : paint.color) ?? paint.color;
 }
 function linePath(points: readonly Position[]) {

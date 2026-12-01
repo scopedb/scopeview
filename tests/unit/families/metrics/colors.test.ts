@@ -322,7 +322,10 @@ describe('chart color strategies', () => {
         ['ERROR', '#ff0000']
       ])
     );
-    expect(mixedOverride[0].categories?.map((item) => item.color)).toEqual(['#123456', '#ff0000']);
+    expect(mixedOverride[0].color).toBe('#123456');
+    expect(mixedOverride[0].categories?.map((item) => [item.name, item.color])).toEqual([
+      ['ERROR', '#ff0000']
+    ]);
 
     const customOverride = new Map([['custom', '#123456']]);
     const donutSeries = buildSeriesInfo(
@@ -344,15 +347,15 @@ describe('chart color strategies', () => {
       donutSeries.map((item) => item.color)
     );
 
+    const manyServices = Array.from({ length: 2_000 }, (_, i) => `svc-${i}`);
     const ordinaryOverride = buildSeriesInfo(
-      dataset('service', ['api', 'web']),
+      dataset('service', manyServices),
       axis,
-      new Map([['api', '#123456']])
+      new Map([['svc-0', '#123456']])
     );
-    expect(ordinaryOverride[0].categories?.map((item) => item.color)).toEqual([
-      '#123456',
-      CHART_PALETTE[0]
-    ]);
+    expect(ordinaryOverride[0].color).toBe(CHART_PALETTE[0]);
+    expect(ordinaryOverride[0].categories).toHaveLength(1);
+    expect(ordinaryOverride[0].categories?.[0]).toMatchObject({ name: 'svc-0', color: '#123456' });
   });
 
   it('keeps painted semantic colors stable before and after filtering on explicit semantic fields', () => {
@@ -385,16 +388,39 @@ describe('chart color strategies', () => {
     ).toEqual(['success', 'warning', 'error'].map(color));
 
     expect(
+      buildSeriesInfo(dataset('outcome', ['OK', 'failed', '200', '500']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'error', 'success', 'error'].map(color));
+
+    const grpcPairs = [
+      ['0', 'OK', 'success'],
+      ['1', 'CANCELLED', 'unknown'],
+      ['2', 'UNKNOWN', 'error'],
+      ['3', 'INVALID_ARGUMENT', 'warning'],
+      ['4', 'DEADLINE_EXCEEDED', 'error'],
+      ['5', 'NOT_FOUND', 'warning'],
+      ['6', 'ALREADY_EXISTS', 'warning'],
+      ['7', 'PERMISSION_DENIED', 'warning'],
+      ['8', 'RESOURCE_EXHAUSTED', 'warning'],
+      ['9', 'FAILED_PRECONDITION', 'warning'],
+      ['10', 'ABORTED', 'error'],
+      ['11', 'OUT_OF_RANGE', 'warning'],
+      ['12', 'UNIMPLEMENTED', 'error'],
+      ['13', 'INTERNAL', 'error'],
+      ['14', 'UNAVAILABLE', 'error'],
+      ['15', 'DATA_LOSS', 'error'],
+      ['16', 'UNAUTHENTICATED', 'warning']
+    ] as const;
+    for (const [code, name, expectedRole] of grpcPairs) {
+      expect(semanticPaint(code, 'grpc')).toEqual(semanticPaint(name, 'grpc'));
+      expect(semanticPaint(code, 'grpc').color).toBe(color(expectedRole));
+    }
+    expect(
       buildSeriesInfo(dataset('rpc.grpc.status_code', ['0', '1', '7', '14']), distribution).map(
         (item) => item.color
       )
     ).toEqual(['success', 'unknown', 'warning', 'error'].map(color));
-    expect(
-      buildSeriesInfo(
-        dataset('rpc.grpc.status_code', ['OK', 'PERMISSION_DENIED', 'UNAVAILABLE']),
-        distribution
-      ).map((item) => item.color)
-    ).toEqual(['success', 'warning', 'error'].map(color));
     expect(buildSeriesInfo(dataset('rpc.grpc.status_code', ['1']), distribution)[0].color).toBe(
       color('unknown')
     );
