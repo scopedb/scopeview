@@ -158,10 +158,18 @@ describe('chart color strategies', () => {
       'http.response.status_code',
       'HTTPStatusCode',
       'statusCode',
-      'grpc.status_code',
       'http_code'
     ]) {
       expect(semanticFamily(field)).toBe('http');
+    }
+    for (const field of [
+      'rpc.grpc.status_code',
+      'grpc.status_code',
+      'grpc_status',
+      'grpcStatusCode',
+      'grpc.code'
+    ]) {
+      expect(semanticFamily(field)).toBe('grpc');
     }
     for (const field of ['severity_number', 'service, status', 'relevel', 'status_id']) {
       expect(semanticFamily(field)).toBeNull();
@@ -295,5 +303,107 @@ describe('chart color strategies', () => {
     expect(
       metricSeries.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
     ).toBe(true);
+  });
+
+  it('honors explicit series and category overrides on categorical axes consistently with distribution charts', () => {
+    const metricOverride = buildSeriesInfo(
+      dataset('kind', ['INFO', 'ERROR']),
+      axis,
+      new Map([['count', '#123456']])
+    );
+    expect(metricOverride[0].color).toBe('#123456');
+    expect(metricOverride[0].categories).toBeUndefined();
+
+    const mixedOverride = buildSeriesInfo(
+      dataset('kind', ['INFO', 'ERROR']),
+      axis,
+      new Map([
+        ['count', '#123456'],
+        ['ERROR', '#ff0000']
+      ])
+    );
+    expect(mixedOverride[0].categories?.map((item) => item.color)).toEqual(['#123456', '#ff0000']);
+
+    const customOverride = new Map([['custom', '#123456']]);
+    const donutSeries = buildSeriesInfo(
+      dataset('kind', ['INFO', 'WARN', 'custom']),
+      distribution,
+      customOverride
+    );
+    const axisSeries = buildSeriesInfo(
+      dataset('kind', ['INFO', 'WARN', 'custom']),
+      axis,
+      customOverride
+    );
+    expect(donutSeries.map((item) => item.color)).toEqual([
+      color('info'),
+      color('warning'),
+      '#123456'
+    ]);
+    expect(axisSeries[0].categories?.map((item) => item.color)).toEqual(
+      donutSeries.map((item) => item.color)
+    );
+
+    const ordinaryOverride = buildSeriesInfo(
+      dataset('service', ['api', 'web']),
+      axis,
+      new Map([['api', '#123456']])
+    );
+    expect(ordinaryOverride[0].categories?.map((item) => item.color)).toEqual([
+      '#123456',
+      CHART_PALETTE[0]
+    ]);
+  });
+
+  it('keeps painted semantic colors stable before and after filtering on explicit semantic fields', () => {
+    for (const [allValues, filteredValue, expectedRole] of [
+      [['ERROR', 'ERROR4'], 'ERROR4', 'error'],
+      [['INFO', 'DEBUG'], 'DEBUG', 'debug'],
+      [['INFO', 'TRACE'], 'TRACE', 'trace']
+    ] as const) {
+      const before = buildSeriesInfo(dataset('status', [...allValues]), distribution);
+      const after = buildSeriesInfo(dataset('status', [filteredValue]), distribution);
+      expect(before[1].color).toBe(color(expectedRole));
+      expect(after[0].color).toBe(before[1].color);
+    }
+  });
+
+  it('rejects round numeric bucket cohorts while preserving mixed HTTP codes and explicit HTTP/gRPC fields', () => {
+    for (const buckets of [
+      ['100', '200', '300', '400', '500'],
+      ['200', '300', '400', '500'],
+      ['200', '400', '500'],
+      ['200', '500']
+    ]) {
+      expect(resolveAutoSemanticFamily('latency_bucket', buckets)).toBeNull();
+    }
+
+    expect(
+      buildSeriesInfo(dataset('http.status_code', ['200', '400', '500']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'warning', 'error'].map(color));
+
+    expect(
+      buildSeriesInfo(dataset('rpc.grpc.status_code', ['0', '1', '7', '14']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'unknown', 'warning', 'error'].map(color));
+    expect(
+      buildSeriesInfo(
+        dataset('rpc.grpc.status_code', ['OK', 'PERMISSION_DENIED', 'UNAVAILABLE']),
+        distribution
+      ).map((item) => item.color)
+    ).toEqual(['success', 'warning', 'error'].map(color));
+    expect(buildSeriesInfo(dataset('rpc.grpc.status_code', ['1']), distribution)[0].color).toBe(
+      color('unknown')
+    );
+
+    for (const field of ['retry_count', 'status', 'level']) {
+      const result = buildSeriesInfo(dataset(field, ['0', '7', '14']), distribution);
+      expect(
+        result.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
+      ).toBe(true);
+    }
   });
 });

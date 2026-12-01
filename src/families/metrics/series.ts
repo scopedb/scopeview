@@ -213,20 +213,51 @@ export function buildAxisSeriesInfo(
       const name = groupSeriesName(row.x);
       values.set(name, (values.get(name) ?? 0) + row.y);
     }
+    const metricOverride =
+      series.length === 1 && colorOverrides?.has(series[0].name)
+        ? colorOverrides.get(series[0].name)
+        : undefined;
+    let categoryOverrides: Map<string, string> | undefined;
+    if (colorOverrides?.size) {
+      for (const name of values.keys()) {
+        if (colorOverrides.has(name) && !(metricOverride && name === series[0].name)) {
+          if (!categoryOverrides) categoryOverrides = new Map();
+          categoryOverrides.set(name, colorOverrides.get(name)!);
+        }
+      }
+    }
+    const fallbackCategories = (baseColor: string) =>
+      [...values].map(([name, sum]) => ({
+        name,
+        sum,
+        ...seriesPaint(categoryOverrides?.get(name) ?? baseColor)
+      }));
+    if (metricOverride) {
+      return categoryOverrides
+        ? series.map((item) => ({ ...item, categories: fallbackCategories(metricOverride) }))
+        : series;
+    }
     const autoFamily =
       strategy === 'auto'
-        ? resolveAutoSemanticFamily(category.field.name, seriesSampleValues(values, undefined))
+        ? resolveAutoSemanticFamily(
+            category.field.name,
+            seriesSampleValues(values, categoryOverrides)
+          )
         : null;
     if (strategy !== 'auto' || autoFamily) {
       const categories = seriesInfoFromSums(
         values,
-        undefined,
+        categoryOverrides,
         (name) => JSON.stringify(['dimension', colorField(dataset, category.id), name]),
         strategy,
         category.field.name,
         false,
         autoFamily
       );
+      return series.map((item) => ({ ...item, categories }));
+    }
+    if (categoryOverrides) {
+      const categories = fallbackCategories(series[0]?.color ?? CHART_PALETTE[0]);
       return series.map((item) => ({ ...item, categories }));
     }
   }

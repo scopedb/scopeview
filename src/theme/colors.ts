@@ -1,9 +1,9 @@
 /** Host-only policy: deliberately separate from the user's field/chart configuration. */
 export type ChartColorStrategy = 'auto' | 'consistent' | 'ranked' | 'semantic';
 
-export type SemanticFamily = 'level' | 'status' | 'http';
+export type SemanticFamily = 'level' | 'status' | 'http' | 'grpc';
 
-/** Explicit standard field-name rules (Layer 1), including OpenTelemetry and HTTP conventions. */
+/** Explicit standard field-name rules (Layer 1), including OpenTelemetry, HTTP, and gRPC conventions. */
 export function semanticFamily(field: string | undefined): SemanticFamily | null {
   const key =
     field
@@ -13,6 +13,7 @@ export function semanticFamily(field: string | undefined): SemanticFamily | null
       .toLowerCase()
       .replace(/^@/, '')
       .replace(/[./-]+/g, '_') ?? '';
+  if (/(^|_)grpc_(status_code|status|code)$/.test(key)) return 'grpc';
   if (/(^|_)(status_code|http_code)$/.test(key)) return 'http';
   if (
     /(^|_)(level|loglevel|log_lvl|lvl|level_name|levelname|severity|severity_text|severity_name|sev)$/.test(
@@ -40,57 +41,47 @@ const SEMANTIC_PREFIX_RE = /^(?:status_code|status|log_level|severity|level)_(.+
 const OTEL_LEVEL_RE = /^(trace|debug|info|warn|error|fatal)[1-4]$/;
 const NEUTRAL_STATUS_RE = /^(?:unset|cancell?ed)$/;
 
-const LEVEL_MEANINGS: Record<string, ConcreteSemanticRole> = {
-  trace: 'trace',
-  verbose: 'trace',
+function indexRoles(
+  groups: Partial<Record<ConcreteSemanticRole, string>>
+): Record<string, ConcreteSemanticRole | undefined> {
+  const map: Record<string, ConcreteSemanticRole | undefined> = Object.create(null);
+  for (const [role, words] of Object.entries(groups)) {
+    for (const word of words.split(' ')) map[word] = role as ConcreteSemanticRole;
+  }
+  return map;
+}
+
+const LEVEL_MEANINGS = /* @__PURE__ */ indexRoles({
+  trace: 'trace verbose',
   debug: 'debug',
-  info: 'info',
-  informational: 'info',
-  information: 'info',
-  notice: 'info',
-  warn: 'warning',
-  warning: 'warning',
-  err: 'error',
-  error: 'error',
-  fatal: 'critical',
-  critical: 'critical',
-  crit: 'critical',
-  alert: 'critical',
-  emerg: 'critical',
-  emergency: 'critical',
-  panic: 'critical'
+  info: 'info informational information notice',
+  warning: 'warn warning',
+  error: 'err error',
+  critical: 'fatal critical crit alert emerg emergency panic'
+});
+
+const STATUS_ONLY_MEANINGS = /* @__PURE__ */ indexRoles({
+  info: 'running active started in_progress',
+  success: 'ok success successful succeeded pass passed healthy complete completed',
+  warning: 'pending degraded retrying throttled',
+  error:
+    'fail failed failure unhealthy timeout timed_out deadline_exceeded unavailable crashed rejected aborted'
+});
+
+/** Canonical gRPC numeric codes 0..16 mapped to severity initials. */
+const GRPC_CODES = 'suwwewwwwweweeeew';
+const GRPC_CODE_ROLE: Record<string, SemanticRole> = {
+  s: 'success',
+  u: 'unknown',
+  w: 'warning',
+  e: 'error'
 };
 
-const STATUS_ONLY_MEANINGS: Record<string, ConcreteSemanticRole> = {
-  running: 'info',
-  active: 'info',
-  started: 'info',
-  in_progress: 'info',
-  ok: 'success',
-  success: 'success',
-  successful: 'success',
-  succeeded: 'success',
-  pass: 'success',
-  passed: 'success',
-  healthy: 'success',
-  complete: 'success',
-  completed: 'success',
-  pending: 'warning',
-  degraded: 'warning',
-  retrying: 'warning',
-  throttled: 'warning',
-  fail: 'error',
-  failed: 'error',
-  failure: 'error',
-  unhealthy: 'error',
-  timeout: 'error',
-  timed_out: 'error',
-  deadline_exceeded: 'error',
-  unavailable: 'error',
-  crashed: 'error',
-  rejected: 'error',
-  aborted: 'error'
-};
+const GRPC_NAME_ROLES = /* @__PURE__ */ indexRoles({
+  warning:
+    'invalid_argument not_found already_exists permission_denied resource_exhausted failed_precondition out_of_range unauthenticated',
+  error: 'unknown unimplemented internal data_loss'
+});
 
 function normalizeSemanticValue(value: string): string {
   return value
@@ -105,34 +96,32 @@ function unwrapSemanticToken(normalized: string): string {
 }
 
 function levelRole(token: string): ConcreteSemanticRole | null {
-  const base = token.replace(OTEL_LEVEL_RE, '$1');
-  return Object.hasOwn(LEVEL_MEANINGS, base) ? LEVEL_MEANINGS[base] : null;
+  return LEVEL_MEANINGS[token.replace(OTEL_LEVEL_RE, '$1')] ?? null;
 }
 
 function statusWordRole(token: string): ConcreteSemanticRole | null {
-  if (Object.hasOwn(STATUS_ONLY_MEANINGS, token)) return STATUS_ONLY_MEANINGS[token];
-  if (Object.hasOwn(LEVEL_MEANINGS, token)) {
-    const role = LEVEL_MEANINGS[token];
-    return role === 'debug' || role === 'trace' ? null : role;
-  }
-  return null;
+  const role = STATUS_ONLY_MEANINGS[token] ?? LEVEL_MEANINGS[token];
+  return !role || role === 'debug' || role === 'trace' ? null : role;
 }
 
 function httpCodeRole(normalized: string): ConcreteSemanticRole | null {
-  if (/^[1-5](?:\d\d|xx)$/.test(normalized)) {
-    const first = normalized[0];
-    return first === '1' || first === '3'
-      ? 'info'
-      : first === '2'
-        ? 'success'
-        : first === '4'
-          ? 'warning'
-          : 'error';
-  }
-  return null;
+  if (!/^[1-5](?:\d\d|xx)$/.test(normalized)) return null;
+  const first = normalized[0];
+  return first === '1' || first === '3'
+    ? 'info'
+    : first === '2'
+      ? 'success'
+      : first === '4'
+        ? 'warning'
+        : 'error';
 }
 
-/** Standard HTTP status codes used for value-only consensus; omits round 100/300 bucket steps. */
+function grpcCodeRole(normalized: string): SemanticRole | null {
+  if (/^(?:1[0-6]|[0-9])$/.test(normalized)) return GRPC_CODE_ROLE[GRPC_CODES[Number(normalized)]];
+  return GRPC_NAME_ROLES[unwrapSemanticToken(normalized)] ?? null;
+}
+
+/** Standard HTTP status codes used for value-only consensus. */
 function isConsensusHttpToken(normalized: string): boolean {
   if (/^[1-5]xx$/.test(normalized)) return true;
   if (!/^[1-5]\d\d$/.test(normalized)) return false;
@@ -157,14 +146,29 @@ function isConsensusHttpToken(normalized: string): boolean {
   );
 }
 
-function matchesExplicitFamily(normalized: string, family: SemanticFamily): boolean {
-  const unwrapped = unwrapSemanticToken(normalized);
-  if (family === 'level') return (levelRole(unwrapped) ?? statusWordRole(unwrapped)) !== null;
+/** Distinguishes specific HTTP status tokens (e.g. 404, 2xx) from round numeric buckets (200/300/400/500). */
+function isSpecificHttpToken(normalized: string): boolean {
   return (
-    statusWordRole(unwrapped) !== null ||
-    NEUTRAL_STATUS_RE.test(unwrapped) ||
-    httpCodeRole(normalized) !== null
+    /^[1-5]xx$/.test(normalized) ||
+    (isConsensusHttpToken(normalized) && Number(normalized) % 100 !== 0)
   );
+}
+
+function semanticRoleFor(normalized: string, family: SemanticFamily | null): SemanticRole {
+  const unwrapped = unwrapSemanticToken(normalized);
+  let role: SemanticRole = levelRole(unwrapped) ?? statusWordRole(unwrapped) ?? 'unknown';
+  if (family === 'grpc') {
+    role = grpcCodeRole(normalized) ?? role;
+  } else if (family !== 'level') {
+    role = httpCodeRole(normalized) ?? role;
+  }
+  return role;
+}
+
+function matchesExplicitFamily(normalized: string, family: SemanticFamily): boolean {
+  if (semanticRoleFor(normalized, family) !== 'unknown') return true;
+  if (family === 'grpc' && grpcCodeRole(normalized) !== null) return true;
+  return family !== 'level' && NEUTRAL_STATUS_RE.test(unwrapSemanticToken(normalized));
 }
 
 /**
@@ -194,10 +198,13 @@ export function resolveAutoSemanticFamily(
   }
 
   const distinct = new Set<string>();
+  let hasSpecificHttp = false;
   for (const raw of values) {
     if (raw === null) continue;
     const normalized = normalizeSemanticValue(raw);
-    if (normalized) distinct.add(normalized);
+    if (!normalized) continue;
+    distinct.add(normalized);
+    if (!hasSpecificHttp && isSpecificHttpToken(normalized)) hasSpecificHttp = true;
   }
   if (distinct.size < 2) return null;
 
@@ -209,7 +216,7 @@ export function resolveAutoSemanticFamily(
   for (const normalized of distinct) {
     const unwrapped = unwrapSemanticToken(normalized);
     if (levelRole(unwrapped)) levelHits += 1;
-    const isHttp = isConsensusHttpToken(normalized);
+    const isHttp = hasSpecificHttp && isConsensusHttpToken(normalized);
     if (isHttp) httpHits += 1;
     if (statusWordRole(unwrapped) || isHttp) {
       statusHits += 1;
@@ -219,8 +226,7 @@ export function resolveAutoSemanticFamily(
     }
   }
 
-  const total = distinct.size;
-  const threshold = total * 3;
+  const threshold = distinct.size * 3;
   let best: SemanticFamily | null = null;
   let bestHits = 0;
   if (levelHits > 0 && levelHits * 4 >= threshold && levelHits > bestHits) {
@@ -238,15 +244,7 @@ export function resolveAutoSemanticFamily(
 }
 
 export function semanticPaint(value: string, family: SemanticFamily | null) {
-  const normalized = normalizeSemanticValue(value);
-  const unwrapped = unwrapSemanticToken(normalized);
-  let role: SemanticRole = levelRole(unwrapped) ?? statusWordRole(unwrapped) ?? 'unknown';
-  // Generic status fields often contain HTTP codes or 2xx–5xx classes. Bare levels
-  // (for example 1–5) have no universal severity convention and must remain neutral.
-  if (family !== 'level') {
-    const httpRole = httpCodeRole(normalized);
-    if (httpRole) role = httpRole;
-  }
+  const role = semanticRoleFor(normalizeSemanticValue(value), family);
   return {
     color: `var(--color-chart-semantic-${role})`,
     lineColor: `var(--color-chart-semantic-${role}-line)`,

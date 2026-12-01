@@ -43,8 +43,8 @@ const size = (output) =>
 for (const [entry, limit] of Object.entries({
   scalar: 4,
   chart: 34,
-  'chart/axis': 30,
-  'chart/scatter': 28,
+  'chart/axis': 31,
+  'chart/scatter': 29,
   'chart/donut': 28,
   'chart/top-list': 28,
   'chart/treemap': 28,
