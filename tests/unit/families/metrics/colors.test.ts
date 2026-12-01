@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { resultColumnId as id } from '../../../../src/data/result.js';
-import { semanticFamily, semanticPaint } from '../../../../src/theme/colors.js';
+import {
+  resolveAutoSemanticFamily,
+  semanticFamily,
+  semanticPaint
+} from '../../../../src/theme/colors.js';
 import { buildChartDataset } from '../../../../src/families/metrics/dataset.js';
 import { buildSeriesInfo, CHART_PALETTE } from '../../../../src/families/metrics/series.js';
 
@@ -132,5 +136,305 @@ describe('chart color strategies', () => {
       new Map([['ERROR', CHART_PALETTE[2]]])
     );
     expect(semantic.map((item) => item.color)).toEqual([CHART_PALETTE[2], color('info')]);
+  });
+
+  it('recognizes OpenTelemetry, camelCase, and HTTP field conventions and value variants', () => {
+    for (const field of [
+      'severity_text',
+      'severityText',
+      'otel.severity_text',
+      'attributes.severity_text',
+      'severity_name',
+      'level_name',
+      'levelname',
+      'logLevel',
+      'lvl',
+      'log_lvl',
+      'sev'
+    ]) {
+      expect(semanticFamily(field)).toBe('level');
+    }
+    for (const field of [
+      'http.response.status_code',
+      'HTTPStatusCode',
+      'statusCode',
+      'http_code'
+    ]) {
+      expect(semanticFamily(field)).toBe('http');
+    }
+    for (const field of [
+      'rpc.grpc.status_code',
+      'grpc.status_code',
+      'grpc_status',
+      'grpcStatusCode',
+      'grpc.code'
+    ]) {
+      expect(semanticFamily(field)).toBe('grpc');
+    }
+    for (const field of ['severity_number', 'service, status', 'relevel', 'status_id']) {
+      expect(semanticFamily(field)).toBeNull();
+    }
+
+    expect(buildSeriesInfo(dataset('severity_text', ['INFO']), distribution)[0].color).toBe(
+      color('info')
+    );
+
+    expect(semanticPaint('INFO2', 'level').color).toBe(color('info'));
+    expect(semanticPaint('WARN3', 'level').color).toBe(color('warning'));
+    expect(semanticPaint('ERROR4', 'level').color).toBe(color('error'));
+    expect(semanticPaint('FATAL2', 'level').color).toBe(color('critical'));
+    expect(semanticPaint('DEBUG2', 'level').color).toBe(color('debug'));
+    expect(semanticPaint('TRACE2', 'level')).toMatchObject({
+      color: color('trace'),
+      lineType: 'dashed'
+    });
+    expect(semanticPaint('LOG_LEVEL_WARN', 'level').color).toBe(color('warning'));
+    expect(semanticPaint('STATUS_CODE_OK', 'http').color).toBe(color('success'));
+    expect(semanticPaint('STATUS_CODE_ERROR', 'http').color).toBe(color('error'));
+    expect(semanticPaint('STATUS_CODE_UNSET', 'http').color).toBe(color('unknown'));
+    expect(semanticPaint('2xx', 'http').color).toBe(color('success'));
+    expect(semanticPaint('4XX', 'status').color).toBe(color('warning'));
+    expect(semanticPaint('5xx', 'http').color).toBe(color('error'));
+    expect(semanticPaint('2xx', 'level').color).toBe(color('unknown'));
+    expect(semanticPaint('timed out', 'status').color).toBe(color('error'));
+    expect(semanticPaint('in-progress', 'status').color).toBe(color('info'));
+  });
+
+  it('falls back to categorical colors when an explicit semantic field only holds non-semantic values', () => {
+    const businessStatus = buildSeriesInfo(
+      dataset('status', ['draft', 'published', 'archived']),
+      distribution
+    );
+    expect(businessStatus.every((item) => item.color !== color('unknown'))).toBe(true);
+    expect(
+      businessStatus.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
+    ).toBe(true);
+
+    const axisStatus = buildSeriesInfo(dataset('status', ['draft', 'published', 'archived']), axis);
+    expect(axisStatus[0].categories).toBeUndefined();
+    expect(axisStatus[0].color).toBe(CHART_PALETTE[0]);
+
+    const tiers = buildSeriesInfo(dataset('level', ['gold', 'silver', 'bronze']), distribution);
+    expect(tiers.every((item) => item.color !== color('unknown'))).toBe(true);
+
+    const forced = buildSeriesInfo(
+      dataset('status', ['draft', 'published']),
+      distribution,
+      undefined,
+      'semantic'
+    );
+    expect(forced.map((item) => item.color)).toEqual([color('unknown'), color('unknown')]);
+
+    expect(
+      buildSeriesInfo(dataset('status_code', ['STATUS_CODE_UNSET']), distribution)[0].color
+    ).toBe(color('unknown'));
+    expect(
+      buildSeriesInfo(dataset('severity_text', [null]), distribution, undefined, 'auto', true)[0]
+        .color
+    ).toBe(color('unknown'));
+  });
+
+  it('infers semantic palettes via cohort consensus on arbitrary fields without false positives', () => {
+    const customLevels = buildSeriesInfo(
+      dataset('kind', ['INFO', 'WARN', 'ERROR', 'AUDIT']),
+      distribution
+    );
+    expect(customLevels.map((item) => item.color)).toEqual(
+      ['info', 'warning', 'error', 'unknown'].map(color)
+    );
+
+    const axisCustomLevels = buildSeriesInfo(dataset('kind', ['INFO', 'WARN', 'ERROR']), axis);
+    expect(axisCustomLevels[0].categories?.map((item) => item.color)).toEqual(
+      ['info', 'warning', 'error'].map(color)
+    );
+
+    const withNullAndOther = buildSeriesInfo(
+      dataset('custom_col', ['INFO', 'WARN', 'ERROR', null, '', 'Other']),
+      distribution,
+      new Map([['Other', color('unknown')]]),
+      'auto',
+      true
+    );
+    expect(withNullAndOther.map((item) => item.color)).toEqual(
+      ['info', 'warning', 'error', 'unknown', 'unknown', 'unknown'].map(color)
+    );
+
+    expect(
+      buildSeriesInfo(dataset('response_code', ['200', '404', '500']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'warning', 'error'].map(color));
+    expect(
+      buildSeriesInfo(dataset('status_class', ['2xx', '4xx', '5xx']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'warning', 'error'].map(color));
+
+    expect(
+      buildSeriesInfo(
+        dataset('span_result', ['STATUS_CODE_OK', 'STATUS_CODE_UNSET']),
+        distribution
+      ).map((item) => item.color)
+    ).toEqual([color('success'), color('unknown')]);
+    expect(resolveAutoSemanticFamily('span_result', ['STATUS_CODE_UNSET', 'CANCELLED'])).toBeNull();
+
+    expect(resolveAutoSemanticFamily('service', ['api', 'worker', 'alert'])).toBeNull();
+    expect(resolveAutoSemanticFamily('service', ['ERROR'])).toBeNull();
+    expect(resolveAutoSemanticFamily('service', ['ERROR', ' error '])).toBeNull();
+    expect(resolveAutoSemanticFamily('packet_size', ['128', '256', '512'])).toBeNull();
+    expect(
+      resolveAutoSemanticFamily('latency_bucket', ['100', '200', '300', '400', '500'])
+    ).toBeNull();
+    expect(resolveAutoSemanticFamily(undefined, ['error', 'warning'])).toBeNull();
+
+    const metricOnly = buildChartDataset({
+      fields: [
+        { name: 'time', data_type: 'timestamp' },
+        { name: 'error', data_type: 'number' },
+        { name: 'warning', data_type: 'number' }
+      ],
+      rows: [['2026-09-15T00:00:00Z', '10', '4']]
+    });
+    const metricSeries = buildSeriesInfo(metricOnly, {
+      kind: 'axis',
+      x: id(0),
+      y: [id(1), id(2)]
+    });
+    expect(
+      metricSeries.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
+    ).toBe(true);
+  });
+
+  it('honors explicit series and category overrides on categorical axes consistently with distribution charts', () => {
+    const metricOverride = buildSeriesInfo(
+      dataset('kind', ['INFO', 'ERROR']),
+      axis,
+      new Map([['count', '#123456']])
+    );
+    expect(metricOverride[0].color).toBe('#123456');
+    expect(metricOverride[0].categories).toBeUndefined();
+
+    const mixedOverride = buildSeriesInfo(
+      dataset('kind', ['INFO', 'ERROR']),
+      axis,
+      new Map([
+        ['count', '#123456'],
+        ['ERROR', '#ff0000']
+      ])
+    );
+    expect(mixedOverride[0].color).toBe('#123456');
+    expect(mixedOverride[0].categories?.map((item) => [item.name, item.color])).toEqual([
+      ['ERROR', '#ff0000']
+    ]);
+
+    const customOverride = new Map([['custom', '#123456']]);
+    const donutSeries = buildSeriesInfo(
+      dataset('kind', ['INFO', 'WARN', 'custom']),
+      distribution,
+      customOverride
+    );
+    const axisSeries = buildSeriesInfo(
+      dataset('kind', ['INFO', 'WARN', 'custom']),
+      axis,
+      customOverride
+    );
+    expect(donutSeries.map((item) => item.color)).toEqual([
+      color('info'),
+      color('warning'),
+      '#123456'
+    ]);
+    expect(axisSeries[0].categories?.map((item) => item.color)).toEqual(
+      donutSeries.map((item) => item.color)
+    );
+
+    const manyServices = Array.from({ length: 2_000 }, (_, i) => `svc-${i}`);
+    const ordinaryOverride = buildSeriesInfo(
+      dataset('service', manyServices),
+      axis,
+      new Map([['svc-0', '#123456']])
+    );
+    expect(ordinaryOverride[0].color).toBe(CHART_PALETTE[0]);
+    expect(ordinaryOverride[0].categories).toHaveLength(1);
+    expect(ordinaryOverride[0].categories?.[0]).toMatchObject({ name: 'svc-0', color: '#123456' });
+  });
+
+  it('keeps painted semantic colors stable before and after filtering on explicit semantic fields', () => {
+    for (const [allValues, filteredValue, expectedRole] of [
+      [['ERROR', 'ERROR4'], 'ERROR4', 'error'],
+      [['INFO', 'DEBUG'], 'DEBUG', 'debug'],
+      [['INFO', 'TRACE'], 'TRACE', 'trace']
+    ] as const) {
+      const before = buildSeriesInfo(dataset('status', [...allValues]), distribution);
+      const after = buildSeriesInfo(dataset('status', [filteredValue]), distribution);
+      expect(before[1].color).toBe(color(expectedRole));
+      expect(after[0].color).toBe(before[1].color);
+    }
+  });
+
+  it('rejects round numeric bucket cohorts while preserving mixed HTTP codes and explicit HTTP/gRPC fields', () => {
+    for (const buckets of [
+      ['100', '200', '300', '400', '500'],
+      ['200', '300', '400', '500'],
+      ['200', '400', '500'],
+      ['200', '500']
+    ]) {
+      expect(resolveAutoSemanticFamily('latency_bucket', buckets)).toBeNull();
+    }
+
+    expect(
+      buildSeriesInfo(dataset('http.status_code', ['200', '400', '500']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'warning', 'error'].map(color));
+
+    expect(
+      buildSeriesInfo(dataset('outcome', ['OK', 'failed', '200', '500']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'error', 'success', 'error'].map(color));
+    expect(
+      buildSeriesInfo(dataset('outcome', ['OK', 'failed', '100', '300']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'error', 'info', 'info'].map(color));
+
+    const grpcPairs = [
+      ['0', 'OK', 'success'],
+      ['1', 'CANCELLED', 'unknown'],
+      ['2', 'UNKNOWN', 'error'],
+      ['3', 'INVALID_ARGUMENT', 'warning'],
+      ['4', 'DEADLINE_EXCEEDED', 'error'],
+      ['5', 'NOT_FOUND', 'warning'],
+      ['6', 'ALREADY_EXISTS', 'warning'],
+      ['7', 'PERMISSION_DENIED', 'warning'],
+      ['8', 'RESOURCE_EXHAUSTED', 'warning'],
+      ['9', 'FAILED_PRECONDITION', 'warning'],
+      ['10', 'ABORTED', 'error'],
+      ['11', 'OUT_OF_RANGE', 'warning'],
+      ['12', 'UNIMPLEMENTED', 'error'],
+      ['13', 'INTERNAL', 'error'],
+      ['14', 'UNAVAILABLE', 'error'],
+      ['15', 'DATA_LOSS', 'error'],
+      ['16', 'UNAUTHENTICATED', 'warning']
+    ] as const;
+    for (const [code, name, expectedRole] of grpcPairs) {
+      expect(semanticPaint(code, 'grpc')).toEqual(semanticPaint(name, 'grpc'));
+      expect(semanticPaint(code, 'grpc').color).toBe(color(expectedRole));
+    }
+    expect(
+      buildSeriesInfo(dataset('rpc.grpc.status_code', ['0', '1', '7', '14']), distribution).map(
+        (item) => item.color
+      )
+    ).toEqual(['success', 'unknown', 'warning', 'error'].map(color));
+    expect(buildSeriesInfo(dataset('rpc.grpc.status_code', ['1']), distribution)[0].color).toBe(
+      color('unknown')
+    );
+
+    for (const field of ['retry_count', 'status', 'level']) {
+      const result = buildSeriesInfo(dataset(field, ['0', '7', '14']), distribution);
+      expect(
+        result.every((item) => (CHART_PALETTE as readonly string[]).includes(item.color))
+      ).toBe(true);
+    }
   });
 });

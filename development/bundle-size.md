@@ -7,14 +7,15 @@ The tests verify that the root API runs without browser globals, unused imports 
 | Consumer                          | Maximum gzip |
 | --------------------------------- | -----------: |
 | Scalar                            | 4 KiB        |
-| Axis charts                       | 29 KiB       |
-| Scatter, donut, top-list, treemap | 27 KiB each  |
-| All metrics                       | 33 KiB       |
+| Axis charts                       | 31 KiB       |
+| Scatter                           | 29 KiB       |
+| Donut, top-list, treemap          | 28 KiB each  |
+| All metrics                       | 34 KiB       |
 | Trace                             | 21 KiB       |
 | Profile                           | 20 KiB       |
-| All-family standalone             | 39 KiB       |
+| All-family standalone             | 40 KiB       |
 | Initial report loader             | 2 KiB        |
 
-These limits exclude caller data and optional fonts. Font retention is checked separately. Platform archives also include a Node executable, so browser budgets do not describe their download sizes.
+These limits exclude caller data and optional fonts. Font retention is checked separately. Platform archives also include a Node executable, so browser budgets do not describe their download sizes. Metric and standalone budgets include ~1.2 KiB gzip for automatic OpenTelemetry, HTTP, gRPC, and cohort-consensus semantic palette matching with categorical axis override parity.
 
 The checks work in a shallow clone or a source archive without requiring Git history. Change a limit only when the added capability justifies the download cost.
