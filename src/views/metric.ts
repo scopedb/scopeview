@@ -3,7 +3,7 @@ import type { CompiledChart } from '../families/metrics/document.js';
 import type { MetricLayout } from '../families/metrics/layout-common.js';
 import type { ResultRow } from '../data/result.js';
 import type { MetricInspectionContext } from '../core/inspection-context.js';
-import { scalarView, type ScalarValue } from './scalar.js';
+import type { aggregateView } from './scalar.js';
 import { View, type ViewOptions, type ChartView } from './view.js';
 import { interactionHosts } from './interactions.js';
 import { metricInspectionContext } from '../families/metrics/inspection-context.js';
@@ -15,7 +15,8 @@ export function createMetric(
   compiled: CompiledChart,
   layout: MetricLayout,
   compile: (document: unknown) => CompiledChart,
-  options: ViewOptions<ResultRow, MetricInspectionContext> = {}
+  options: ViewOptions<ResultRow, MetricInspectionContext>,
+  renderAggregate?: typeof aggregateView
 ) {
   options = parseViewOptions(options);
   let inner: ChartView;
@@ -23,21 +24,9 @@ export function createMetric(
   let revision = 0;
   let theme = options.theme ?? 'light';
   let rendered = compiled;
-  const scalarValues = (value: CompiledChart): ScalarValue[] => {
-    const mapping = value.config.mapping;
-    if (mapping.kind !== 'aggregate' || !value.document.data.rows.length) return [];
-    return mapping.values.map((id) => {
-      const column = value.dataset.columns.find((column) => column.id === id)!;
-      return {
-        value: value.document.data.rows[0][column.columnIndex],
-        label: column.label,
-        display: value.displays.get(id)
-      };
-    });
-  };
   const mount = () => {
-    if (compiled.config.mapping.kind === 'aggregate')
-      return scalarView(host, scalarValues(compiled), { theme });
+    if (renderAggregate && compiled.config.mapping.kind === 'aggregate')
+      return renderAggregate(host, compiled, { theme });
     const view = new View(
       host,
       { ...options, theme },
@@ -109,7 +98,7 @@ export function createMetric(
         view.status(compiled.document.data.rows.length ? null : 'No data');
         if (disposed || current !== revision) return;
         view.changed();
-      } else inner.update(scalarValues(compiled));
+      } else inner.update(compiled);
     }
   }
   bind();

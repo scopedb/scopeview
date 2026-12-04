@@ -4,6 +4,7 @@ import type { MetricLayout } from '../families/metrics/layout-common.js';
 import type { ResultRow } from '../data/result.js';
 import type { MetricInspectionContext } from '../core/inspection-context.js';
 import { createMetric } from './metric.js';
+import { aggregateView } from './scalar.js';
 import type { ViewOptions } from './view.js';
 import type { ReportView } from './host.js';
 
@@ -33,7 +34,14 @@ export async function createReportChart(
   const compiled = compileChart(document);
   const layout = await loadLayout(compiled);
   signal?.throwIfAborted();
-  const { view, replace } = createMetric(host, compiled, layout, compileChart, options);
+  const { view, replace } = createMetric(
+    host,
+    compiled,
+    layout,
+    compileChart,
+    options,
+    aggregateView
+  );
   let revision = 0;
   let disposed = false;
   const dispose = view.dispose.bind(view);

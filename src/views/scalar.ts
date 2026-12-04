@@ -1,4 +1,5 @@
 import { formatQuantity, type QuantityDisplay } from '../data/semantics.js';
+import type { CompiledChart } from '../families/metrics/document.js';
 import { node } from '../ui/dom.js';
 import { ViewHost, type ChartTheme, type ChartView } from './host.js';
 import styles from '../theme/scalar.css?inline';
@@ -58,13 +59,13 @@ function content(values: readonly ScalarValue[]) {
   });
 }
 
-/** Already validated values, shared by the scalar API and compiled metric documents. */
-export function scalarView(
+function scalarView<T>(
   host: HTMLElement,
-  value: readonly ScalarValue[],
-  options: { theme?: ChartTheme } = {}
+  value: T,
+  options: { theme?: ChartTheme },
+  valuesFor: (value: T) => readonly ScalarValue[]
 ) {
-  const children = content(value);
+  const children = content(valuesFor(value));
   const frame = new ViewHost(host, styles, tokens, options.theme);
   frame.element.classList.add('scopeview-scalar');
   frame.element.dataset.state = 'ready';
@@ -72,9 +73,10 @@ export function scalarView(
   values.append(...children);
   frame.root.append(values);
   return {
-    update(value: readonly ScalarValue[]) {
+    update(value: T) {
+      const next = valuesFor(value);
       frame.assertActive();
-      values.replaceChildren(...content(value));
+      values.replaceChildren(...content(next));
     },
     get theme() {
       return frame.theme;
@@ -87,6 +89,26 @@ export function scalarView(
   };
 }
 
+/** The full chart and report entries can render compiled aggregate documents as HTML. */
+export function aggregateView(
+  host: HTMLElement,
+  compiled: CompiledChart,
+  options: { theme?: ChartTheme }
+) {
+  return scalarView(host, compiled, options, (chart) => {
+    const mapping = chart.config.mapping;
+    if (mapping.kind !== 'aggregate' || !chart.document.data.rows.length) return [];
+    return mapping.values.map((id) => {
+      const column = chart.dataset.columns.find((column) => column.id === id)!;
+      return {
+        value: chart.document.data.rows[0][column.columnIndex],
+        label: column.label,
+        display: chart.displays.get(id)
+      };
+    });
+  });
+}
+
 /** Intrinsic-size HTML readings. No Canvas, layout compiler, observer or pointer runtime. */
 export function createScalar(
   host: HTMLElement,
@@ -94,9 +116,6 @@ export function createScalar(
   options: { theme?: ChartTheme } = {}
 ): ChartView {
   object(options, 'options', ['theme']);
-  const view: ChartView = scalarView(host, parseValues(value), options);
-  const update = view.update;
-  view.update = (value) => update(parseValues(value));
-  return view;
+  return scalarView(host, value, options, parseValues);
 }
 export type { ChartView, ChartTheme, ThemeConfig, ThemeMode } from './host.js';

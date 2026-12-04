@@ -8,7 +8,7 @@ import type { ChartView, ViewOptions } from './view.js';
 
 /** Fixed-type entries can omit the other layouts and the automatic download router. */
 export function chartFactory(
-  kind: ReturnType<typeof metricLayoutKind>,
+  kind: Exclude<ReturnType<typeof metricLayoutKind>, 'aggregate'>,
   layout: MetricLayout,
   compile: (document: unknown) => CompiledChart
 ) {

@@ -71,17 +71,23 @@ test('the root API executes without browser globals', async () => {
   assert.equal(typeof context.api.compileProfile, 'function');
 });
 
-test('unused imports vanish and a named scalar import costs no more than its subpath', async () => {
+function retainedPackageExports(output) {
+  const retained = new Map();
+  for (const chunk of output) {
+    if (chunk.type !== 'chunk') continue;
+    for (const [id, module] of Object.entries(chunk.modules)) {
+      if (id.includes('/node_modules/@scopedb/scopeview/dist/') && module.renderedLength > 0)
+        retained.set(id, new Set(module.renderedExports));
+    }
+  }
+  return retained;
+}
+
+test('unused imports vanish and both scalar import paths retain the same code', async () => {
   const unused = await consumer(
     "import { parseViewState } from '@scopedb/scopeview'; import '@scopedb/scopeview/scalar'; import { resolveTheme } from '@scopedb/scopeview/theme'; globalThis.marker = true;"
   );
-  for (const chunk of unused.filter((item) => item.type === 'chunk'))
-    assert.equal(
-      Object.entries(chunk.modules).some(
-        ([id, module]) => id.includes('/dist/') && module.renderedLength > 0
-      ),
-      false
-    );
+  assert.equal(retainedPackageExports(unused).size, 0);
   assert.equal(
     unused.some((item) => item.type === 'asset'),
     false
@@ -92,7 +98,10 @@ test('unused imports vanish and a named scalar import costs no more than its sub
   const direct = await consumer(
     "import { createScalar } from '@scopedb/scopeview/scalar'; globalThis.used = createScalar;"
   );
-  assert.equal(size(barrel), size(direct));
+  // Identifier names and declaration order can change gzip size for identical live exports.
+  const directExports = retainedPackageExports(direct);
+  assert.ok(directExports.size > 0);
+  assert.deepEqual(retainedPackageExports(barrel), directExports);
 });
 
 test('component definitions have no registration effect; a bare register import survives bundling', async () => {
