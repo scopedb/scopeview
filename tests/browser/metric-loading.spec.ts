@@ -91,7 +91,9 @@ test('fixed axis entry keeps other layouts out and rejects unsupported updates',
   await expect(tooltip).toContainText('9,007,199,254,740,993');
   expect(
     requests.filter((url) =>
-      /layout-(?:scatter|donut|top-list|treemap)|report-chart|viewport-controller/.test(url)
+      /layout-(?:scatter|donut|top-list|treemap)|report-chart|viewport-controller|\/views\/scalar\.ts/.test(
+        url
+      )
     )
   ).toEqual([]);
   await page.evaluate(() => window.metricLoading.view.dispose());
