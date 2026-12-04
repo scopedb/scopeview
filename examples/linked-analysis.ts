@@ -333,7 +333,7 @@ document.querySelector('#save')!.addEventListener('click', (event) => {
   feedback.textContent = 'View saved · pins, legends, windows and collapsed nodes';
 });
 document.querySelector('#restore')!.addEventListener('click', () => {
-  if (!saved || saved.version !== 1) return;
+  if (saved?.version !== 1) return;
   restoreAnalysis(saved);
   bindRanges();
   showLinks();

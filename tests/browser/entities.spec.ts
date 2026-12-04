@@ -24,7 +24,7 @@ async function point(page: Page, host: string, key: string) {
   await settleRendering(page);
   const scene = await geometry(page, host),
     mark = scene.marks.find((mark) => mark.kind === 'rect' && mark.key === key);
-  if (!mark || mark.kind !== 'rect') throw new Error(`Missing mark ${key}`);
+  if (mark?.kind !== 'rect') throw new Error(`Missing mark ${key}`);
   // Keep off text and inside the plot when the row is clipped at the viewport edge.
   return {
     x: scene.frame.x + mark.x + mark.width / 2,
