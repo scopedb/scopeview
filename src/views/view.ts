@@ -193,11 +193,26 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       renderPreview(this.#tooltip, target, series);
       const bounds = this.canvas.getBoundingClientRect();
       const anchor = this.#position ?? this.runtime.anchor(target);
+      const model = this.runtime.model;
+      const cellRect =
+        model?.emphasis === 'matrix' ? model.interactionByKey.get(target.key)?.hitRect : undefined;
+      const avoid = cellRect
+        ? {
+            x: bounds.left + cellRect.x,
+            y: bounds.top + cellRect.y,
+            width: cellRect.width,
+            height: cellRect.height
+          }
+        : undefined;
       if (anchor)
-        positionInspection(this.#tooltip, {
-          x: bounds.left + anchor.x,
-          y: bounds.top + anchor.y
-        });
+        positionInspection(
+          this.#tooltip,
+          {
+            x: bounds.left + anchor.x,
+            y: bounds.top + anchor.y
+          },
+          avoid
+        );
       else hideInspection(this.#tooltip);
     }
     this.#report(batch);

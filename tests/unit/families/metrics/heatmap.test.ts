@@ -183,7 +183,8 @@ describe('2D Matrix Heatmap (heatmap)', () => {
     // (Meepo, Archon) = explicit NULL -> dashed missing cell + em-dash, retains source row!
     const nullCell = rectByKey('cell:2:1');
     expect(nullCell.fill).toBe('var(--color-chart-heatmap-missing-fill)');
-    expect(nullCell.dash).toEqual([3, 3]);
+    expect(nullCell.dash).toEqual([4, 3]);
+    expect(nullCell.strokeWidth).toBe(1.25);
     expect(textByKey('cell:2:1')?.text).toBe('\u2014');
     const nullInteraction = scene.interactionByKey.get('cell:2:1')!;
     expect(nullInteraction.sources).toHaveLength(1);
@@ -193,18 +194,26 @@ describe('2D Matrix Heatmap (heatmap)', () => {
     // (Meepo, Immortal) = absent (x, y) pair -> dashed missing cell + em-dash, empty sources!
     const absentCell = rectByKey('cell:2:2');
     expect(absentCell.fill).toBe('var(--color-chart-heatmap-missing-fill)');
-    expect(absentCell.dash).toEqual([3, 3]);
+    expect(absentCell.dash).toEqual([4, 3]);
+    expect(absentCell.strokeWidth).toBe(1.25);
     expect(textByKey('cell:2:2')?.text).toBe('\u2014');
     const absentInteraction = scene.interactionByKey.get('cell:2:2')!;
     expect(absentInteraction.sources).toHaveLength(0);
     expect(absentInteraction.tooltip.context).toBe('No data');
     expect(absentInteraction.tooltip.rows[0].value).toBe('No data');
 
-    // Color legend bar with gradient stops + Low sample & No data swatches
+    // Color legend bar with gradient stops + neutral hatched Low sample & dashed No data swatches
     const gradientBar = scene.marks.find(
       (m): m is Extract<SceneMark, { kind: 'rect' }> => m.kind === 'rect' && !!m.gradient?.length
     );
     expect(gradientBar?.gradient).toHaveLength(5);
+    const lowSampleSwatch = scene.marks.find(
+      (m): m is Extract<SceneMark, { kind: 'rect' }> =>
+        m.kind === 'rect' && !m.key && m.hatch === true
+    );
+    expect(lowSampleSwatch).toBeDefined();
+    expect(lowSampleSwatch!.fill).not.toContain('heatmap-div');
+    expect(lowSampleSwatch!.fill).not.toContain('heatmap-seq');
     const legendTexts = scene.marks
       .filter((m): m is Extract<SceneMark, { kind: 'text' }> => m.kind === 'text' && !m.key)
       .map((m) => m.text);

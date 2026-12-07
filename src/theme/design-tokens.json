@@ -1462,8 +1462,8 @@
       "seqLow": {
         "type": "color",
         "value": {
-          "light": "#edf4fc",
-          "dark": "#1f2c3d"
+          "light": "#dfeefc",
+          "dark": "#1c314b"
         },
         "css": "--color-chart-heatmap-seq-low"
       },
@@ -1502,8 +1502,8 @@
       "divMid": {
         "type": "color",
         "value": {
-          "light": "#f0f3f6",
-          "dark": "#27303c"
+          "light": "#e7ebf0",
+          "dark": "#2e3846"
         },
         "css": "--color-chart-heatmap-div-mid"
       },
@@ -1525,17 +1525,14 @@
       },
       "missingFill": {
         "type": "color",
-        "value": {
-          "light": "rgba(100, 116, 139, 0.06)",
-          "dark": "rgba(148, 163, 184, 0.06)"
-        },
+        "value": "transparent",
         "css": "--color-chart-heatmap-missing-fill"
       },
       "missingBorder": {
         "type": "color",
         "value": {
-          "light": "rgba(100, 116, 139, 0.36)",
-          "dark": "rgba(148, 163, 184, 0.38)"
+          "light": "rgba(71, 85, 105, 0.58)",
+          "dark": "rgba(148, 163, 184, 0.68)"
         },
         "css": "--color-chart-heatmap-missing-border"
       }

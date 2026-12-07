@@ -25,6 +25,8 @@ const DIV_STOPS = [
 
 const MISSING_FILL = 'var(--color-chart-heatmap-missing-fill)';
 const MISSING_BORDER = 'var(--color-chart-heatmap-missing-border)';
+const LOW_SAMPLE_SWATCH_FILL =
+  'color-mix(in srgb, var(--color-text-primary) 18%, var(--color-surface))';
 
 interface HeatmapEntry {
   value: number | null;
@@ -225,7 +227,7 @@ export const layoutHeatmap: MetricLayout = (
         height: cellH,
         fill,
         ...(isMissing
-          ? { stroke: MISSING_BORDER, strokeWidth: 1, dash: [3, 3] }
+          ? { stroke: MISSING_BORDER, strokeWidth: 1.25, dash: [4, 3] }
           : isLowSample
             ? { hatch: true }
             : {}),
@@ -392,7 +394,7 @@ export const layoutHeatmap: MetricLayout = (
     const legendTop = gridY + gridH + 12;
     const barH = 8;
     const tickY = legendTop + barH + Math.ceil(baseSize * 0.7) + 4;
-    const swatchW = 12;
+    const swatchW = 14;
     const swatchH = 10;
     const swatchY = legendTop - 1;
 
@@ -519,7 +521,7 @@ export const layoutHeatmap: MetricLayout = (
           y: swatchY,
           width: swatchW,
           height: swatchH,
-          fill: scaleMode === 'diverging' ? DIV_STOPS[3] : SEQ_STOPS[1],
+          fill: LOW_SAMPLE_SWATCH_FILL,
           hatch: true,
           stroke: 'var(--color-border)',
           strokeWidth: 1,
@@ -545,8 +547,8 @@ export const layoutHeatmap: MetricLayout = (
           height: swatchH,
           fill: MISSING_FILL,
           stroke: MISSING_BORDER,
-          strokeWidth: 1,
-          dash: [2, 2],
+          strokeWidth: 1.25,
+          dash: [3, 2],
           radius: 2
         });
         model.marks.push({

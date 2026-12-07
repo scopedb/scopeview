@@ -49,15 +49,17 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
 
   const result = await page.evaluate(async (doc) => {
     const heatmapEntry = '/src/chart-heatmap.ts';
+    const indexEntry = '/src/index.ts';
     const reportEntry = '/src/report.ts';
     const registerEntry = '/src/register.ts';
     const { createChart } = await import(heatmapEntry);
+    const { compileChart, layoutChart } = await import(indexEntry);
     const { createReport } = await import(reportEntry);
     await import(registerEntry);
 
     // 1. Headless /chart/heatmap entry in Light mode
     const host = document.createElement('div');
-    host.style.cssText = 'width:680px;height:300px;';
+    host.style.cssText = 'width:680px;height:300px;--scope-chart-height:300px;';
     document.body.append(host);
     const view = createChart(host, doc, { theme: 'light' });
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -65,7 +67,43 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
     const root = host.querySelector('.scopeview-view')!.shadowRoot!;
     const canvas = root.querySelector<HTMLCanvasElement>('canvas[data-layer="marks"]')!;
     const canvasWrap = root.querySelector<HTMLElement>('.canvas')!;
+    const plotSurface = root.querySelector<HTMLElement>('.plot')!;
     const tooltip = root.querySelector<HTMLElement>('.tooltip')!;
+
+    const rectsIntersect = (
+      a: { left: number; top: number; right: number; bottom: number },
+      b: { left: number; top: number; right: number; bottom: number }
+    ) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+
+    // Derive exact matrix cell geometry in client coordinates from the compiled layout
+    const ctx2d = canvas.getContext('2d')!;
+    ctx2d.font = `11px ${getComputedStyle(canvasWrap).fontFamily}`;
+    const measure = (text: string) => ctx2d.measureText(text).width;
+    const canvasBounds = canvasWrap.getBoundingClientRect();
+    const layoutScene = layoutChart(
+      compileChart(doc),
+      new Set(),
+      canvasBounds.width,
+      canvasBounds.height,
+      measure
+    );
+    const cellClientRects = (
+      layoutScene.interactions as {
+        key: string;
+        hitRect: { x: number; y: number; width: number; height: number };
+      }[]
+    ).map((item) => {
+      const r = item.hitRect;
+      return {
+        key: item.key,
+        left: canvasBounds.left + r.x,
+        top: canvasBounds.top + r.y,
+        right: canvasBounds.left + r.x + r.width,
+        bottom: canvasBounds.top + r.y + r.height,
+        cx: canvasBounds.left + r.x + r.width / 2,
+        cy: canvasBounds.top + r.y + r.height / 2
+      };
+    });
 
     const sampleRegion = (cx: number, cy: number, half = 12) => {
       const ctx = canvas.getContext('2d')!;
@@ -102,15 +140,23 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
       };
     };
 
-    // Keyboard step through every cell to collect tooltips and anchors
-    const readings: { title: string; text: string; hasWarningTone: boolean }[] = [];
+    // Keyboard step through every cell to collect tooltips and assert zero tooltip/cell overlap
+    const readings: {
+      title: string;
+      text: string;
+      hasWarningTone: boolean;
+      overlapsCell: boolean;
+    }[] = [];
     canvasWrap.focus();
     canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
     for (let i = 0; i < 9; i++) {
+      const tipRect = tooltip.getBoundingClientRect();
+      const cellRect = cellClientRects[i];
       readings.push({
         title: tooltip.querySelector('.tooltip-heading strong')?.textContent ?? '',
         text: tooltip.innerText,
-        hasWarningTone: !!tooltip.querySelector('[data-tone="warning"]')
+        hasWarningTone: !!tooltip.querySelector('[data-tone="warning"]'),
+        overlapsCell: tipRect.width === 0 || rectsIntersect(tipRect, cellRect)
       });
       if (i < 8)
         canvasWrap.dispatchEvent(
@@ -119,6 +165,30 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
     }
     canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const hiddenAfterEscape = tooltip.hidden;
+
+    // Pointer hover on top-right cell (Abaddon · Immortal) and top-left cell (Abaddon · Herald):
+    // hovered tooltip must sit cleanly outside the hovered cell's bounding box!
+    const hoverChecks: { title: string; overlapsCell: boolean; visible: boolean }[] = [];
+    for (const idx of [0, 2, 4, 8]) {
+      const cell = cellClientRects[idx];
+      plotSurface.dispatchEvent(
+        new PointerEvent('pointermove', {
+          clientX: cell.cx,
+          clientY: cell.cy,
+          pointerType: 'mouse',
+          bubbles: true
+        })
+      );
+      const tipRect = tooltip.getBoundingClientRect();
+      hoverChecks.push({
+        title: tooltip.querySelector('.tooltip-heading strong')?.textContent ?? '',
+        visible: !tooltip.hidden && tipRect.width > 0 && tipRect.height > 0,
+        overlapsCell: rectsIntersect(tipRect, cell)
+      });
+    }
+    plotSurface.dispatchEvent(
+      new PointerEvent('pointerleave', { pointerType: 'mouse', bubbles: true })
+    );
 
     // Sample Light theme pixels across high winrate (col 0 row 0), low-sample hatched (col 2 row 0),
     // zero cell (col 0 row 2), explicit NULL (col 1 row 2), and absent cell (col 2 row 2).
@@ -139,9 +209,58 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
       missing: sampleRegion(570, 215)
     };
 
+    // Also verify a full-width chart where hovering the right-edge cell (Abaddon · Immortal)
+    // must flip to the left (or below) without overlapping the cell at all.
+    const wideHost = document.createElement('div');
+    wideHost.style.cssText = 'width:calc(100vw - 16px);height:280px;--scope-chart-height:280px;';
+    document.body.append(wideHost);
+    const wideView = createChart(wideHost, doc, { theme: 'light' });
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const wideRoot = wideHost.querySelector('.scopeview-view')!.shadowRoot!;
+    const wideCanvasWrap = wideRoot.querySelector<HTMLElement>('.canvas')!;
+    const widePlot = wideRoot.querySelector<HTMLElement>('.plot')!;
+    const wideTooltip = wideRoot.querySelector<HTMLElement>('.tooltip')!;
+    const wideBounds = wideCanvasWrap.getBoundingClientRect();
+    const wideScene = layoutChart(
+      compileChart(doc),
+      new Set(),
+      wideBounds.width,
+      wideBounds.height,
+      measure
+    );
+    const rightEdgeItem = (
+      wideScene.interactions as {
+        key: string;
+        hitRect: { x: number; y: number; width: number; height: number };
+      }[]
+    )[2];
+    const rightEdgeCell = {
+      left: wideBounds.left + rightEdgeItem.hitRect.x,
+      top: wideBounds.top + rightEdgeItem.hitRect.y,
+      right: wideBounds.left + rightEdgeItem.hitRect.x + rightEdgeItem.hitRect.width,
+      bottom: wideBounds.top + rightEdgeItem.hitRect.y + rightEdgeItem.hitRect.height
+    };
+    widePlot.dispatchEvent(
+      new PointerEvent('pointermove', {
+        clientX: (rightEdgeCell.left + rightEdgeCell.right) / 2,
+        clientY: (rightEdgeCell.top + rightEdgeCell.bottom) / 2,
+        pointerType: 'mouse',
+        bubbles: true
+      })
+    );
+    const wideTipRect = wideTooltip.getBoundingClientRect();
+    const rightEdgeHoverCheck = {
+      title: wideTooltip.querySelector('.tooltip-heading strong')?.textContent ?? '',
+      visible: !wideTooltip.hidden && wideTipRect.width > 0 && wideTipRect.height > 0,
+      overlapsCell: rectsIntersect(wideTipRect, rightEdgeCell),
+      placedLeftOfCell: wideTipRect.right <= rightEdgeCell.left
+    };
+    wideView.dispose();
+    wideHost.remove();
+
     // 2. Lazy /report loader mounts sequential heatmap cleanly
     const reportHost = document.createElement('div');
-    reportHost.style.cssText = 'width:520px;height:240px;';
+    reportHost.style.cssText = 'width:520px;height:240px;--scope-chart-height:240px;';
     document.body.append(reportHost);
     const seqDoc = {
       version: 1,
@@ -185,6 +304,8 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
 
     return {
       readings,
+      hoverChecks,
+      rightEdgeHoverCheck,
       hiddenAfterEscape,
       lightPixels,
       darkPixels,
@@ -197,6 +318,15 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
 
   expect(result.readings).toHaveLength(9);
   expect(result.hiddenAfterEscape).toBe(true);
+  // Every cell's keyboard tooltip and pointer-hovered tooltip must never cover the active cell
+  expect(result.readings.every((r) => r.overlapsCell === false)).toBe(true);
+  expect(result.hoverChecks).toHaveLength(4);
+  expect(result.hoverChecks.every((h) => h.visible && h.overlapsCell === false)).toBe(true);
+  expect(result.hoverChecks[1].title).toBe('Abaddon · Immortal');
+  expect(result.rightEdgeHoverCheck.title).toBe('Abaddon · Immortal');
+  expect(result.rightEdgeHoverCheck.visible).toBe(true);
+  expect(result.rightEdgeHoverCheck.overlapsCell).toBe(false);
+  expect(result.rightEdgeHoverCheck.placedLeftOfCell).toBe(true);
   // High winrate cell
   expect(result.readings[0].title).toBe('Abaddon · Herald');
   expect(result.readings[0].text).toContain('56.4 %');
