@@ -273,4 +273,115 @@ describe('time-series gapIntervals parsing, layout, and hit-testing', () => {
     expect(extremePaths.every((m) => !m.d.includes('L'))).toBe(true);
     expect(extremeScene.marks.filter((m) => m.kind === 'circle')).toHaveLength(2);
   });
+
+  it('keeps multiple gaps inside one bucket disjoint and resolves each gap tooltip accurately', () => {
+    const min = (h: number, m: number) => Date.UTC(2026, 11, 7, h, m, 0);
+    const doc = timeDoc(
+      [
+        ['2026-12-07T01:00:00Z', '10'],
+        ['2026-12-07T02:00:00Z', '25'],
+        ['2026-12-07T03:00:00Z', '35']
+      ],
+      {
+        time: {
+          kind: 'buckets',
+          field: 'time',
+          intervalMs: 3_600_000,
+          coverage: 'complete',
+          window: { start: hour(1), end: hour(4) },
+          gapIntervals: [
+            { start: min(2, 10), end: min(2, 20), label: 'Gap 1' },
+            { start: min(2, 40), end: min(2, 50), label: 'Gap 2' }
+          ]
+        }
+      },
+      'bar'
+    );
+    const scene = layoutChart(compileChart(doc), new Set(), 640, 260, measure);
+    const gaps = scene.gaps!;
+    // 5 strictly disjoint bands: [02:00,02:10] omitted, [02:10,02:20] Gap 1, [02:20,02:40] omitted, [02:40,02:50] Gap 2, [02:50,03:00] omitted
+    expect(gaps.map((g) => [g.omitted ?? false, g.label])).toEqual([
+      [true, 'Omitted (overlaps gap)'],
+      [false, 'Gap 1'],
+      [true, 'Omitted (overlaps gap)'],
+      [false, 'Gap 2'],
+      [true, 'Omitted (overlaps gap)']
+    ]);
+    for (let i = 1; i < gaps.length; i++) {
+      expect(gaps[i].start).toBeGreaterThanOrEqual(gaps[i - 1].end);
+      expect(gaps[i].x).toBeGreaterThanOrEqual(gaps[i - 1].x + gaps[i - 1].width - 0.01);
+    }
+    // Hovering inside Gap 2 (02:45) must return Gap 2's own label, not Omitted.
+    const gap2 = gaps[3];
+    const hit2 = nearestInteraction(scene, {
+      x: gap2.x + gap2.width / 2,
+      y: gap2.y + gap2.height / 2
+    });
+    expect(hit2?.tooltip.title).toBe('Gap 2');
+  });
+
+  it('aligns omitted overhangs to actual non-UTC bucket boundaries and treats point-mode gap start as inclusive', () => {
+    // Non-UTC-aligned daily buckets starting at 16:00Z (UTC+8 midnight).
+    const dayStart0 = Date.UTC(2026, 11, 6, 16, 0, 0);
+    const dayStart1 = Date.UTC(2026, 11, 7, 16, 0, 0);
+    const dayStart2 = Date.UTC(2026, 11, 8, 16, 0, 0);
+    const dayMs = 86_400_000;
+    const gapStart = Date.UTC(2026, 11, 7, 20, 0, 0);
+    const gapEnd = Date.UTC(2026, 11, 7, 22, 0, 0);
+    const compiled = compileChart(
+      timeDoc(
+        [
+          ['2026-12-06T16:00:00Z', '10'],
+          ['2026-12-07T16:00:00Z', '20']
+        ],
+        undefined,
+        'bar'
+      )
+    );
+    const customModel = {
+      ...compiled,
+      axisModel: {
+        ...(compiled.axisModel as Extract<
+          NonNullable<typeof compiled.axisModel>,
+          { kind: 'time-series' }
+        >),
+        sampling: 'buckets' as const,
+        intervalMs: dayMs,
+        coverage: 'complete' as const,
+        window: { start: dayStart0, end: dayStart2 },
+        domain: { start: dayStart0, end: dayStart2, source: 'executed' as const },
+        gaps: [],
+        gapIntervals: [{ start: gapStart, end: gapEnd, label: 'Night outage' }]
+      }
+    };
+    const scene = layoutChart(customModel, new Set(), 640, 260, measure);
+    expect(scene.gaps!.map((g) => [g.omitted ?? false, g.start, g.end])).toEqual([
+      [true, dayStart1, gapStart],
+      [false, gapStart, gapEnd],
+      [true, gapEnd, dayStart2]
+    ]);
+
+    // Point mode: sample at exact gap.start is inclusive inside [start, end) and excluded.
+    const pointDoc = timeDoc(
+      [
+        ['2026-12-07T01:00:00Z', '10'],
+        ['2026-12-07T02:00:00Z', '20'],
+        ['2026-12-07T04:00:00Z', '30']
+      ],
+      {
+        time: {
+          kind: 'points',
+          field: 'time',
+          window: { start: hour(1), end: hour(4) },
+          gapIntervals: [{ start: hour(2), end: hour(4), label: 'Outage' }]
+        }
+      },
+      'line'
+    );
+    const pointScene = layoutChart(compileChart(pointDoc), new Set(), 640, 260, measure);
+    expect(pointScene.interactions.map((i) => i.key)).toEqual([
+      `time:${hour(1)}`,
+      `time:${hour(4)}`
+    ]);
+  });
 });

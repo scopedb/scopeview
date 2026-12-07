@@ -55,7 +55,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   const sampleInGap = (time: number) =>
     bucket
       ? declaredGaps.some((g) => time < g.end && time + bucket.intervalMs > g.start)
-      : declaredGaps.some((g) => time > g.start && time < g.end);
+      : declaredGaps.some((g) => time >= g.start && time < g.end);
   const crossesGap = (start: number, end: number) =>
     declaredGaps.some((g) => g.start < end && g.end > start);
   if (temporal)
@@ -164,6 +164,13 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     model.partial = { x: left, y: r.y, width: r.x + r.width - left, height: r.height };
   }
   if (declaredGaps.length && domain[0] < domain[1]) {
+    const clippedGaps = declaredGaps
+      .map((item) => ({
+        start: Math.max(item.start, domain[0]),
+        end: Math.min(item.end, domain[1]),
+        label: item.label?.length ? item.label : 'No data'
+      }))
+      .filter((item) => item.start < item.end);
     const gapBands: NonNullable<typeof model.gaps> = [];
     const addBand = (
       start: number,
@@ -204,42 +211,65 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
         }
       });
     };
-    for (const item of declaredGaps) {
-      const start = Math.max(item.start, domain[0]);
-      const end = Math.min(item.end, domain[1]);
-      if (start >= end) continue;
-      if (bucket) {
-        const bucketStart = Math.max(
-          domain[0],
-          Math.floor(start / bucket.intervalMs) * bucket.intervalMs
-        );
-        const bucketEnd = Math.min(
-          domain[1],
-          Math.ceil(end / bucket.intervalMs) * bucket.intervalMs
-        );
-        if (bucketStart < start)
-          addBand(
-            bucketStart,
-            start,
-            'Omitted (overlaps gap)',
-            true,
-            bucketStart,
-            bucketStart + bucket.intervalMs
-          );
-        addBand(start, end, item.label?.length ? item.label : 'No data');
-        if (end < bucketEnd)
-          addBand(
-            end,
-            bucketEnd,
-            'Omitted (overlaps gap)',
-            true,
-            bucketEnd - bucket.intervalMs,
-            bucketEnd
-          );
-      } else {
-        addBand(start, end, item.label?.length ? item.label : 'No data');
+    const pending: {
+      start: number;
+      end: number;
+      label: string;
+      omitted: boolean;
+      contextStart: number;
+      contextEnd: number;
+    }[] = [];
+    for (const g of clippedGaps) {
+      pending.push({
+        start: g.start,
+        end: g.end,
+        label: g.label,
+        omitted: false,
+        contextStart: g.start,
+        contextEnd: g.end
+      });
+    }
+    if (bucket && clippedGaps.length) {
+      // Derive omitted overhangs from actual bucket spans rather than assuming UTC epoch alignment.
+      const bucketStarts = new Set<number>();
+      for (const row of semantic.rows) bucketStarts.add(+row.x);
+      for (const p of bucketStarts) {
+        if (!clippedGaps.some((g) => p < g.end && p + bucket.intervalMs > g.start)) continue;
+        const bStart = Math.max(p, domain[0]);
+        const bEnd = Math.min(p + bucket.intervalMs, domain[1]);
+        if (bStart >= bEnd) continue;
+        // Subtract all declared gaps overlapping this bucket so omitted zones never shadow gap labels.
+        let cursor = bStart;
+        for (const g of clippedGaps) {
+          if (g.end <= cursor) continue;
+          if (g.start >= bEnd) break;
+          if (g.start > cursor) {
+            pending.push({
+              start: cursor,
+              end: g.start,
+              label: 'Omitted (overlaps gap)',
+              omitted: true,
+              contextStart: bStart,
+              contextEnd: bEnd
+            });
+          }
+          cursor = Math.max(cursor, Math.min(g.end, bEnd));
+        }
+        if (cursor < bEnd) {
+          pending.push({
+            start: cursor,
+            end: bEnd,
+            label: 'Omitted (overlaps gap)',
+            omitted: true,
+            contextStart: bStart,
+            contextEnd: bEnd
+          });
+        }
       }
     }
+    pending.sort((a, b) => a.start - b.start || a.end - b.end);
+    for (const item of pending)
+      addBand(item.start, item.end, item.label, item.omitted, item.contextStart, item.contextEnd);
     if (gapBands.length) model.gaps = gapBands;
   }
   const centerX = (p: number | string) => {
