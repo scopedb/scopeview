@@ -1,5 +1,9 @@
 import { fail, text } from './validation.js';
 import type { QuantityDisplay } from './semantics.js';
+import { ABSENCE_MISSING, ABSENCE_NULL } from './absence.js';
+
+/** Matches non-finite numeric text literals (NaN, ±Infinity, ±inf). */
+export const NON_FINITE_TEXT = /^[+-]?(?:nan|inf(?:inity)?)$/i;
 
 /** Real Unicode minus sign (U+2212) used across all negative numeric displays. */
 export const MINUS_SIGN = '\u2212';
@@ -79,8 +83,7 @@ function formatScaledNumber(
   suffix: string,
   locale: string
 ): string {
-  if (Number.isNaN(value)) return `NaN${suffix}`;
-  if (!Number.isFinite(value)) return `${value < 0 ? MINUS_SIGN : ''}\u221e${suffix}`;
+  if (!Number.isFinite(value)) return ABSENCE_MISSING;
   const f = fixed(locale, decimals);
   if (value === 0) return `${f.format(0)}${suffix}`;
   const sign = value < 0 ? MINUS_SIGN : '';
@@ -97,19 +100,14 @@ export function formatShare(
   locale = DEFAULT_LOCALE
 ): string {
   const loc = normalizedLocale(locale);
-  if (Number.isNaN(fraction)) return 'NaN';
+  if (!Number.isFinite(fraction)) return ABSENCE_MISSING;
   return formatScaledNumber(fraction * 100, decimals, '%', loc);
 }
 
 /** Place a decimal point without passing supplied digits through binary floating point. */
 function exactDecimal(raw: string, locale: string): string {
   const match = /^([+-]?)(?:(\d+)(?:\.(\d*))?|\.(\d+))(?:e([+-]?\d+))?$/i.exec(raw);
-  if (!match) {
-    if (raw === 'NaN') return 'NaN';
-    if (raw === 'Infinity' || raw === '+Infinity') return '\u221e';
-    if (raw === '-Infinity') return `${MINUS_SIGN}\u221e`;
-    return raw;
-  }
+  if (!match) return NON_FINITE_TEXT.test(raw) ? ABSENCE_MISSING : raw;
   const exponent = Number(match[5] ?? 0);
   if (!Number.isSafeInteger(exponent) || Math.abs(exponent) > 1000) {
     const sep = decimalSeparator(locale);
@@ -139,7 +137,7 @@ export function formatQuantity(
   display?: Omit<QuantityDisplay, 'field'>,
   locale = DEFAULT_LOCALE
 ): string {
-  if (raw === null) return 'NULL';
+  if (raw === null) return ABSENCE_NULL;
   const loc = normalizedLocale(locale);
   const trimmed = raw.trim();
   if (!display) {

@@ -5,7 +5,6 @@
   --color-text-secondary: light-dark(rgba(0, 0, 0, 0.6), #b6c0ce);
   --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.55), #929cab);
   --color-surface: light-dark(#ffffff, #1a2029);
-  --color-border: light-dark(rgba(0, 0, 0, 0.12), #465362);
   --color-chart-series-1-line: light-dark(#206cc4, #7cb6ff);
   --color-chart-series-2-line: light-dark(#007f71, #59c9b8);
   --color-chart-series-3-line: light-dark(#7c57ad, #c39dfa);
@@ -35,4 +34,6 @@
   --scope-chart-font-size-caption: calc(11px * var(--scope-chart-font-scale));
   --scope-chart-font-size-metric: calc(28px * var(--scope-chart-font-scale));
   --scope-chart-font-scale: 1;
+  --color-chart-absence-border: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  --scope-chart-dash-absence: 3 3;
 }

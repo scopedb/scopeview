@@ -108,8 +108,17 @@
   --color-chart-entity-label-dark: #17212e;
   --color-chart-entity-label-light: #f6f8fb;
   --scope-report-height: 240px;
-  --color-chart-gap-fill: light-dark(rgba(100, 116, 139, 0.14), rgba(148, 163, 184, 0.16));
-  --color-chart-gap-omitted-fill: light-dark(rgba(100, 116, 139, 0.08), rgba(148, 163, 184, 0.09));
-  --color-chart-gap-border: light-dark(rgba(100, 116, 139, 0.4), rgba(148, 163, 184, 0.44));
+  --color-chart-absence-gap: color-mix(in srgb, var(--color-text-primary) 11%, transparent);
+  --color-chart-absence-hatch: color-mix(in srgb, var(--color-text-primary) 16%, transparent);
+  --color-chart-absence-border: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
+  --color-chart-absence-partial: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
+  --color-chart-absence-omitted: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --scope-chart-dash-absence: 3 3;
+  --scope-chart-dash-context: 4 3;
+  --scope-chart-dash-series: 5 4;
+  --scope-chart-dash-guide: 2 3;
+  --color-chart-gap-fill: var(--color-chart-absence-gap);
+  --color-chart-gap-omitted-fill: var(--color-chart-absence-omitted);
+  --color-chart-gap-border: var(--color-chart-absence-border);
   --color-chart-annotation: color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface));
 }

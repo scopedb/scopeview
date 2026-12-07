@@ -1,6 +1,7 @@
 import { SceneHitIndex } from '../../core/hit-test.js';
 import { inspectionSeriesAt } from '../../core/inspection-series.js';
 import type { ChartScene, Inspect, Position, SceneMark } from '../../core/scene.js';
+import { dashSeries as tokenDashSeries } from '../../theme/visual-tokens.js';
 
 function scenePosition(
   root: HTMLElement | SVGSVGElement,
@@ -82,7 +83,7 @@ export class SceneInput<Source> {
       const path = this.path(mark);
       ctx.lineWidth = mark.strokeWidth ?? 2;
       ctx.lineJoin = 'round';
-      ctx.setLineDash(mark.dashed ? [5, 4] : []);
+      ctx.setLineDash(mark.dashed ? (tokenDashSeries as number[]) : []);
       return (
         (mark.fill !== 'none' && ctx.isPointInPath(path, p.x, p.y)) ||
         (!!mark.stroke && mark.stroke !== 'none' && ctx.isPointInStroke(path, p.x, p.y))

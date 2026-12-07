@@ -1,3 +1,4 @@
+import { ABSENCE_ARIA_MISSING, ABSENCE_EMPTY } from '../data/absence.js';
 import type { QuantityDisplay } from '../data/semantics.js';
 import { DEFAULT_LOCALE, formatQuantity, resolveLocale } from '../data/number-format.js';
 import { formatScalarDelta } from '../data/scalar-delta-format.js';
@@ -117,7 +118,7 @@ function parseValues(input: unknown): readonly ScalarValue[] {
 
 function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
   if (!values.length) {
-    const empty = node('span', 'value-label', 'No data');
+    const empty = node('span', 'value-label', ABSENCE_EMPTY);
     empty.setAttribute('role', 'status');
     return [empty];
   }
@@ -148,6 +149,9 @@ function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
         valueEl.append(glyphEl);
         row.role = 'group';
         row.ariaLabel = `${formattedDelta}${delta.label ? ` ${delta.label}` : ''} (${outcome === 'neutral' ? direction : `${direction}, ${outcome}`})`;
+      } else if (delta.value === null) {
+        row.role = 'group';
+        row.ariaLabel = `${ABSENCE_ARIA_MISSING}${delta.label ? ` ${delta.label}` : ''}`;
       }
       valueEl.append(formattedDelta);
       row.append(valueEl);

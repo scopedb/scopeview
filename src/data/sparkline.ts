@@ -1,7 +1,9 @@
+import { ABSENCE_ARIA_EMPTY_SPARKLINE } from './absence.js';
 import type { QuantityDisplay } from './semantics.js';
 import { DEFAULT_LOCALE, formatQuantity } from './number-format.js';
 import { boolean, fail, object, text } from './validation.js';
 import {
+  dashAbsence,
   ruleWidth,
   sparklineDotRadius,
   sparklineHeight,
@@ -45,8 +47,8 @@ export interface SparklineGeometry {
 
 /** Default series-identity stroke paint for sparklines (never outcome good/bad color). */
 export const DEFAULT_SPARKLINE_COLOR = 'var(--color-chart-series-1-line)';
-export const SPARKLINE_EMPTY_COLOR = 'var(--color-border)';
-export const SPARKLINE_EMPTY_DASH: readonly number[] = [2, 2];
+export const SPARKLINE_EMPTY_COLOR = 'var(--color-chart-absence-border)';
+export const SPARKLINE_EMPTY_DASH: readonly number[] = dashAbsence;
 export const MAX_SPARKLINE_POINTS = 10_000;
 export const MAX_ROW_SPARKLINE_POINTS = 500;
 
@@ -256,7 +258,7 @@ export function sparklineAriaLabel(
   locale = DEFAULT_LOCALE
 ): string {
   if (sparkline.label) return sparkline.label;
-  if (!geometry.pointCount || geometry.lastRaw === null) return 'trend, no data';
+  if (!geometry.pointCount || geometry.lastRaw === null) return ABSENCE_ARIA_EMPTY_SPARKLINE;
   return `trend, ${geometry.pointCount} ${geometry.pointCount === 1 ? 'point' : 'points'}, last ${formatQuantity(geometry.lastRaw, display, locale)}`;
 }
 

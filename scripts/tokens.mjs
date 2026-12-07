@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const types = new Set(['color', 'dimension', 'duration', 'number', 'fontFamily', 'shadow']);
+const types = new Set(['color', 'dimension', 'duration', 'number', 'fontFamily', 'shadow', 'dash']);
 const reference = /\{([\w.-]+)\}/g;
 
 /** ScopeView's versioned authoring format; no browser or runtime dependencies. */
@@ -43,6 +43,14 @@ export function compileTokens(document) {
       if (token.type !== 'number' || !Number.isFinite(value))
         throw new Error(`Invalid numeric token: ${path}`);
       return value;
+    }
+    if (Array.isArray(value) && token.type === 'dash') {
+      if (
+        value.length < 2 ||
+        !value.every((n) => typeof n === 'number' && Number.isFinite(n) && n > 0)
+      )
+        throw new Error(`Invalid dash pattern token: ${path}`);
+      return css ? value.join(' ') : value;
     }
     if (typeof value === 'object' && value !== null && token.type === 'color') {
       if (typeof value.light !== 'string' || typeof value.dark !== 'string')
@@ -89,10 +97,17 @@ export function compileTokens(document) {
       );
     }
     if (token.runtime) {
-      if (token.type !== 'dimension' && token.type !== 'number')
-        throw new Error(`Runtime constants require a number or dimension: ${path}`);
-      standalone.push(`export const ${token.runtime} = ${Number.parseFloat(resolved)};`);
-      if (!token.standalone) runtime.push(`  ${token.runtime}`);
+      if (token.type === 'dash') {
+        standalone.push(
+          `export const ${token.runtime}: readonly number[] = [${resolved.join(', ')}];`
+        );
+        if (!token.standalone) runtime.push(`  ${token.runtime}`);
+      } else {
+        if (token.type !== 'dimension' && token.type !== 'number')
+          throw new Error(`Runtime constants require a number, dimension, or dash: ${path}`);
+        standalone.push(`export const ${token.runtime} = ${Number.parseFloat(resolved)};`);
+        if (!token.standalone) runtime.push(`  ${token.runtime}`);
+      }
     }
   }
   return {

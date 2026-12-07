@@ -1,3 +1,4 @@
+import { ABSENCE_MISSING } from './absence.js';
 import {
   DEFAULT_LOCALE,
   formatQuantity,
@@ -24,16 +25,15 @@ function isPositiveNumber(raw: string): boolean {
 
 /** Format a numeric scalar KPI delta through ScopeView's unified number grammar. */
 export function formatScalarDelta(raw: string | null, options?: ScalarDeltaFormatOptions): string {
-  if (raw === null) return '—';
+  if (raw === null) return ABSENCE_MISSING;
   const loc = normalizedLocale(options?.locale ?? DEFAULT_LOCALE);
   if (options?.format === 'percent') {
     const n = Number(raw);
-    if (Number.isNaN(n)) return 'NaN';
-    if (!Number.isFinite(n)) return n < 0 ? `${MINUS_SIGN}\u221e%` : '+\u221e%';
+    if (!Number.isFinite(n)) return ABSENCE_MISSING;
     const formatted = formatShare(n, SHARE_DECIMALS, loc);
     return n > 0 ? `+${formatted}` : formatted;
   }
   const formatted = formatQuantity(raw, options?.display, loc);
-  if (formatted === 'NaN' || formatted.startsWith(MINUS_SIGN)) return formatted;
+  if (formatted === ABSENCE_MISSING || formatted.startsWith(MINUS_SIGN)) return formatted;
   return isPositiveNumber(raw) ? `+${formatted}` : formatted;
 }

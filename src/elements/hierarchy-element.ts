@@ -36,6 +36,13 @@ import {
   positionInspection,
   dockInspection
 } from '../ui/inspection.js';
+import {
+  ABSENCE_ARIA_MISSING,
+  ABSENCE_ARIA_NULL,
+  ABSENCE_EMPTY,
+  ABSENCE_LOADING,
+  ABSENCE_MISSING
+} from '../data/absence.js';
 import { formatInteger } from '../data/number-format.js';
 import { node } from '../ui/dom.js';
 import {
@@ -614,9 +621,9 @@ export class HierarchyElement<
         message !== null
           ? message
           : this.loading
-            ? 'Loading chart…'
+            ? ABSENCE_LOADING
             : compiled
-              ? 'No nodes returned.'
+              ? ABSENCE_EMPTY
               : `Provide a ${this.kind} document.`
       );
       this.#stateChanged(this.#stateReason);
@@ -846,19 +853,20 @@ export class HierarchyElement<
       const tr = node('tr');
       for (const field of fields) {
         const value = (source as unknown as Record<string, unknown>)[field];
-        tr.append(
-          node(
-            'td',
-            '',
-            value === undefined
-              ? '—'
-              : value === null
-                ? 'null'
-                : typeof value === 'object'
-                  ? JSON.stringify(value)
-                  : String(value)
-          )
+        const cell = node(
+          'td',
+          '',
+          value === undefined
+            ? ABSENCE_MISSING
+            : value === null
+              ? 'null'
+              : typeof value === 'object'
+                ? JSON.stringify(value)
+                : String(value)
         );
+        if (value === undefined) cell.setAttribute('aria-label', ABSENCE_ARIA_MISSING);
+        else if (value === null) cell.setAttribute('aria-label', ABSENCE_ARIA_NULL);
+        tr.append(cell);
       }
       body.append(tr);
     }

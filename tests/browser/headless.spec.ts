@@ -258,7 +258,7 @@ test('a recovered report paint clears its error status and restores readings', a
       window.headlessFixture.chart.refresh();
     });
     await expect(chart).toHaveAttribute('data-state', 'error');
-    await expect(chart.getByRole('status')).toHaveText('Unable to render chart.');
+    await expect(chart.getByRole('alert')).toHaveText('Temporary painting failure');
     await page.evaluate(() => window.headlessFixture.chart.refresh());
     await expect(chart).toHaveAttribute('data-state', 'ready');
     if (empty) await expect(chart.getByRole('status')).toHaveText('No data');
@@ -268,6 +268,40 @@ test('a recovered report paint clears its error status and restores readings', a
       await expect(chart.getByRole('tooltip')).toContainText('120');
     }
   }
+});
+
+test('headless views support loading shimmer, explicit error messages in danger ink, and recovery', async ({
+  page
+}) => {
+  const chart = page.locator('#headless .scopeview-view');
+  await page.evaluate(() => {
+    window.headlessFixture.chart.loading = true;
+  });
+  await expect(chart).toHaveAttribute('data-state', 'loading');
+  await expect(chart.locator('.canvas')).toHaveAttribute('aria-busy', 'true');
+  await expect(chart.getByRole('status')).toHaveText('Loading chart…');
+  await expect(chart.locator('.status')).toHaveClass(/loading/);
+
+  await page.evaluate(() => {
+    window.headlessFixture.chart.error = 'Query failed: storage node unavailable (HTTP 503)';
+  });
+  await expect(chart).toHaveAttribute('data-state', 'error');
+  await expect(chart.locator('.canvas')).toHaveAttribute('aria-busy', 'false');
+  await expect(chart.getByRole('alert')).toHaveText(
+    'Query failed: storage node unavailable (HTTP 503)'
+  );
+  await expect(chart.locator('.status')).toHaveClass(/error/);
+  await expect(chart.locator('.status')).toHaveCSS('font-size', '13px');
+  await expect(chart.locator('.status')).toHaveCSS('color', 'rgb(188, 55, 55)');
+
+  await page.evaluate(() => {
+    window.headlessFixture.chart.error = null;
+    window.headlessFixture.chart.loading = false;
+  });
+  await expect(chart).toHaveAttribute('data-state', 'ready');
+  await expect(chart.locator('.status')).toBeHidden();
+  await chart.locator('.canvas').press('Home');
+  await expect(chart.getByRole('tooltip')).toContainText('120');
 });
 
 test('factory, runtime and scalar configuration reject unknown keys without mounting', async ({

@@ -114,24 +114,31 @@ describe('one number grammar: U+2212 minus, compact thresholds, locale, share pr
       '0.0 ms'
     );
 
-    expect(compactFormat(Number.NaN)).toBe('NaN');
+    expect(compactFormat(Number.NaN)).toBe('—');
+    expect(compactFormat('NaN')).toBe('—');
     expect(compactFormat('not-a-number')).toBe('not-a-number');
-    expect(compactFormat(Number.POSITIVE_INFINITY)).toBe('∞');
-    expect(compactFormat(Number.NEGATIVE_INFINITY)).toBe('−∞');
-    expect(formatInspectionNumber(Number.NaN)).toBe('NaN');
-    expect(formatInspectionNumber(Number.POSITIVE_INFINITY)).toBe('∞');
-    expect(formatInspectionNumber(Number.NEGATIVE_INFINITY)).toBe('−∞');
-    expect(formatQuantity('NaN')).toBe('NaN');
-    expect(formatQuantity('Infinity')).toBe('∞');
-    expect(formatQuantity('-Infinity')).toBe('−∞');
-    expect(formatQuantity('Infinity', { divisor: '1', unit: 'ms', decimals: 1 })).toBe('∞ ms');
-    expect(formatQuantity('-Infinity', { divisor: '1', unit: 'ms', decimals: 1 })).toBe('−∞ ms');
-    expect(formatShare(Number.NaN)).toBe('NaN');
-    expect(formatShare(Number.POSITIVE_INFINITY)).toBe('∞%');
-    expect(formatShare(Number.NEGATIVE_INFINITY)).toBe('−∞%');
-    expect(formatScalarDelta('NaN', { format: 'percent' })).toBe('NaN');
-    expect(formatScalarDelta('Infinity', { format: 'percent' })).toBe('+∞%');
-    expect(formatScalarDelta('-Infinity', { format: 'percent' })).toBe('−∞%');
+    expect(compactFormat(Number.POSITIVE_INFINITY)).toBe('—');
+    expect(compactFormat(Number.NEGATIVE_INFINITY)).toBe('—');
+    expect(compactFormat('Infinity')).toBe('—');
+    expect(compactFormat('-Infinity')).toBe('—');
+    expect(formatInspectionNumber(Number.NaN)).toBe('—');
+    expect(formatInspectionNumber(Number.POSITIVE_INFINITY)).toBe('—');
+    expect(formatInspectionNumber(Number.NEGATIVE_INFINITY)).toBe('—');
+    expect(formatQuantity('NaN')).toBe('—');
+    expect(formatQuantity('Infinity')).toBe('—');
+    expect(formatQuantity('-Infinity')).toBe('—');
+    expect(formatQuantity('NaN', { divisor: '1', unit: 'ms', decimals: 1 })).toBe('—');
+    expect(formatQuantity('Infinity', { divisor: '1', unit: 'ms', decimals: 1 })).toBe('—');
+    expect(formatQuantity('-Infinity', { divisor: '1', unit: 'ms', decimals: 1 })).toBe('—');
+    expect(formatShare(Number.NaN)).toBe('—');
+    expect(formatShare(Number.POSITIVE_INFINITY)).toBe('—');
+    expect(formatShare(Number.NEGATIVE_INFINITY)).toBe('—');
+    expect(formatScalarDelta('NaN', { format: 'percent' })).toBe('—');
+    expect(formatScalarDelta('Infinity', { format: 'percent' })).toBe('—');
+    expect(formatScalarDelta('-Infinity', { format: 'percent' })).toBe('—');
+    expect(formatScalarDelta('NaN')).toBe('—');
+    expect(formatScalarDelta('Infinity')).toBe('—');
+    expect(formatScalarDelta('-Infinity')).toBe('—');
   });
 
   it('enforces a deterministic en-US default locale and supports explicit BCP 47 overrides', () => {

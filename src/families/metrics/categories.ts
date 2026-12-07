@@ -1,5 +1,6 @@
 import type { CompiledChart } from './document.js';
 import type { ChartScene, SceneInteraction } from '../../core/scene.js';
+import { ABSENCE_NULL } from '../../data/absence.js';
 import { formatQuantity, formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
 import { chartColumn } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
@@ -95,7 +96,7 @@ export function categoryContext(
                 label: 'Share',
                 value:
                   item.value === null
-                    ? 'NULL'
+                    ? ABSENCE_NULL
                     : formatShare(
                         maximum > 0 ? item.value / maximum / scaledTotal : 0,
                         SHARE_DECIMALS,

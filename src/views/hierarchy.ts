@@ -1,3 +1,4 @@
+import { ABSENCE_EMPTY } from '../data/absence.js';
 import { parseViewOptions } from './options.js';
 import {
   hierarchyViewportHeight,
@@ -90,10 +91,10 @@ export function createHierarchy<
     view.viewport?.cancel();
     compiled = next;
     model = nextView;
-    view.status(model.items.length ? null : 'No data');
+    view.status(model.items.length ? null : ABSENCE_EMPTY);
     if (!view.disposed) view.changed();
   };
-  view.status(model.items.length ? null : 'No data');
+  view.status(model.items.length ? null : ABSENCE_EMPTY);
   view.changed();
   return view;
 }

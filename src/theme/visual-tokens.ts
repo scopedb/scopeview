@@ -48,6 +48,11 @@ export const areaFillOpacity = 0.12;
 export const areaStackedOpacity = 0.48;
 export const areaInnerStrokeWidth = 1;
 export const partialOpacity = 0.07;
+export const absenceHatchSpacing = 8;
+export const dashAbsence: readonly number[] = [3, 3];
+export const dashContext: readonly number[] = [4, 3];
+export const dashSeries: readonly number[] = [5, 4];
+export const dashGuide: readonly number[] = [2, 3];
 export const sparklineWidth = 96;
 export const sparklineHeight = 28;
 export const sparklineStrokeWidth = 1.5;
@@ -102,6 +107,11 @@ export const CHART_TOKENS = {
   areaStackedOpacity,
   areaInnerStrokeWidth,
   partialOpacity,
+  absenceHatchSpacing,
+  dashAbsence,
+  dashContext,
+  dashSeries,
+  dashGuide,
   sparklineWidth,
   sparklineHeight,
   sparklineStrokeWidth,
