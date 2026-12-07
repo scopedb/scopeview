@@ -21,22 +21,25 @@ export class ViewHost {
   disposed = false;
   repaint = () => {};
   #theme: ChartTheme = 'light';
-  #tokens: string[];
+  #tokens!: string[];
   #overrides: Record<string, string> = {};
 
   constructor(
     private host: HTMLElement,
     styles: string,
     tokens: string,
-    theme: ChartTheme = 'light'
+    theme: ChartTheme = 'light',
+    skip?: boolean
   ) {
     this.root.append(node('style', '', tokens + styles));
-    this.#tokens = [...tokens.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]);
-    this.theme = theme;
-    host.append(this.element);
-    window
-      .matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', () => this.refresh(), { signal: this.events.signal });
+    if (!skip) {
+      this.#tokens = [...tokens.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]);
+      this.theme = theme;
+      host.append(this.element);
+      window
+        .matchMedia('(prefers-color-scheme: dark)')
+        .addEventListener('change', () => this.refresh(), { signal: this.events.signal });
+    }
   }
   get theme() {
     return this.#theme;

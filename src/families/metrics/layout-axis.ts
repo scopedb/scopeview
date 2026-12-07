@@ -24,7 +24,7 @@ import {
 } from '../../theme/visual-tokens.js';
 
 const transparent = 'none';
-const point = (value: number) => Number(value.toFixed(3));
+const point = (value: number) => Math.round(value * 1000) / 1000 + 0;
 const xy = (x: number, y: number) => `${point(x)},${point(y)}`;
 const categoryPaintIndex = new WeakMap<SeriesInfo, Map<string, SeriesInfo>>();
 function color(series: SeriesInfo, position: string | number, line = false) {
@@ -40,7 +40,12 @@ function color(series: SeriesInfo, position: string | number, line = false) {
   return (line ? paint.lineColor : paint.color) ?? paint.color;
 }
 function linePath(points: readonly Position[]) {
-  return points.map((p, i) => `${i ? 'L' : 'M'}${xy(p.x, p.y)}`).join('');
+  let d = '';
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i];
+    d += `${i ? 'L' : 'M'}${point(p.x)},${point(p.y)}`;
+  }
+  return d;
 }
 
 export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measure, axes) => {
@@ -93,30 +98,40 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       ? config.stack !== false
       : displayType === 'area' && mapping.y.length === 1 && config.stack !== false;
   if (displayType === 'line' || displayType === 'area') model.emphasis = 'series';
-  const positive = positions.map(() => 0),
-    negative = positions.map(() => 0);
+  const positive = new Array<number>(positions.length).fill(0),
+    negative = new Array<number>(positions.length).fill(0);
+  const extents: number[] = [];
   const seriesData = visible.map((series) => {
     const values = grouped.get(series.name);
-    return {
-      series,
-      points: [...(values?.entries() ?? [])]
-        .filter(([position]) => !declaredGaps.length || !sampleInGap(Number(position)))
-        .map(([position, row]) => {
-          const index = positionsByValue.get(position)!;
-          const sums = row.y >= 0 ? positive : negative;
-          const base = stacked ? sums[index] : 0;
-          const top = base + row.y;
-          if (!Number.isFinite(top))
-            throw new Error('The stack total exceeds finite number precision.');
-          if (stacked) sums[index] = top;
-          return { row, base, top, position, index };
-        })
-        .sort((a, b) => a.index - b.index)
-    };
+    const pts: {
+      row: Datum;
+      base: number;
+      top: number;
+      position: number | string;
+      index: number;
+    }[] = [];
+    if (values) {
+      let ordered = true;
+      let prevIdx = -1;
+      for (const [position, row] of values) {
+        if (declaredGaps.length && sampleInGap(Number(position))) continue;
+        const index = positionsByValue.get(position)!;
+        if (index < prevIdx) ordered = false;
+        prevIdx = index;
+        const sums = row.y >= 0 ? positive : negative;
+        const base = stacked ? sums[index] : 0;
+        const top = base + row.y;
+        if (!Number.isFinite(top))
+          throw new Error('The stack total exceeds finite number precision.');
+        if (stacked) sums[index] = top;
+        pts.push({ row, base, top, position, index });
+        extents.push(top);
+        if (stacked) extents.push(base);
+      }
+      if (!ordered) pts.sort((a, b) => a.index - b.index);
+    }
+    return { series, points: pts };
   });
-  const extents = seriesData.flatMap((s) =>
-    s.points.flatMap((p) => (p ? [p.top, ...(stacked ? [p.base] : [])] : []))
-  );
   const emptyGapOnly = extents.length === 0 && declaredGaps.length > 0;
   const yAxis = emptyGapOnly
     ? { domain: [0, 1] as [number, number], ticks: [] as number[], labels: [] as string[] }
@@ -329,8 +344,14 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     return (left + right) / 2;
   };
   const centers = positions.map(centerX);
-  const gap =
-    centers.length < 2 ? r.width : Math.min(...centers.slice(1).map((v, i) => v - centers[i]));
+  let gap = r.width;
+  if (centers.length >= 2) {
+    gap = Infinity;
+    for (let i = 1; i < centers.length; i++) {
+      const diff = centers[i] - centers[i - 1];
+      if (diff < gap) gap = diff;
+    }
+  }
   const columnWidth = Math.min(48, gap * 0.72);
   const columnAt = (p: number | string) => {
     const edges = bucket ? bucketEdges(p) : null;
@@ -383,14 +404,11 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     const flush = () => {
       if (!segment.length) return;
       const stroke = series.lineColor ?? series.color;
+      const topPath = displayType === 'line' || displayType === 'area' ? linePath(segment) : '';
       if (displayType === 'area') {
-        const d =
-          linePath(segment) +
-          segment
-            .toReversed()
-            .map((p) => `L${xy(p.x, p.base)}`)
-            .join('') +
-          'Z';
+        let d = topPath;
+        for (let i = segment.length - 1; i >= 0; i--) d += `L${xy(segment[i].x, segment[i].base)}`;
+        d += 'Z';
         model.marks.push({
           kind: 'path',
           d,
@@ -402,7 +420,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       if (displayType === 'line' || displayType === 'area')
         model.marks.push({
           kind: 'path',
-          d: linePath(segment),
+          d: topPath,
           fill: transparent,
           stroke,
           strokeWidth:
@@ -506,14 +524,15 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       });
     }
   });
+  const visibleNames = hidden.size ? new Set(visible.map((s) => s.name)) : null;
   for (let index = 0; index < positions.length; index++) {
     const position = positions[index],
       values = atPosition[index];
     if (declaredGaps.length && sampleInGap(Number(position))) continue;
-    const samples = samplesAtPosition.get(Number(position)) ?? [];
-    const returned = samples.filter((sample) =>
-      visible.some((series) => series.name === sample.series)
-    );
+    const samples = temporal ? (samplesAtPosition.get(position as number) ?? []) : [];
+    const returned = visibleNames
+      ? samples.filter((sample) => visibleNames.has(sample.series))
+      : samples;
     if (!values.length && !returned.length) continue;
     const key = `${temporal ? 'time' : 'category'}:${position}`;
     const start = bucket
@@ -523,9 +542,16 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       ? Math.min(Number(position) + bucket.intervalMs, bucket.window?.end ?? Infinity)
       : undefined;
     const partial = bucket?.completeThrough !== undefined && end! > bucket.completeThrough;
-    const sources = [
-      ...new Set(returned.length ? returned.map((s) => s.source) : values.map((v) => v.row.source))
-    ];
+    const rawSources = returned.length ? returned : values;
+    let sources: (string | null)[][];
+    if (rawSources.length === 1) {
+      sources = [returned.length ? returned[0].source : values[0].row.source];
+    } else {
+      const seenSources = new Set<(string | null)[]>();
+      for (let i = 0; i < rawSources.length; i++)
+        seenSources.add(returned.length ? returned[i].source : values[i].row.source);
+      sources = [...seenSources];
+    }
     let readingHeader: { title: string; context: string } | undefined;
     const header = () => {
       if (readingHeader) return readingHeader;

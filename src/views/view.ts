@@ -8,11 +8,31 @@ import { hideInspection, positionInspection } from '../ui/inspection-floating.js
 import { renderPreview } from '../ui/inspection-preview.js';
 import styles from '../theme/headless.css?inline';
 import baseTokens from '../theme/headless-tokens.css?inline';
+import {
+  defineTheme,
+  sameTheme,
+  themeMode,
+  themeProperties,
+  type ChartTheme
+} from '../theme/config.js';
 import { ViewHost, type ChartView } from './host.js';
 import { interactionHosts, type ViewportDriver } from './interactions.js';
 export type { ChartTheme, ChartView, ThemeConfig, ThemeMode } from './host.js';
 import type { ViewOptions } from './options.js';
 export type { ViewOptions } from './options.js';
+
+const tokenListCache = new Map<string, readonly string[]>();
+function parseTokenNames(tokens: string): readonly string[] {
+  let names = tokenListCache.get(tokens);
+  if (!names) {
+    const seen = new Set<string>();
+    for (const match of tokens.matchAll(/(--[\w-]+)\s*:/g)) seen.add(match[1]);
+    names = [...seen];
+    tokenListCache.set(tokens, names);
+  }
+  return names;
+}
+
 /** A canvas and transient reading. Application UI stays outside this owned child. */
 export class View<Source, Context extends InspectionContext> extends ViewHost implements ChartView {
   readonly canvas = node('div', 'canvas');
@@ -26,6 +46,11 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   #readingVisible = true;
   #position: Position | null = null;
   #cleanups: (() => void)[] = [];
+  #themeInitialized = false;
+  #theme: ChartTheme = 'light';
+  #host: HTMLElement;
+  #tokenNames: readonly string[];
+  #applied = new Map<string, string>();
   #notifications = new InspectionNotifications<Source>(() => {
     const session = this.runtime.session;
     return {
@@ -59,8 +84,39 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       inputConsumed?(): boolean;
     } = {}
   ) {
-    super(host, styles, baseTokens + tokens, options.theme);
+    const allTokens = baseTokens + tokens;
+    super(host, styles, allTokens, options.theme, true);
+    this.#host = host;
+    this.#tokenNames = parseTokenNames(allTokens);
+    this.theme = options.theme ?? 'light';
+    host.append(this.element);
     this.signal = this.events.signal;
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener(
+      'change',
+      () => {
+        if (this.disposed) return;
+        const changed = this.#syncTokens();
+        if (changed || themeMode(this.#theme) === 'system') this.repaint();
+      },
+      { signal: this.signal }
+    );
+    window.matchMedia('(forced-colors: active)').addEventListener(
+      'change',
+      () => {
+        if (this.disposed) return;
+        this.#syncTokens();
+        this.repaint();
+      },
+      { signal: this.signal }
+    );
+    window.addEventListener(
+      'resize',
+      () => {
+        if (this.disposed) return;
+        if (this.#syncTokens()) this.repaint();
+      },
+      { signal: this.signal }
+    );
     const decoration = node('div', 'decoration');
     this.#status.hidden = this.#tooltip.hidden = true;
     this.root.append(this.canvas, decoration, this.#status, this.#tooltip);
@@ -82,7 +138,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       },
       onRender: () => {
         if (this.element.dataset.state === 'error') this.#showStatus(this.#statusMessage);
-        this.element.dataset.state = 'ready';
+        if (this.element.dataset.state !== 'ready') this.element.dataset.state = 'ready';
         this.#reading();
       },
       onError: (error) => {
@@ -111,9 +167,10 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       'scroll',
       () => {
         if (this.runtime.session.keyboardInspection) this.#reading();
-        else this.hideReading();
+        else if (this.#readingVisible && (this.#position !== null || !this.#tooltip.hidden))
+          this.hideReading();
       },
-      { capture: true, signal: this.signal }
+      { capture: true, passive: true, signal: this.signal }
     );
   }
   #reading() {
@@ -178,10 +235,57 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   cleanup(callback: () => void) {
     this.#cleanups.push(callback);
   }
+  override get theme(): ChartTheme {
+    return this.#theme;
+  }
+  override set theme(value: ChartTheme) {
+    const next = defineTheme(value);
+    if (this.#themeInitialized && sameTheme(this.#theme, next)) return;
+    this.#themeInitialized = true;
+    this.#theme = next;
+    const mode = themeMode(this.#theme);
+    this.element.style.colorScheme = mode === 'system' ? 'light dark' : mode;
+    this.element.dataset.theme = mode;
+    this.refresh();
+  }
+  #syncTokens(): boolean {
+    const computed = getComputedStyle(this.#host);
+    const ownSize = typeof this.#theme !== 'string' && this.#theme.fontSize !== undefined;
+    const next = new Map<string, string>();
+    for (let i = 0; i < this.#tokenNames.length; i++) {
+      const name = this.#tokenNames[i];
+      if (ownSize && name.includes('font-size')) continue;
+      const value = computed.getPropertyValue(name);
+      if (value) next.set(name, value);
+    }
+    const overrides = themeProperties(this.#theme);
+    for (const [name, value] of Object.entries(overrides)) next.set(name, value);
+    let changed = next.size !== this.#applied.size;
+    for (const name of this.#applied.keys()) {
+      if (!next.has(name)) {
+        this.element.style.removeProperty(name);
+        changed = true;
+      }
+    }
+    for (const [name, value] of next) {
+      if (this.#applied.get(name) !== value) {
+        this.element.style.setProperty(name, value);
+        changed = true;
+      }
+    }
+    this.#applied = next;
+    return changed;
+  }
+  override refresh() {
+    if (this.disposed) return;
+    this.#syncTokens();
+    this.repaint();
+  }
   dispose() {
     if (this.disposed) return;
     this.#notifications.dispose();
     this.disposed = true;
+    this.#applied.clear();
     this.hideReading();
     for (const cleanup of this.#cleanups) cleanup();
     this.runtime.dispose();

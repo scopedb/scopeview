@@ -14,12 +14,21 @@ function scenePosition(
   };
 }
 
+let sharedHitContext: CanvasRenderingContext2D | null | undefined;
+function getHitContext(): CanvasRenderingContext2D | null {
+  if (sharedHitContext === undefined) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    sharedHitContext = canvas.getContext('2d');
+  }
+  return sharedHitContext;
+}
+
 /** All browser painters use the same CSS-pixel targets, including exact path hits. */
 export class SceneInput<Source> {
   #scene: ChartScene<Source> | null = null;
   #index: SceneHitIndex<Source> | null = null;
   #paths = new Map<string, Path2D>();
-  #context = document.createElement('canvas').getContext('2d');
   #events = new AbortController();
   constructor(
     private root: HTMLElement | SVGSVGElement,
@@ -68,7 +77,7 @@ export class SceneInput<Source> {
     if (!this.#scene || this.#scene.interactive === false) return;
     const position = scenePosition(this.root, this.#scene, event);
     const value = this.#index!.hit(position, (mark, p) => {
-      const ctx = this.#context;
+      const ctx = getHitContext();
       if (!ctx) return false;
       const path = this.path(mark);
       ctx.lineWidth = mark.strokeWidth ?? 2;
@@ -93,7 +102,5 @@ export class SceneInput<Source> {
     this.#scene = null;
     this.#index = null;
     this.#paths.clear();
-    if (this.#context) this.#context.canvas.width = this.#context.canvas.height = 0;
-    this.#context = null;
   }
 }

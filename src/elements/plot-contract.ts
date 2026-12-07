@@ -15,5 +15,6 @@ export interface ChartRenderer {
     series?: string | null,
     selectedKey?: string | null
   ): void;
+  hasColorChange?(): boolean;
   dispose(): void;
 }

@@ -50,6 +50,97 @@ export interface CanvasDiagnostics {
   frames: number;
 }
 
+interface CachedColor {
+  expanded: string;
+  scheme: string;
+  currentColor: string;
+  resolved: string;
+}
+
+const resolvedColorCache = new Map<string, string>();
+const darkSchemeQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-color-scheme: dark)')
+    : null;
+const forcedColorsQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(forced-colors: active)')
+    : null;
+const canonicalRgb =
+  /^(?:rgb\(\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*\)|rgba\(\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:0|1|0?\.\d+)\s*\))$/;
+
+function usesCurrentColor(value: string): boolean {
+  return value.toLowerCase().includes('currentcolor');
+}
+
+function effectiveScheme(style: CSSStyleDeclaration): string {
+  const cs = style.colorScheme;
+  const base =
+    cs === 'dark' || cs === 'only dark'
+      ? 'd'
+      : cs?.includes('dark')
+        ? darkSchemeQuery?.matches
+          ? 'd'
+          : 'l'
+        : 'l';
+  return forcedColorsQuery?.matches ? `${base}f` : base;
+}
+
+function hexToRgb(value: string): string | null {
+  if (value.charCodeAt(0) !== 35) return null;
+  const len = value.length;
+  if (len === 7) {
+    const n = Number.parseInt(value.slice(1), 16);
+    if (Number.isNaN(n)) return null;
+    return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  }
+  if (len === 4) {
+    const r = Number.parseInt(value[1], 16);
+    const g = Number.parseInt(value[2], 16);
+    const b = Number.parseInt(value[3], 16);
+    if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return null;
+    return `rgb(${r * 17}, ${g * 17}, ${b * 17})`;
+  }
+  return null;
+}
+
+function expandCssVars(value: string, style: CSSStyleDeclaration, depth = 0): string {
+  if (depth >= 8 || !value.includes('var(')) return value;
+  let out = '';
+  let i = 0;
+  while (i < value.length) {
+    const start = value.indexOf('var(', i);
+    if (start === -1) {
+      out += value.slice(i);
+      break;
+    }
+    out += value.slice(i, start);
+    let depthParen = 1;
+    let end = start + 4;
+    let comma = -1;
+    while (end < value.length && depthParen > 0) {
+      const ch = value.charCodeAt(end);
+      if (ch === 40) depthParen++;
+      else if (ch === 41) depthParen--;
+      else if (ch === 44 && depthParen === 1 && comma === -1) comma = end;
+      if (depthParen > 0) end++;
+    }
+    if (depthParen !== 0) {
+      out += value.slice(start);
+      break;
+    }
+    const name = value.slice(start + 4, comma === -1 ? end : comma).trim();
+    const raw = style.getPropertyValue(name).trim();
+    if (raw) {
+      out += expandCssVars(raw, style, depth + 1);
+    } else if (comma !== -1) {
+      out += expandCssVars(value.slice(comma + 1, end).trim(), style, depth + 1);
+    }
+    i = end + 1;
+  }
+  return out;
+}
+
 /** Paints immutable scenes in CSS pixels; all interaction is projected host state. */
 export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> {
   model: ChartScene<Source> | null = null;
@@ -57,7 +148,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   private output = new CanvasSurface('marks');
   private cache: CanvasSurface | null = null;
   private probe = document.createElement('span');
-  private colors = new Map<string, string>();
+  private colors = new Map<string, CachedColor>();
   private inspectionColors = new Map<string, string>();
   private targets = new Map<string, SceneMark[]>();
   private input: SceneInput<Source>;
@@ -65,11 +156,18 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   #font = '';
   #fontFamily = 'sans-serif';
   #fontSize: number = tokenLabelSize;
+  #style: CSSStyleDeclaration | null = null;
+  #scheme = 'l';
+  #scaleX = 1;
+  #scaleY = 1;
+  #lastCenterKey = '';
   private disposed = false;
   private baseInvalid = true;
+  private pixelsDeferred = false;
   private basePaints = 0;
   private frames = 0;
   private cacheContext = '';
+  onBeforeExport: (() => void) | null = null;
 
   constructor(container: HTMLElement, decoration: HTMLElement, inspect: Inspect<Source>);
   constructor(
@@ -87,6 +185,21 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     // must not filter those pixels again when the browser composes the page.
     this.output.canvas.style.cssText =
       'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none';
+    const flushForExport = () => {
+      this.onBeforeExport?.();
+      if (this.pixelsDeferred && this.model && !this.disposed) this.render(this.model, this.state);
+    };
+    const canvas = this.output.canvas;
+    const nativeToDataURL = canvas.toDataURL;
+    canvas.toDataURL = (...args: Parameters<HTMLCanvasElement['toDataURL']>) => {
+      flushForExport();
+      return nativeToDataURL.apply(canvas, args);
+    };
+    const nativeToBlob = canvas.toBlob;
+    canvas.toBlob = (...args: Parameters<HTMLCanvasElement['toBlob']>) => {
+      flushForExport();
+      return nativeToBlob.apply(canvas, args);
+    };
     this.probe.hidden = true;
     this.root.append(this.output.canvas, this.probe);
     container.prepend(this.root);
@@ -105,15 +218,55 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   invalidate() {
     this.baseInvalid = true;
   }
-  private color(value: string) {
-    if (value === 'none') return 'transparent';
-    let color = this.colors.get(value);
-    if (!color) {
-      this.probe.style.color = value;
-      color = getComputedStyle(this.probe).color;
-      this.colors.set(value, color);
+  /** Check whether any previously resolved color or scheme changed under the current CSS state. */
+  hasColorChange(computedStyle?: CSSStyleDeclaration): boolean {
+    if (this.disposed || !this.colors.size) return false;
+    const style = computedStyle ?? getComputedStyle(this.container);
+    const scheme = effectiveScheme(style);
+    for (const [value, entry] of this.colors) {
+      const expanded = expandCssVars(value, style);
+      const currentColor = usesCurrentColor(expanded) ? style.color : '';
+      if (
+        expanded !== entry.expanded ||
+        scheme !== entry.scheme ||
+        currentColor !== entry.currentColor
+      ) {
+        if (this.resolveExpanded(expanded, scheme, style) !== entry.resolved) return true;
+      }
     }
-    return color;
+    return false;
+  }
+  private resolveExpanded(expanded: string, scheme: string, style: CSSStyleDeclaration): string {
+    if (!expanded || expanded === 'none' || expanded === 'transparent') return 'transparent';
+    const forced = scheme.endsWith('f');
+    if (!forced) {
+      const hex = hexToRgb(expanded);
+      if (hex) return hex;
+      if (canonicalRgb.test(expanded)) return expanded;
+    }
+    const dynamicCurrent = usesCurrentColor(expanded);
+    const cacheKey = dynamicCurrent
+      ? `${scheme}\0${style.color}\0${expanded}`
+      : `${scheme}\0${expanded}`;
+    const shared = resolvedColorCache.get(cacheKey);
+    if (shared !== undefined) return shared;
+    this.probe.style.color = expanded;
+    const resolved = getComputedStyle(this.probe).color;
+    if (resolvedColorCache.size >= 512) resolvedColorCache.clear();
+    resolvedColorCache.set(cacheKey, resolved);
+    return resolved;
+  }
+  private color(value: string) {
+    if (value === 'none' || value === 'transparent') return 'transparent';
+    const entry = this.colors.get(value);
+    if (entry) return entry.resolved;
+    const style = this.#style ?? getComputedStyle(this.container);
+    const scheme = this.#style ? this.#scheme : effectiveScheme(style);
+    const expanded = expandCssVars(value, style);
+    const currentColor = usesCurrentColor(expanded) ? style.color : '';
+    const resolved = this.resolveExpanded(expanded, scheme, style);
+    this.colors.set(value, { expanded, scheme, currentColor, resolved });
+    return resolved;
   }
   private inspectionFill(fill: string, step?: number) {
     const key = `${fill}:${step ?? ''}`;
@@ -124,7 +277,12 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     }
     return paint;
   }
-  render(scene: ChartScene<Source>, state: PaintState = this.state) {
+  render(
+    scene: ChartScene<Source>,
+    state: PaintState = this.state,
+    computedStyle?: CSSStyleDeclaration,
+    deferPixels = false
+  ) {
     if (this.disposed) return;
     if (!(scene.width > 0 && scene.height > 0 && Number.isFinite(scene.width + scene.height)))
       throw new Error('Scene dimensions must be finite and positive.');
@@ -135,9 +293,12 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       this.targets.clear();
       for (const mark of scene.marks) {
         if (!mark.key) continue;
-        const targets = this.targets.get(mark.key) ?? [];
+        let targets = this.targets.get(mark.key);
+        if (!targets) {
+          targets = [];
+          this.targets.set(mark.key, targets);
+        }
         targets.push(mark);
-        this.targets.set(mark.key, targets);
       }
     }
     this.model = scene;
@@ -151,19 +312,58 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       selectedKey: state.selectedKey ?? (state.inspectionPinned ? state.inspectionKey : null),
       range: state.range && { ...state.range }
     };
-    const previousColors = this.colors;
-    this.colors = new Map();
-    this.inspectionColors.clear();
+    const pointerEvents = scene.interactive === false ? 'none' : '';
+    if (this.root.style.pointerEvents !== pointerEvents)
+      this.root.style.pointerEvents = pointerEvents;
+    if (this.root.dataset.hitMode !== scene.hitMode) this.root.dataset.hitMode = scene.hitMode;
+    const centerKey = scene.center ? `${scene.center.value}\0${scene.center.label}` : '';
+    if (centerKey !== this.#lastCenterKey) {
+      this.#lastCenterKey = centerKey;
+      this.decoration.replaceChildren();
+      if (scene.center) {
+        const center = document.createElement('div'),
+          value = document.createElement('strong'),
+          label = document.createElement('span');
+        center.className = 'center';
+        value.textContent = scene.center.value;
+        label.textContent = scene.center.label;
+        center.append(value, label);
+        this.decoration.append(center);
+      }
+    }
+    if (deferPixels) {
+      this.pixelsDeferred = true;
+      this.baseInvalid = true;
+      return;
+    }
+    this.pixelsDeferred = false;
+    const style = computedStyle ?? getComputedStyle(this.container);
+    this.#style = style;
+    const scheme = effectiveScheme(style);
+    this.#scheme = scheme;
     let paintsChanged = false;
-    for (const [value, resolved] of previousColors)
-      if (this.color(value) !== resolved) paintsChanged = true;
-    const font = canvasFont(this.container);
+    for (const [value, entry] of this.colors) {
+      const expanded = expandCssVars(value, style);
+      const currentColor = usesCurrentColor(expanded) ? style.color : '';
+      if (
+        expanded === entry.expanded &&
+        scheme === entry.scheme &&
+        currentColor === entry.currentColor
+      )
+        continue;
+      const resolved = this.resolveExpanded(expanded, scheme, style);
+      if (resolved !== entry.resolved) paintsChanged = true;
+      entry.expanded = expanded;
+      entry.scheme = scheme;
+      entry.currentColor = currentColor;
+      entry.resolved = resolved;
+    }
+    if (paintsChanged) this.inspectionColors.clear();
+    const font = canvasFont(this.container, style);
     this.#fontSize = parseFloat(font);
     this.#fontFamily = font.slice(font.indexOf(' ') + 1);
     const fontChanged = font !== this.#font;
     this.#font = font;
-    this.root.style.pointerEvents = scene.interactive === false ? 'none' : '';
-    this.root.dataset.hitMode = scene.hitMode;
     const density = window.devicePixelRatio || 1;
     const pixelsChanged =
       this.output.canvas.width !== Math.round(scene.width * density) ||
@@ -191,18 +391,11 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       this.cache?.dispose();
       this.cache = null;
     }
-    this.frame();
-    this.baseInvalid = false;
-    this.decoration.replaceChildren();
-    if (scene.center) {
-      const center = document.createElement('div'),
-        value = document.createElement('strong'),
-        label = document.createElement('span');
-      center.className = 'center';
-      value.textContent = scene.center.value;
-      label.textContent = scene.center.label;
-      center.append(value, label);
-      this.decoration.append(center);
+    try {
+      this.frame();
+      this.baseInvalid = false;
+    } finally {
+      this.#style = null;
     }
   }
   private clipped(ctx: CanvasRenderingContext2D, draw: () => void) {
@@ -381,18 +574,37 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     };
   }
   private mark(ctx: CanvasRenderingContext2D, mark: SceneMark, prominence = 1) {
+    const alpha = ('opacity' in mark ? (mark.opacity ?? 1) : 1) * prominence;
+    if (mark.kind === 'rect') {
+      if (mark.fill === 'none') return;
+      ctx.fillStyle = this.color(mark.fill);
+      if (alpha !== 1) ctx.globalAlpha = alpha;
+      this.rectangle(ctx, mark);
+      if (alpha !== 1) ctx.globalAlpha = 1;
+      return;
+    }
+    if (mark.kind === 'circle') {
+      ctx.fillStyle = this.color(mark.fill);
+      ctx.strokeStyle = this.color('var(--color-surface)');
+      ctx.lineWidth = tokenPointStroke;
+      if (alpha !== 1) ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(mark.x, mark.y, mark.radius, 0, Math.PI * 2);
+      if (mark.fill !== 'none') ctx.fill();
+      ctx.stroke();
+      if (alpha !== 1) ctx.globalAlpha = 1;
+      return;
+    }
     ctx.save();
     try {
       ctx.fillStyle = this.color(mark.fill);
-      ctx.globalAlpha = ('opacity' in mark ? (mark.opacity ?? 1) : 1) * prominence;
+      ctx.globalAlpha = alpha;
       ctx.lineWidth =
         mark.kind === 'path' && mark.strokeWidth !== undefined
           ? mark.strokeWidth
-          : mark.kind === 'circle'
-            ? tokenPointStroke
-            : mark.fill === 'none'
-              ? tokenLineWidth
-              : tokenSeamWidth;
+          : mark.fill === 'none'
+            ? tokenLineWidth
+            : tokenSeamWidth;
       ctx.strokeStyle = this.color(
         mark.kind === 'path' ? (mark.stroke ?? 'transparent') : 'var(--color-surface)'
       );
@@ -404,13 +616,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           ctx.setLineDash(mark.dashed ? [5, 4] : []);
           ctx.stroke(path);
         }
-      } else if (mark.kind === 'rect') {
-        if (mark.fill !== 'none') this.rectangle(ctx, mark);
-      } else if (mark.kind === 'circle') {
-        ctx.beginPath();
-        ctx.arc(mark.x, mark.y, mark.radius, 0, Math.PI * 2);
-        if (mark.fill !== 'none') ctx.fill();
-        ctx.stroke();
       } else {
         if (mark.contrastAgainst)
           ctx.fillStyle = this.ink(mark.contrastAgainst, mark.fill, mark.contrastInks);
@@ -437,14 +642,22 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   }
   /** Snap straight edges in backing pixels, preserving marks narrower than one pixel. */
   private rectangle(ctx: CanvasRenderingContext2D, rect: PlotRect) {
-    const { a, d } = ctx.getTransform();
-    const axis = (start: number, size: number, scale: number) => {
-      if (size * scale < 1) return [start, size];
-      const edge = Math.round(start * scale);
-      return [edge / scale, (Math.round((start + size) * scale) - edge) / scale];
-    };
-    const [x, width] = axis(rect.x, rect.width, a),
-      [y, height] = axis(rect.y, rect.height, d);
+    const a = this.#scaleX;
+    const d = this.#scaleY;
+    let x = rect.x;
+    let width = rect.width;
+    if (width * a >= 1) {
+      const edge = Math.round(x * a);
+      x = edge / a;
+      width = (Math.round((rect.x + rect.width) * a) - edge) / a;
+    }
+    let y = rect.y;
+    let height = rect.height;
+    if (height * d >= 1) {
+      const edge = Math.round(y * d);
+      y = edge / d;
+      height = (Math.round((rect.y + rect.height) * d) - edge) / d;
+    }
     ctx.fillRect(x, y, width, height);
   }
   /** A reading rail uses the row gutter so source fill and label ink stay intact. */
@@ -619,7 +832,8 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     color: string
   ) {
     ctx.strokeStyle = this.color(color);
-    const { a, d } = ctx.getTransform(),
+    const a = this.#scaleX,
+      d = this.#scaleY,
       vertical = x1 === x2,
       scale = vertical ? a : d,
       weight = Math.max(1, Math.round(tokenRuleWidth * scale));
@@ -631,7 +845,8 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     if (vertical) x1 = x2 = position;
     else y1 = y2 = position;
     ctx.save();
-    ctx.setLineDash(ctx.getLineDash().map((value) => value * (vertical ? d : a)));
+    const dash = ctx.getLineDash();
+    if (dash.length) ctx.setLineDash(dash.map((value) => value * (vertical ? d : a)));
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.lineWidth = weight;
     ctx.beginPath();
@@ -710,9 +925,13 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         context.key ? this.state.selectedKey : null
       ]);
     if (this.cache && (this.baseInvalid || contextKey !== this.cacheContext)) {
+      this.#scaleX = this.cache.scaleX;
+      this.#scaleY = this.cache.scaleY;
       this.cache.paint(this.#font, (ctx) => this.base(ctx));
       this.cacheContext = contextKey;
     }
+    this.#scaleX = this.output.scaleX;
+    this.#scaleY = this.output.scaleY;
     this.output.paint(this.#font, (ctx) => {
       const r = scene.rect,
         domain = scene.time?.domain;
@@ -928,9 +1147,12 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.frames++;
     this.baseInvalid = false;
     const { strategy, surfaces, backingBytes } = this.diagnostics;
-    this.root.dataset.paintStrategy = strategy;
-    this.root.dataset.surfaceCount = String(surfaces);
-    this.root.dataset.backingBytes = String(backingBytes);
+    if (this.root.dataset.paintStrategy !== strategy) this.root.dataset.paintStrategy = strategy;
+    const surfaceText = String(surfaces);
+    if (this.root.dataset.surfaceCount !== surfaceText)
+      this.root.dataset.surfaceCount = surfaceText;
+    const bytesText = String(backingBytes);
+    if (this.root.dataset.backingBytes !== bytesText) this.root.dataset.backingBytes = bytesText;
   }
   anchor(interaction: ChartInteraction<Source>) {
     return this.model?.interactionByKey.get(interaction.key)?.anchor ?? null;
@@ -960,22 +1182,26 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       selectedKey,
       hoverKey
     };
-    this.frame();
+    if (!this.pixelsDeferred) this.frame();
   }
   selection(range: TimeWindow | null) {
     if (range?.start === this.state.range?.start && range?.end === this.state.range?.end) return;
     this.state = { ...this.state, range: range && { ...range } };
-    this.frame();
+    if (!this.pixelsDeferred) this.frame();
   }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.pixelsDeferred = false;
+    this.onBeforeExport = null;
     this.input.dispose();
     this.root.remove();
     this.decoration.replaceChildren();
     this.targets.clear();
     this.colors.clear();
     this.inspectionColors.clear();
+    this.#style = null;
+    this.#lastCenterKey = '';
     this.model = null;
     this.state = { inspectionKey: null, range: null };
     this.output.dispose();

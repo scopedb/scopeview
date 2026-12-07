@@ -1,5 +1,6 @@
 import {
   defineTheme,
+  sameTheme,
   themeMode,
   themeProperties,
   type ChartTheme,
@@ -50,16 +51,28 @@ export class ElementTheme {
   }
   set value(value: ChartTheme) {
     const next = defineTheme(value);
+    const mode = themeMode(next);
+    if (
+      this.#style.isConnected &&
+      sameTheme(this.#value, next) &&
+      themeAttribute(this.host) === mode
+    )
+      return;
     // Important shadow declarations outrank inherited and inline host role overrides.
     this.#style.textContent = `:host{${Object.entries(themeProperties(next))
       .map(([key, value]) => `${key}:${value}!important`)
       .join(';')}}`;
-    this.host.shadowRoot!.append(this.#style);
+    if (!this.#style.isConnected) this.host.shadowRoot!.append(this.#style);
     this.#value = next;
-    this.host.setAttribute('theme', themeMode(next));
+    if (this.host.getAttribute('theme') !== mode) this.host.setAttribute('theme', mode);
   }
 }
-/** Canvas ink is resolved at paint time, so repaint when the system scheme changes. */
-export function watchColorScheme(repaint: () => void, signal: AbortSignal) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint, { signal });
+/** Canvas ink is resolved at paint time, so repaint when the system scheme or forced colors change. */
+export function watchColorScheme(repaint: (forced: boolean) => void, signal: AbortSignal) {
+  window
+    .matchMedia('(prefers-color-scheme: dark)')
+    .addEventListener('change', () => repaint(false), { signal });
+  window
+    .matchMedia('(forced-colors: active)')
+    .addEventListener('change', () => repaint(true), { signal });
 }

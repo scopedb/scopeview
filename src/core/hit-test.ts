@@ -99,7 +99,12 @@ function contains(rect: PlotRect, p: Position) {
 export class SceneHitIndex<Source> {
   #cells = new Map<string, Entry[]>();
   #global: Entry[] = [];
-  constructor(private scene: ChartScene<Source>) {
+  #built = false;
+  constructor(private scene: ChartScene<Source>) {}
+  #ensureBuilt() {
+    if (this.#built) return;
+    this.#built = true;
+    const scene = this.scene;
     if (scene.hitMode !== 'item') return;
     scene.marks.forEach((mark, order) => {
       if (!mark.key || mark.kind === 'text') return;
@@ -143,6 +148,7 @@ export class SceneHitIndex<Source> {
     )
       return null;
     if (scene.hitMode !== 'item') return nearestInteraction(scene, position);
+    this.#ensureBuilt();
     const clip = scene.clipRect ?? scene.rect;
     if (clip && !contains(clip, position)) return null;
     let winner: Entry | null = null;
@@ -181,6 +187,7 @@ export class SceneHitIndex<Source> {
       (clip && !contains(clip, position))
     )
       return [];
+    this.#ensureBuilt();
     const entries = [
       ...(this.#cells.get(`${Math.floor(position.x / 64)}:${Math.floor(position.y / 64)}`) ?? []),
       ...this.#global

@@ -163,23 +163,39 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'data.rows',
       `Expected at most ${DOCUMENT_LIMITS.rows} rows and ${DOCUMENT_LIMITS.cells} cells.`
     );
-  const rows = input.rows.map((row, i) => {
-    const path = `data.rows[${i}]`;
-    if (!Array.isArray(row) || row.length !== fields.length)
-      fail(path, 'Row width must match the fields.');
-    return row.map((cell, j) => {
-      if (cell === null) return null;
-      const cellPath = `${path}[${j}]`;
-      if (typeof cell !== 'string') fail(cellPath, 'Expected a string or null; quote numbers.');
-      const text = string(cell, cellPath),
-        type = fields[j].data_type;
-      if (type === 'number' && (!text.trim() || !Number.isFinite(Number(text))))
-        fail(cellPath, 'Expected a finite numeric string or null.');
-      if (type === 'timestamp' && parseResultTimestamp(text) === null)
-        fail(cellPath, 'Expected a valid timestamp/date or null.');
-      return text;
-    });
-  });
+  const fieldCount = fields.length;
+  const fieldTypes = fields.map((f) => f.data_type);
+  let lastValidTs = '';
+  const rowCount = input.rows.length;
+  const rows: (string | null)[][] = new Array(rowCount);
+  for (let i = 0; i < rowCount; i++) {
+    const row = input.rows[i];
+    if (!Array.isArray(row) || row.length !== fieldCount)
+      fail(`data.rows[${i}]`, 'Row width must match the fields.');
+    const copy: (string | null)[] = new Array(fieldCount);
+    for (let j = 0; j < fieldCount; j++) {
+      const cell = row[j];
+      if (cell === null) {
+        copy[j] = null;
+        continue;
+      }
+      if (typeof cell !== 'string')
+        fail(`data.rows[${i}][${j}]`, 'Expected a string or null; quote numbers.');
+      if (cell.length > TEXT_LIMIT)
+        fail(`data.rows[${i}][${j}]`, `Expected text of at most ${TEXT_LIMIT} characters.`);
+      const type = fieldTypes[j];
+      if (type === 'number') {
+        if (!cell.trim() || !Number.isFinite(Number(cell)))
+          fail(`data.rows[${i}][${j}]`, 'Expected a finite numeric string or null.');
+      } else if (type === 'timestamp' && cell !== lastValidTs) {
+        if (parseResultTimestamp(cell) === null)
+          fail(`data.rows[${i}][${j}]`, 'Expected a valid timestamp/date or null.');
+        lastValidTs = cell;
+      }
+      copy[j] = cell;
+    }
+    rows[i] = copy;
+  }
   const s = object(doc.spec, 'spec', ['visualization', 'encoding']);
   const visualization = choice(
     s.visualization,

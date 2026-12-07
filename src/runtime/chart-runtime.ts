@@ -155,7 +155,12 @@ export class ChartRuntime<Source = ResultRow>
   get diagnostics() {
     return this.painter.diagnostics;
   }
-  render(scene: ChartScene<Source>, state?: PaintState) {
+  render(
+    scene: ChartScene<Source>,
+    state?: PaintState,
+    style?: CSSStyleDeclaration,
+    deferPixels = false
+  ) {
     const external = this.options.inspection;
     this.painter.render(
       scene,
@@ -168,7 +173,9 @@ export class ChartRuntime<Source = ResultRow>
         linkedInspectionKey: this.#linkedHighlight?.inspectionKey,
         linkedCursor: this.#linkedHighlight?.cursor,
         range: this.range.displayed
-      }
+      },
+      style,
+      deferPixels
     );
   }
   #pointerHoverKey() {
@@ -205,13 +212,16 @@ export class ChartRuntime<Source = ResultRow>
     this.options.layout = layout;
     this.refresh();
   }
-  protected draw(scene: ChartScene<Source>) {
-    this.render(scene);
+  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration, deferPixels = false) {
+    this.render(scene, undefined, style, deferPixels);
     if (this.#handles.parentNode !== this.canvas) this.canvas.append(this.#handles);
     if (!this.options.inspection) this.focus(this.session.active);
     if (this.options.keyboard !== false) {
-      if (scene.interactive === false) this.canvas.removeAttribute('tabindex');
-      else this.canvas.tabIndex = 0;
+      if (scene.interactive === false) {
+        if (this.canvas.hasAttribute('tabindex')) this.canvas.removeAttribute('tabindex');
+      } else if (this.canvas.tabIndex !== 0) {
+        this.canvas.tabIndex = 0;
+      }
       this.announce();
     }
     this.#configureRange();

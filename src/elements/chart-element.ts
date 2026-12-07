@@ -43,6 +43,7 @@ import {
   upgradeProperties,
   documentMutated,
   ElementTheme,
+  themeAttribute,
   watchColorScheme,
   type ScopeTheme
 } from './lifecycle.js';
@@ -359,7 +360,10 @@ export class ScopeChartElement extends HTMLElement {
     this.#events?.abort();
     this.#events = new AbortController();
     const signal = this.#events.signal;
-    watchColorScheme(() => this.refresh(), signal);
+    watchColorScheme((forced) => {
+      if (forced || themeAttribute(this) === 'system' || this.#plot?.hasColorChange?.())
+        this.refresh();
+    }, signal);
     for (const [action, selector] of Object.entries(metricControls))
       this.#el(selector).addEventListener(
         'click',
@@ -417,9 +421,9 @@ export class ScopeChartElement extends HTMLElement {
       (event) => {
         if (event.composedPath().includes(this.#el('.tooltip'))) return;
         if (this.#session.pinned || this.#session.keyboardInspection) this.#placeTooltip();
-        else this.#clearInspection();
+        else if (this.#session.active) this.#clearInspection();
       },
-      { capture: true, signal }
+      { capture: true, passive: true, signal }
     );
     this.#mutation = new MutationObserver((records) => {
       if (!this.#propertySet && documentMutated(records)) this.#readJSON();
@@ -437,7 +441,8 @@ export class ScopeChartElement extends HTMLElement {
     this.#clearInspection();
     this.#dispose();
   }
-  attributeChangedCallback() {
+  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null) {
+    if (oldValue === newValue) return;
     this.refresh();
   }
   /** Repaint after inherited design tokens or font availability changes. */
