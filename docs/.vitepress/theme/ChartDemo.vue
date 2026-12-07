@@ -74,7 +74,8 @@ let createScalarFn: typeof import('../../../src/scalar.js').createScalar | undef
 const controls = shallowRef<ScopeChartControl[]>([]);
 const registered = ref(false);
 const failure = ref('');
-const selection = ref('');
+const hoveredReading = ref<{ subject: string; detail: string } | null>(null);
+const pinnedReading = ref<{ subject: string; detail: string } | null>(null);
 const navigationNote = ref('');
 const copyStatus = ref('');
 const codeExpanded = ref(false);
@@ -146,6 +147,79 @@ const files = computed(() =>
     : demoSourceFiles(source.value, tag.value, hostStyle.value, ui.value)
 );
 const activeFile = computed(() => files.value.find((file) => file.language === codeFormat.value)!);
+const jsonDownloadHref = computed(() => {
+  const payload = isScalar.value
+    ? JSON.stringify(demoScalarValues(), null, 2)
+    : JSON.stringify(source.value, null, 2);
+  return `data:application/json;charset=utf-8,${encodeURIComponent(`${payload}\n`)}`;
+});
+const jsonFileName = computed(() => `${family.value}.json`);
+
+function formatDetailReading(
+  detail: ScopeInspectionDetail | HierarchyInspectionDetail
+): { subject: string; detail: string } | null {
+  if ('sources' in detail) {
+    if (!detail.sources.length) return null;
+    const first = detail.sources[0];
+    const names = detail.sources.map((item) => item.name).join(', ');
+    if ('startTimeNs' in first && 'endTimeNs' in first) {
+      const startTail = String(first.startTimeNs).slice(-9);
+      const endTail = String(first.endTimeNs).slice(-9);
+      return {
+        subject: names,
+        detail: `"…${startTail}" → "…${endTail}"`
+      };
+    }
+    if ('selfWeight' in first) {
+      return {
+        subject: names,
+        detail: `self "${first.selfWeight}"`
+      };
+    }
+    return { subject: names, detail: detail.key ?? '' };
+  }
+  if (!detail.rows.length) return null;
+  const row = detail.rows[0] ?? [];
+  const head =
+    row[0] !== undefined && row[0] !== null
+      ? String(row[0]).replace('2026-10-02T', '')
+      : (detail.key ?? '');
+  const rest = row
+    .slice(1)
+    .map((cell) => (cell === null ? 'null' : String(cell)))
+    .join(' · ');
+  return {
+    subject: head,
+    detail: rest || detail.rows.map((r) => r.join(' · ')).join('; ')
+  };
+}
+
+const statusReadout = computed(() => {
+  if (navigationNote.value) {
+    return {
+      isLive: true,
+      isPinned: true,
+      subject: 'Navigate',
+      detail: navigationNote.value
+    };
+  }
+  const active = pinnedReading.value ?? hoveredReading.value;
+  if (!active) {
+    return {
+      isLive: false,
+      isPinned: false,
+      subject: '',
+      detail: hint.value
+    };
+  }
+  return {
+    isLive: true,
+    isPinned: pinnedReading.value !== null,
+    subject: active.subject,
+    detail: active.detail
+  };
+});
+
 let disposed = false;
 let mounted = false;
 
@@ -168,7 +242,8 @@ function rememberFamily() {
 }
 
 function renderDocument() {
-  selection.value = '';
+  hoveredReading.value = null;
+  pinnedReading.value = null;
   navigationNote.value = '';
   copyStatus.value = '';
   optionPatch.value = {};
@@ -197,21 +272,22 @@ function renderDocument() {
   });
   chart.value.document = source.value;
 }
+function onInspect(event: Event) {
+  const detail = (event as CustomEvent<ScopeInspectionDetail | HierarchyInspectionDetail>).detail;
+  hoveredReading.value = detail ? formatDetailReading(detail) : null;
+}
 function onSelect(event: Event) {
   const detail = (event as CustomEvent<ScopeInspectionDetail | HierarchyInspectionDetail>).detail;
-  if (!detail.pinned) {
-    selection.value = '';
+  if (!detail?.pinned) {
+    pinnedReading.value = null;
     return;
   }
-  selection.value =
-    'sources' in detail
-      ? detail.sources.map((item) => item.name).join(', ')
-      : detail.rows.map((row) => row.join(' · ')).join('; ');
+  pinnedReading.value = formatDetailReading(detail);
 }
 function onNavigate(event: Event) {
   const custom = event as CustomEvent<ScopeNavigateDetail>;
   custom.preventDefault();
-  navigationNote.value = `Navigated via scope-navigate: ${custom.detail.key} → ${custom.detail.href}`;
+  navigationNote.value = `scope-navigate: ${custom.detail.key} → ${custom.detail.href}`;
 }
 function onControls(event: Event) {
   controls.value = (event as CustomEvent<ScopeControlsChangeDetail>).detail.controls;
@@ -292,6 +368,14 @@ onBeforeUnmount(() => {
             <VPButton type="button" text="Reset" theme="alt" aria-label="Reset chart" @click="renderDocument" />
             <VPButton v-if="!showCode" class="demo-docs-link" text="Docs" theme="alt" :href="componentLink" />
           </div>
+          <a
+            :href="jsonDownloadHref"
+            :download="jsonFileName"
+            class="demo-json-link"
+            :title="`Download ${jsonFileName}`"
+          >
+            .json ↓
+          </a>
         </div>
       </div>
       <fieldset v-if="showCode && optionsOpen && !isScalar" :id="`${id}-options`" class="demo-option-panel">
@@ -300,21 +384,37 @@ onBeforeUnmount(() => {
       </fieldset>
       <div class="demo-stage" :data-theme="theme" :style="{ background: hostStyle['--color-surface'] || '#ffffff' }">
         <div v-if="registered && isScalar" ref="scalarHost" class="demo-chart demo-scalar" :style="hostStyle" />
-        <component v-else-if="registered" :is="tag" :key="family" ref="chart" class="demo-chart" :theme="theme" :style="hostStyle" @scope-select="onSelect" @scope-navigate="onNavigate" @scope-controls-change="onControls">
+        <component v-else-if="registered" :is="tag" :key="family" ref="chart" class="demo-chart" :theme="theme" :style="hostStyle" @scope-inspect="onInspect" @scope-select="onSelect" @scope-navigate="onNavigate" @scope-controls-change="onControls">
           <nav slot="toolbar" class="chart-controls" aria-label="Chart controls">
             <button v-for="control in controls" :key="control.action" type="button" :data-action="control.action" :disabled="control.disabled" :aria-label="control.label" :aria-expanded="control.expanded" @click="chart?.performAction(control.action)">{{ toolbarLabels[control.action] || control.label }}</button>
           </nav>
         </component>
         <p v-else class="demo-loading" role="status">{{ failure || 'Loading interactive chart…' }}</p>
       </div>
-      <div class="demo-caption">
-        <p>{{ hint }}</p>
-        <p v-if="isScalar">HTML scalar <span>·</span> No Canvas required</p>
-        <p v-else-if="optionEnabled('interactive')" :title="`${hint} Activate Inspect chart for keyboard navigation.`">{{ optionEnabled('tooltip') ? 'Hover to read' : 'Hover to highlight' }} <span>·</span> Click to pin</p>
-        <p v-else>Static chart</p>
+      <div class="demo-reading-bar" role="status" aria-live="polite">
+        <div class="demo-reading-value" :title="statusReadout.detail">
+          <span
+            class="demo-reading-dot"
+            :class="{ 'is-live': statusReadout.isLive, 'is-pinned': statusReadout.isPinned }"
+            aria-hidden="true"
+          />
+          <strong v-if="statusReadout.subject" class="demo-reading-subject">
+            {{ statusReadout.subject }}
+          </strong>
+          <span class="demo-reading-detail">{{ statusReadout.detail }}</span>
+        </div>
+        <button
+          v-if="statusReadout.isPinned"
+          type="button"
+          class="demo-reading-clear"
+          @click="renderDocument"
+        >
+          Clear
+        </button>
+        <span v-else-if="isScalar" class="demo-reading-hint">HTML scalar · No Canvas</span>
+        <span v-else-if="optionEnabled('interactive')" class="demo-reading-hint">Hover or click</span>
+        <span v-else class="demo-reading-hint">Static chart</span>
       </div>
-      <p v-if="selection" class="demo-selection" role="status">Pinned: {{ selection }}</p>
-      <p v-if="navigationNote" class="demo-selection" role="status">{{ navigationNote }}</p>
       <div v-if="showCode" class="demo-source">
         <div class="demo-source-actions">
           <div class="demo-code-formats" role="tablist" aria-label="Source files" @keydown="onCodeKeydown">

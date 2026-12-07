@@ -663,10 +663,10 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           this.rectPath(ctx, mark.x, mark.y, mark.width, mark.height, radius);
           ctx.clip();
           const lightInk = this.ink(mark.fill) === '#ffffff';
-          ctx.strokeStyle = lightInk ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
-          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = lightInk ? 'rgba(255, 255, 255, 0.17)' : 'rgba(0, 0, 0, 0.15)';
+          ctx.lineWidth = 1;
           ctx.beginPath();
-          const step = 7;
+          const step = 8;
           for (let px = mark.x - mark.height; px < mark.x + mark.width + step; px += step) {
             ctx.moveTo(px, mark.y + mark.height);
             ctx.lineTo(px + mark.height, mark.y);
