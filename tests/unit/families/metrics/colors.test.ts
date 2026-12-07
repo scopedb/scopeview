@@ -513,4 +513,90 @@ describe('chart color strategies', () => {
       ).map((item) => item.name)
     ).toEqual(['ERROR', 'INFO', 'WARN']);
   });
+
+  it('keeps default consistent colors pairwise distinct within a chart while preserving cross-chart identity', () => {
+    // Previously, ParquetScan and HashAgg both hashed to CHART_PALETTE[0] under field "stage".
+    const stages = ['ParquetScan', 'HashJoin', 'HashAgg', 'Sort + Output'];
+    const amounts = ['420', '280', '195', '105'];
+    const donut = buildSeriesInfo(dataset('stage', stages, amounts), distribution);
+    expect(donut).toHaveLength(4);
+    expect(new Set(donut.map((item) => item.color)).size).toBe(4);
+    expect(donut.map((item) => item.color)).toEqual(
+      buildSeriesInfo(dataset('stage', stages, amounts), distribution, undefined, 'consistent').map(
+        (item) => item.color
+      )
+    );
+
+    // Row-order invariance: reversing rows keeps the exact same category-to-color mapping.
+    const reversed = buildSeriesInfo(
+      dataset('stage', [...stages].reverse(), [...amounts].reverse()),
+      distribution
+    );
+    expect(Object.fromEntries(reversed.map((item) => [item.name, item.color]))).toEqual(
+      Object.fromEntries(donut.map((item) => [item.name, item.color]))
+    );
+
+    // Non-colliding categories retain their exact FNV-1a hash slot across different charts,
+    // even when other categories in the chart collide and probe past their home slot.
+    const soloJoin = buildSeriesInfo(dataset('stage', ['HashJoin']), distribution);
+    const soloSort = buildSeriesInfo(dataset('stage', ['Sort + Output']), distribution);
+    const soloSpill = buildSeriesInfo(dataset('stage', ['Spill']), distribution);
+    const byName = Object.fromEntries(donut.map((item) => [item.name, item.color]));
+    expect(byName.HashJoin).toBe(soloJoin[0].color);
+    expect(byName['Sort + Output']).toBe(soloSort[0].color);
+    const withSpill = buildSeriesInfo(
+      dataset('stage', ['ParquetScan', 'HashAgg', 'Spill']),
+      distribution
+    );
+    expect(new Set(withSpill.map((item) => item.color)).size).toBe(3);
+    expect(withSpill.find((item) => item.name === 'Spill')?.color).toBe(soloSpill[0].color);
+
+    // Exactly 10 distinct categories fill all 10 palette slots with no duplicates.
+    const ten = buildSeriesInfo(
+      dataset(
+        'stage',
+        Array.from({ length: CHART_PALETTE.length }, (_, i) => `stage-${i}`)
+      ),
+      distribution
+    );
+    expect(new Set(ten.map((item) => item.color)).size).toBe(CHART_PALETTE.length);
+
+    // More than 10 categories wrap cleanly and balance reuse across every palette slot.
+    const twelve = buildSeriesInfo(
+      dataset(
+        'stage',
+        Array.from({ length: CHART_PALETTE.length + 2 }, (_, i) => `stage-${i}`)
+      ),
+      distribution
+    );
+    expect(twelve).toHaveLength(CHART_PALETTE.length + 2);
+    const usage = new Map<string, number>();
+    for (const item of twelve) usage.set(item.color, (usage.get(item.color) ?? 0) + 1);
+    expect(usage.size).toBe(CHART_PALETTE.length);
+    expect([...usage.values()].every((count) => count >= 1 && count <= 2)).toBe(true);
+
+    // Explicit palette overrides (fill or -line tokens) reserve their slot during probing,
+    // while overrides for absent categories do not displace visible ones.
+    const overrideProbed = buildSeriesInfo(
+      dataset('stage', stages, amounts),
+      distribution,
+      new Map([
+        ['Sort + Output', CHART_PALETTE[0]],
+        ['absent-stage', CHART_PALETTE[7]]
+      ])
+    );
+    expect(new Set(overrideProbed.map((item) => item.color)).size).toBe(4);
+    expect(overrideProbed.find((item) => item.name === 'Sort + Output')?.color).toBe(
+      CHART_PALETTE[0]
+    );
+    expect(overrideProbed.find((item) => item.name === 'HashJoin')?.color).toBe(soloJoin[0].color);
+
+    const lineTokenOverride = buildSeriesInfo(
+      dataset('stage', ['HashAgg', 'Sort + Output']),
+      distribution,
+      new Map([['Sort + Output', 'var(--color-chart-series-1-line)']])
+    );
+    expect(lineTokenOverride[0].color).toBe(CHART_PALETTE[1]);
+    expect(lineTokenOverride[1].color).toBe('var(--color-chart-series-1-line)');
+  });
 });

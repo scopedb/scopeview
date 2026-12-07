@@ -511,10 +511,12 @@ describe('chart preparation and validation', () => {
       value: resultColumnId(1)
     };
     const series = buildSeriesInfo(dataset, mapping);
-    expect(series.map((item) => item.color)).toEqual([8, 4, 3, 7, 7].map((i) => CHART_PALETTE[i]));
+    expect(series.map((item) => item.color)).toEqual([8, 4, 3, 7, 9].map((i) => CHART_PALETTE[i]));
     const overridden = buildSeriesInfo(dataset, mapping, new Map([['api', CHART_PALETTE[0]]]));
-    expect(overridden[0].color).toBe(CHART_PALETTE[0]);
-    expect(overridden.slice(1)).toEqual(series.slice(1));
+    expect(overridden.map((item) => item.color)).toEqual(
+      [0, 4, 3, 7, 8].map((i) => CHART_PALETTE[i])
+    );
+    expect(overridden.slice(1, 4)).toEqual(series.slice(1, 4));
   });
 
   it('allocates the same field values consistently across fresh charts and value rankings', () => {

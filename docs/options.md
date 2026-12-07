@@ -105,7 +105,7 @@ The headless factory defaults `axes` to `'minimal'` for `full` charts and `'none
 | Strategy     | Assignment                                                                                                                                                                                                       |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `auto`       | Uses semantic roles for recognized level, severity, status, HTTP, and gRPC status-code fields (falling back when observed values are non-semantic), or when observed category values reach semantic consensus; otherwise stable categorical colors, or the theme color for a single metric without a category. |
-| `consistent` | Assigns categorical palette slots by stable source identity.                                                                                                                                                     |
+| `consistent` | Assigns categorical palette slots by stable source identity, probing linearly to avoid intra-chart collisions while keeping non-colliding identities consistent across charts.                                   |
 | `ranked`     | Assigns categorical palette slots by descending source totals; ties use source identity. Changing totals can change the assigned slots.                                                                          |
 | `semantic`   | Interprets category values as semantic roles, with unknown values using the neutral role. Without a category field, falls back to the theme color for a single metric or consistent colors for multiple metrics. |
 
