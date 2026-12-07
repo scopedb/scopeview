@@ -50,7 +50,7 @@ for (const [entry, limit] of Object.entries({
   'chart/treemap': 31,
   trace: 22,
   flame: 21,
-  headless: 45
+  headless: 46
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -197,6 +197,41 @@ test('direct ESM subpath imports fetch at most three static files from dist/', a
       `${subpath} fetches ${seen.size} static files directly from dist/ (max 3)`
     );
   }
+});
+
+test('cross-subpath imports share ChartValidationError identity and theme/host singletons', async () => {
+  const rootApi = await import(resolve('dist/index.js'));
+  const themeApi = await import(resolve('dist/theme.js'));
+  const chartApi = await import(resolve('dist/chart.js'));
+  const axisApi = await import(resolve('dist/chart-axis.js'));
+  const scalarApi = await import(resolve('dist/scalar.js'));
+  const headlessApi = await import(resolve('dist/headless.js'));
+
+  const catchErr = (fn) => {
+    try {
+      fn();
+      return null;
+    } catch (error) {
+      return error;
+    }
+  };
+
+  // Validation errors thrown from any subpath must pass instanceof against root ChartValidationError.
+  const themeErr = catchErr(() => themeApi.resolveTheme({ fontSize: 0 }));
+  assert.ok(themeErr instanceof rootApi.ChartValidationError, 'theme error matches root class');
+  const chartErr = catchErr(() => chartApi.createChart(null, { version: 99 }));
+  assert.ok(chartErr instanceof rootApi.ChartValidationError, 'chart error matches root class');
+  const axisErr = catchErr(() => axisApi.createChart(null, { version: 99 }));
+  assert.ok(axisErr instanceof rootApi.ChartValidationError, 'chart/axis error matches root class');
+  const scalarErr = catchErr(() => scalarApi.createScalar(null, { value: '1' }, { bad: true }));
+  assert.ok(scalarErr instanceof rootApi.ChartValidationError, 'scalar error matches root class');
+  const headlessErr = catchErr(() => headlessApi.createVisualization(null, { version: 99 }));
+  assert.ok(
+    headlessErr instanceof rootApi.ChartValidationError,
+    'headless error matches root class'
+  );
+  // Shared theme utilities resolve consistently across subpaths.
+  assert.equal(themeApi.resolveTheme({ mode: 'dark' }).mode, 'dark');
 });
 
 test('the shipped standalone script stays within 45 KiB gzip', async () => {

@@ -74,7 +74,11 @@ export async function createReport(
     view = createFlame(host, document, viewOptions) as ReportView;
   } else {
     const hint = layoutHint(document);
-    const preloaded = hint && hint !== 'aggregate' ? loadLayout(hint) : Promise.resolve(undefined);
+    // Speculative preload must not abort createReport if the hint guesses wrong or fails transiently.
+    const preloaded =
+      hint && hint !== 'aggregate'
+        ? loadLayout(hint).catch(() => undefined)
+        : Promise.resolve(undefined);
     const [{ createReportChart }, layout] = await Promise.all([
       import('./views/report-chart.js'),
       preloaded

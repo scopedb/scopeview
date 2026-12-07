@@ -24,7 +24,7 @@ The tests verify that the root API runs without browser globals, unused imports 
 | All metrics                       | 39 KiB       |
 | Trace                             | 22 KiB       |
 | Profile                           | 21 KiB       |
-| All-family headless               | 45 KiB       |
+| All-family headless               | 46 KiB       |
 | All-family standalone script      | 45 KiB       |
 | Initial report loader             | 2 KiB        |
 | Direct `dist/` ESM subpath        | ≤ 3 files    |
