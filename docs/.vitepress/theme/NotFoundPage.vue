@@ -90,6 +90,8 @@ const flatlineDocument: ChartDocumentInput = {
     }
   },
   options: {
+    presentation: 'sparkline',
+    interactive: true,
     colors: {
       matched_rows: 'var(--color-chart-semantic-info-line)'
     }
@@ -108,12 +110,16 @@ const liveReading = computed(() => {
   };
 });
 
-watch(theme, (nextTheme) => {
-  if (view) {
-    view.theme = nextTheme;
-    view.refresh();
-  }
-});
+watch(
+  theme,
+  (nextTheme) => {
+    if (view) {
+      view.theme = nextTheme;
+      view.refresh();
+    }
+  },
+  { flush: 'post' }
+);
 
 onMounted(async () => {
   if (!chartHost.value) return;

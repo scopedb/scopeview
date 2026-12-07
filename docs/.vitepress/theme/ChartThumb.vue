@@ -23,7 +23,7 @@ const thumbHostStyle = computed<Record<string, string>>(() => ({
   '--scope-chart-height': '46px',
   ...(isScalar.value
     ? {
-        '--scope-chart-font-scale': '0.44',
+        '--scope-chart-font-scale': '0.46',
         '--scope-chart-space-inline': '2px',
         '--scope-chart-space-micro': '1px',
         '--scope-chart-space-small': '2px',
@@ -40,10 +40,6 @@ const thumbScalarValues: ScalarValue[] = [
       value: '0.124',
       format: 'percent',
       polarity: 'higher-is-better'
-    },
-    sparkline: {
-      values: ['64', '70', '68', '76', '80', '84'],
-      endpointDot: true
     }
   }
 ];
