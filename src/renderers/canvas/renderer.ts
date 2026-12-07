@@ -522,11 +522,12 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           ctx.stroke();
           obs.push([i, a.x - pad, a.x + pad, cy - pad, cy + pad]);
         }
-        ctx.font = `600 ${this.#fontSize}px ${this.#fontFamily}`;
+        ctx.font = `${this.#fontSize}px ${this.#fontFamily}`;
         ctx.textBaseline = 'middle';
         ctx.lineWidth = 3;
         ctx.lineJoin = 'round';
         ctx.strokeStyle = surface;
+        const labelColor = this.color('var(--color-text-secondary)');
         const halfH = Math.ceil(this.#fontSize * 0.55) + 1;
         const hits = (owner: number, l: number, r: number, t: number, b: number) =>
           boxes.some(([bl, br, bt, bb]) => l < br + 4 && r > bl - 4 && t < bb + 2 && b > bt - 2) ||
@@ -549,7 +550,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
             if (hits(i, l, r, t, b)) continue;
             ctx.textAlign = dir > 0 ? 'left' : 'right';
             ctx.strokeText(text, x, y);
-            ctx.fillStyle = this.color(a.color);
+            ctx.fillStyle = labelColor;
             ctx.fillText(text, x, y);
             boxes.push([l, r, t, b]);
             break;

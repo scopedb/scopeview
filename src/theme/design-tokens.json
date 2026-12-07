@@ -23,13 +23,6 @@
           "dark": "#77b4f1"
         }
       },
-      "danger": {
-        "type": "color",
-        "value": {
-          "light": "#b91c1c",
-          "dark": "#fa8796"
-        }
-      },
       "warningInk": {
         "type": "color",
         "value": {
@@ -359,6 +352,22 @@
       }
     },
     "status": {
+      "info": {
+        "fill": {
+          "type": "color",
+          "value": {
+            "light": "#0d8ec4",
+            "dark": "#28a6dc"
+          }
+        },
+        "line": {
+          "type": "color",
+          "value": {
+            "light": "#066e9b",
+            "dark": "#63c8f2"
+          }
+        }
+      },
       "success": {
         "fill": {
           "type": "color",
@@ -471,6 +480,22 @@
           }
         }
       }
+    },
+    "outcome": {
+      "good": {
+        "type": "color",
+        "value": {
+          "light": "#137d4a",
+          "dark": "#56c98e"
+        }
+      },
+      "bad": {
+        "type": "color",
+        "value": {
+          "light": "#b83b24",
+          "dark": "#f28872"
+        }
+      }
     }
   },
   "semantic": {
@@ -515,7 +540,7 @@
       },
       "danger": {
         "type": "color",
-        "value": "{foundation.color.danger}",
+        "value": "{semantic.status.error.line}",
         "css": "--color-text-danger"
       }
     },
@@ -696,12 +721,12 @@
       "info": {
         "fill": {
           "type": "color",
-          "value": "{foundation.palette.blue.fill}",
+          "value": "{foundation.status.info.fill}",
           "css": "--color-chart-semantic-info"
         },
         "line": {
           "type": "color",
-          "value": "{foundation.palette.blue.line}",
+          "value": "{foundation.status.info.line}",
           "css": "--color-chart-semantic-info-line"
         }
       },
@@ -788,6 +813,23 @@
           "value": "{foundation.status.unknown.line}",
           "css": "--color-chart-semantic-unknown-line"
         }
+      }
+    },
+    "outcome": {
+      "good": {
+        "type": "color",
+        "value": "{foundation.outcome.good}",
+        "css": "--color-chart-outcome-good"
+      },
+      "bad": {
+        "type": "color",
+        "value": "{foundation.outcome.bad}",
+        "css": "--color-chart-outcome-bad"
+      },
+      "neutral": {
+        "type": "color",
+        "value": "{semantic.text.secondary}",
+        "css": "--color-chart-outcome-neutral"
       }
     },
     "space": {
@@ -1336,7 +1378,7 @@
     "annotation": {
       "color": {
         "type": "color",
-        "value": "{foundation.color.warningInk}",
+        "value": "color-mix(in srgb, {semantic.text.primary} 70%, {semantic.surface.base})",
         "css": "--color-chart-annotation"
       }
     }

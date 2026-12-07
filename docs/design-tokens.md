@@ -18,17 +18,18 @@ A leaf's `css` field names a public custom property. A `runtime` field generates
 
 ## Shared roles
 
-| Role                        | Public names or catalog group                                 |
-| --------------------------- | ------------------------------------------------------------- |
-| Categorical identity        | `--color-chart-series-1` through `-10`, with `-line` variants |
-| Status/severity             | `--color-chart-semantic-ROLE`, with `-line` variants          |
-| Surfaces and text           | `semantic.surface`, `semantic.text`, `semantic.border`        |
-| Rulers                      | `component.axis`                                              |
-| Hover, selection and ranges | `component.inspection`                                        |
-| Compact readings            | `component.tooltip`                                           |
-| Headless density            | `component.report`                                            |
-| Entity labels and contours  | `component.hierarchy`                                         |
+| Role                        | Public names or catalog group                                     |
+| --------------------------- | ----------------------------------------------------------------- |
+| Categorical identity        | `--color-chart-series-1` through `-10`, with `-line` variants     |
+| Status/severity             | `--color-chart-semantic-ROLE`, with `-line` variants              |
+| Outcomes (KPI deltas)       | `--color-chart-outcome-good`, `-bad`, `-neutral`                  |
+| Surfaces and text           | `semantic.surface`, `semantic.text`, `semantic.border`            |
+| Rulers and annotations      | `component.axis`, `component.annotation`                          |
+| Hover, selection and ranges | `component.inspection`                                            |
+| Compact readings            | `component.tooltip`                                               |
+| Headless density            | `component.report`                                                |
+| Entity labels and contours  | `component.hierarchy`                                             |
 
-Categorical slots represent identity, not a numeric gradient. Status colors have fixed meanings. Action/focus color remains separate from neutral selection. CSS uses native `light-dark()` against the view's selected scheme.
+Categorical slots represent identity, not a numeric gradient. Status colors have fixed meanings, with `--color-chart-semantic-info` distinct from `--color-chart-series-1` and `--color-text-danger` aliasing `--color-chart-semantic-error-line` as one canonical error scale. KPI outcome colors remain separate from error severity, timeline annotations default to neutral structure ink, and action/focus color remains separate from neutral selection. CSS uses native `light-dark()` against the view's selected scheme.
 
 The exported catalog contains the complete palette. To change the library defaults, follow [token maintenance](../development/design-tokens.md).

@@ -75,6 +75,15 @@ describe('time-series event annotations', () => {
         )
       )
     ).toThrow('options.annotations[0].color');
+    // Annotation color reuses the shared palette allowlist (rejects legacy --color-text-danger / --color-chart-warning).
+    expect(() =>
+      parseChartDocument(
+        baseDoc(
+          [['2026-12-07T00:00:00Z', '10']],
+          [{ time: minute(0), color: 'var(--color-text-danger)' }]
+        )
+      )
+    ).toThrow('options.annotations[0].color');
     expect(() =>
       parseChartDocument(
         baseDoc([['2026-12-07T00:00:00Z', '10']], [{ time: minute(0), extra: true } as never])

@@ -107,9 +107,30 @@ test('annotations render vertical lines and point markers with hover tooltips in
         );
       }
 
+      // Verify default annotation color resolves to a neutral (low-chroma) ink, not warning gold/amber.
+      const probe = document.createElement('div');
+      probe.style.color = 'var(--color-chart-annotation)';
+      root.append(probe);
+      const rawColor = getComputedStyle(probe).color;
+      probe.remove();
+      const swatch = document.createElement('canvas');
+      swatch.width = 1;
+      swatch.height = 1;
+      const sctx = swatch.getContext('2d')!;
+      sctx.fillStyle = rawColor;
+      sctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = sctx.getImageData(0, 0, 1, 1).data;
+
       view.dispose();
       host.remove();
-      return { lineTitle, lineNote, pointTitle, pointNote, keyboardTitles };
+      return {
+        lineTitle,
+        lineNote,
+        pointTitle,
+        pointNote,
+        keyboardTitles,
+        defaultAnnRgb: [r, g, b]
+      };
     }, theme);
 
     expect(result.lineTitle).toBe('Deploy v2.1');
@@ -118,6 +139,9 @@ test('annotations render vertical lines and point markers with hover tooltips in
     expect(result.pointNote).toBe('GC pause spike');
     expect(result.keyboardTitles).toContain('Deploy v2.1');
     expect(result.keyboardTitles).toContain('BKB / Peak');
+    expect(
+      Math.max(...result.defaultAnnRgb) - Math.min(...result.defaultAnnRgb)
+    ).toBeLessThanOrEqual(16);
   }
 });
 

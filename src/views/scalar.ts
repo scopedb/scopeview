@@ -7,15 +7,27 @@ import tokens from '../theme/scalar-tokens.css?inline';
 import { choice, object, text } from '../data/validation.js';
 import {
   buildSparklineGeometry,
+  deltaGlyph,
+  inferDeltaDirection,
   isSafeSparklineColor,
   isScalarNumberString,
+  resolveDeltaOutcome,
   sparklineAriaLabel,
   validateSparklineValues,
   type ScalarDelta,
+  type ScalarDeltaDirection,
+  type ScalarDeltaOutcome,
+  type ScalarDeltaPolarity,
   type ScalarSparkline
 } from './scalar-sparkline.js';
 
-export type { ScalarDelta, ScalarSparkline };
+export type {
+  ScalarDelta,
+  ScalarDeltaDirection,
+  ScalarDeltaOutcome,
+  ScalarDeltaPolarity,
+  ScalarSparkline
+};
 
 export interface ScalarValue {
   value: string | null;
@@ -60,14 +72,23 @@ function parseValues(input: unknown): readonly ScalarValue[] {
     }
     let delta: ScalarDelta | undefined;
     if (record.delta !== undefined) {
-      const d = object(record.delta, 'value.delta', ['value', 'label', 'tone']);
+      const d = object(record.delta, 'value.delta', ['value', 'label', 'direction', 'polarity']);
       const deltaValue = d.value === null ? null : text(d.value, 'value.delta.value');
       delta = {
         value: deltaValue,
         ...(d.label === undefined ? {} : { label: text(d.label, 'value.delta.label') }),
-        ...(d.tone === undefined
+        ...(d.direction === undefined
           ? {}
-          : { tone: choice(d.tone, ['positive', 'negative', 'neutral'], 'value.delta.tone') })
+          : { direction: choice(d.direction, ['up', 'down', 'flat'], 'value.delta.direction') }),
+        ...(d.polarity === undefined
+          ? {}
+          : {
+              polarity: choice(
+                d.polarity,
+                ['higher-is-better', 'lower-is-better', 'neutral'],
+                'value.delta.polarity'
+              )
+            })
       };
     }
     let sparkline: ScalarSparkline | undefined;
@@ -78,7 +99,9 @@ function parseValues(input: unknown): readonly ScalarValue[] {
       if (s.color !== undefined) {
         color = text(s.color, 'value.sparkline.color', true);
         if (!isSafeSparklineColor(color))
-          throw new TypeError('A sparkline color must be a hex color or a ScopeDB palette token.');
+          throw new TypeError(
+            'A sparkline color must be a hex color or a ScopeView palette token.'
+          );
       }
       sparkline = {
         values: sparkValues,
@@ -156,9 +179,23 @@ function content(values: readonly ScalarValue[]) {
     if (value !== null) number.title = value;
     group.append(number);
     if (delta) {
+      const direction =
+        delta.value === null ? null : (delta.direction ?? inferDeltaDirection(delta.value));
+      const outcome = resolveDeltaOutcome(direction, delta.polarity ?? 'neutral');
       const row = node('div', 'value-delta');
-      row.dataset.tone = delta.tone ?? 'neutral';
-      row.append(node('span', 'value-delta-value', delta.value ?? '—'));
+      row.dataset.outcome = outcome;
+      if (direction) row.dataset.direction = direction;
+      const valueEl = node('span', 'value-delta-value');
+      const glyph = deltaGlyph(direction);
+      if (glyph) {
+        const glyphEl = node('span', 'value-delta-glyph', glyph);
+        glyphEl.ariaHidden = 'true';
+        valueEl.append(glyphEl);
+        row.role = 'group';
+        row.ariaLabel = `${delta.value}${delta.label ? ` ${delta.label}` : ''} (${outcome === 'neutral' ? direction : `${direction}, ${outcome}`})`;
+      }
+      valueEl.append(delta.value ?? '—');
+      row.append(valueEl);
       if (delta.label) row.append(node('span', 'value-delta-label', delta.label));
       group.append(row);
     }

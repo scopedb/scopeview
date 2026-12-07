@@ -4,7 +4,6 @@
   --color-text-primary: light-dark(rgb(0, 0, 0), #eef1f6);
   --color-text-secondary: light-dark(rgba(0, 0, 0, 0.6), #b6c0ce);
   --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.55), #929cab);
-  --color-text-danger: light-dark(#b91c1c, #fa8796);
   --color-surface: light-dark(#ffffff, #1a2029);
   --color-border: light-dark(rgba(0, 0, 0, 0.12), #465362);
   --color-chart-series-1-line: light-dark(#206cc4, #7cb6ff);
@@ -17,7 +16,7 @@
   --color-chart-series-8-line: light-dark(#007b8f, #56c4dc);
   --color-chart-series-9-line: light-dark(#a95023, #f7966a);
   --color-chart-series-10-line: light-dark(#5c61bc, #a1abff);
-  --color-chart-semantic-info-line: light-dark(#206cc4, #7cb6ff);
+  --color-chart-semantic-info-line: light-dark(#066e9b, #63c8f2);
   --color-chart-semantic-success-line: light-dark(#048254, #66ca98);
   --color-chart-semantic-warning-line: light-dark(#c58b06, #f8d05a);
   --color-chart-semantic-error-line: light-dark(#bc3737, #ff8d85);
@@ -25,6 +24,9 @@
   --color-chart-semantic-debug-line: light-dark(#5c6f84, #a0b5cc);
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
   --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
+  --color-chart-outcome-good: light-dark(#137d4a, #56c98e);
+  --color-chart-outcome-bad: light-dark(#b83b24, #f28872);
+  --color-chart-outcome-neutral: var(--color-text-secondary);
   --scope-chart-space-micro: 2px;
   --scope-chart-space-small: 4px;
   --scope-chart-space-inline: 6px;

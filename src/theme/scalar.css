@@ -37,17 +37,21 @@
   min-width: 0;
 }
 .value-delta-value {
-  font-weight: 500;
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--scope-chart-space-micro);
+  color: var(--color-chart-outcome-neutral);
+  font-weight: 600;
   overflow-wrap: break-word;
 }
-.value-delta[data-tone="positive"] .value-delta-value {
-  color: var(--color-chart-semantic-success-line);
+.value-delta-glyph {
+  font-size: 0.75em;
 }
-.value-delta[data-tone="negative"] .value-delta-value {
-  color: var(--color-text-danger);
+[data-outcome="good"] .value-delta-value {
+  color: var(--color-chart-outcome-good);
 }
-.value-delta[data-tone="neutral"] .value-delta-value {
-  color: var(--color-text-secondary);
+[data-outcome="bad"] .value-delta-value {
+  color: var(--color-chart-outcome-bad);
 }
 .value-delta-label {
   color: var(--color-text-tertiary);
