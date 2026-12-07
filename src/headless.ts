@@ -4,7 +4,13 @@ import { createFlame } from './flame.js';
 import type { ViewOptions, ChartView } from './views/view.js';
 
 export { createChart, createTrace, createFlame };
-export { createScalar, type ScalarInput, type ScalarValue } from './scalar.js';
+export {
+  createScalar,
+  type ScalarDelta,
+  type ScalarInput,
+  type ScalarSparkline,
+  type ScalarValue
+} from './scalar.js';
 export type { ChartView, ChartTheme, ThemeConfig, ThemeMode, ViewOptions } from './views/view.js';
 export type {
   InspectionContext,

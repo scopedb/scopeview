@@ -25,5 +25,7 @@
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
   --color-chart-semantic-unknown: light-dark(#808992, #868f98);
   --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
+  --scope-chart-space-small: 4px;
+  --scope-chart-font-size-control: calc(12px * var(--scope-chart-font-scale));
   --scope-chart-font-size-metric: calc(28px * var(--scope-chart-font-scale));
 }

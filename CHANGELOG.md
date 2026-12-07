@@ -4,6 +4,10 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### New features
+
+- Add optional `delta` (`value`, `label`, `tone`) and Canvas-free inline SVG `sparkline` (`values`, `color`, `label`) fields to `ScalarValue` in `createScalar` for composite KPI cards with explicit gap breaks and accessible `<svg role="img">` summaries.
+
 ### Improvements
 
 - Fixed-type chart entries omit the HTML renderer used for aggregate values, reducing the JavaScript loaded by chart-only consumers.
