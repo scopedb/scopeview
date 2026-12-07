@@ -394,7 +394,7 @@ test('switching a metric to a value summary clears selection even while another 
   });
   await expect(page.locator('#activity .tooltip')).toContainText('Pinned');
   const scene = await sceneFor(page, '#activity'),
-    target = scene.interactions[2];
+    target = scene.interactions.at(-1)!;
   await page.mouse.move(scene.frame.x + target.anchor.x, scene.frame.y + target.anchor.y);
   await expect(page.locator('#activity .tooltip-badge')).toHaveCount(0);
   await page.locator('#activity').evaluate((node) => {

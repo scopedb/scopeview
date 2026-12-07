@@ -12,7 +12,12 @@ import type { ResultRow } from '../../data/result.js';
 import { CanvasSurface } from './surface.js';
 import { SceneInput } from './scene-input.js';
 import { contrastingInk, inspectionFill } from './contrast.js';
-import { fitLabel } from '../../core/labels.js';
+import {
+  type AxisHighlightPill,
+  fitLabel,
+  resolveAxisHighlightPill,
+  xTickOverlapsPill
+} from '../../core/labels.js';
 import { ABSENCE_PARTIAL } from '../../data/absence.js';
 import {
   absenceHatchSpacing as tokenAbsenceHatchSpacing,
@@ -1023,7 +1028,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         scene.baseline,
         'var(--color-chart-baseline, var(--color-chart-axis))'
       );
-    ctx.textAlign = 'left';
     for (const tick of scene.xTicks) {
       if (scene.axisStyle !== 'minimal')
         this.line(
@@ -1034,7 +1038,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           r.y + r.height + 3,
           'var(--color-chart-baseline, var(--color-chart-axis))'
         );
-      ctx.fillText(tick.label, tick.labelPosition ?? tick.position, r.y + r.height + 17);
     }
     ctx.textAlign = 'center';
     ctx.fillStyle = this.color('var(--color-text-secondary)');
@@ -1157,6 +1160,27 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       });
       if (this.cache) ctx.drawImage(this.cache.canvas, 0, 0, scene.width, scene.height);
       else this.base(ctx);
+      const pill: AxisHighlightPill | null =
+        r && value?.axisLabel && scene.height >= r.y + r.height + 28
+          ? resolveAxisHighlightPill(
+              value.axisLabel,
+              value.anchor.x,
+              r,
+              (text) => ctx.measureText(text).width
+            )
+          : null;
+      if (r && scene.xTicks.length) {
+        const measure = (text: string) => ctx.measureText(text).width;
+        ctx.save();
+        ctx.fillStyle = this.color('var(--color-chart-label, var(--color-text-tertiary))');
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        for (const tick of scene.xTicks) {
+          if (pill && xTickOverlapsPill(tick, pill, measure)) continue;
+          ctx.fillText(tick.label, tick.labelPosition ?? tick.position, r.y + r.height + 17);
+        }
+        ctx.restore();
+      }
       for (const label of scene.labels ?? []) this.mark(ctx, label);
       if (scene.partial && r && r.width >= 100) {
         ctx.save();
@@ -1286,20 +1310,18 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         } else if (scene.hitMode !== 'bar')
           this.targetOutline(ctx, value, this.state.inspectionPinned);
       });
-      if (r && value.axisLabel && scene.height >= r.y + r.height + 28) {
-        const label = fitLabel(
-          value.axisLabel,
-          Math.min(r.width, 260) - 12,
-          (text) => ctx.measureText(text).width
-        );
-        const width = Math.min(r.width, 260, ctx.measureText(label).width + 12);
-        const left = Math.max(r.x, Math.min(r.x + r.width - width, value.anchor.x - width / 2));
+      if (r && pill) {
         ctx.fillStyle = this.color('var(--color-text-primary)');
-        ctx.fillRect(left, r.y + r.height + 6, width, 20);
+        ctx.fillRect(pill.left, r.y + r.height + 6, pill.width, 20);
         ctx.fillStyle = this.color('var(--color-surface)');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText(label, left + width / 2, r.y + r.height + 16, Math.max(1, width - 10));
+        ctx.fillText(
+          pill.label,
+          pill.left + pill.width / 2,
+          r.y + r.height + 16,
+          Math.max(1, pill.width - 10)
+        );
       }
     });
     this.frames++;

@@ -877,11 +877,14 @@ export class ScopeChartElement extends HTMLElement {
     const canvas = this.#el('.canvas').getBoundingClientRect();
     const model = this.#plot?.model;
     const rect = model?.rect;
+    const interaction = model?.interactionByKey.get(active.key);
+    const band = interaction?.band;
+    const host = this.getBoundingClientRect();
     const avoid =
-      rect && (this.#session.pinned || this.#session.tooltipLocked)
-        ? rect
-        : model?.emphasis === 'matrix'
-          ? model.interactionByKey.get(active.key)?.hitRect
+      model?.emphasis === 'matrix'
+        ? interaction?.hitRect
+        : rect && band && (this.#session.pinned || this.#session.tooltipLocked)
+          ? { x: band.x, y: rect.y, width: band.width, height: rect.height }
           : undefined;
     positionInspection(
       tooltip,
@@ -893,6 +896,9 @@ export class ScopeChartElement extends HTMLElement {
             width: avoid.width,
             height: avoid.height
           }
+        : undefined,
+      host.width > 0 && host.height > 0
+        ? { x: host.left, y: host.top, width: host.width, height: host.height }
         : undefined
     );
   }

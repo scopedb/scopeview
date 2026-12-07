@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fitLabel, inspectionText } from '../../../src/core/labels.js';
+import {
+  fitLabel,
+  inspectionText,
+  resolveAxisHighlightPill,
+  xTickOverlapsPill
+} from '../../../src/core/labels.js';
 
 const measure = (text: string) => [...text].length;
 
@@ -42,5 +47,18 @@ describe('readable Canvas labels', () => {
     expect(inspectionText({ ...reading, tooltip: { rows: reading.tooltip.rows } })).toBe(
       'Start (ns): 1790643600000000001'
     );
+  });
+  it('suppresses x-axis ticks overlapped by a narrower active highlight pill', () => {
+    const pxMeasure = (text: string) => text.length * 7;
+    const plotRect = { x: 40, y: 12, width: 500, height: 160 };
+    // Active pill "22:00" (35 + 12 = 47px) is narrower than underlying tick "22:00:00" (56px).
+    const pill = resolveAxisHighlightPill('22:00', 64, plotRect, pxMeasure);
+    expect(pill).toEqual({ label: '22:00', left: 40.5, width: 47 });
+    const overlappingTick = { position: 64, label: '22:00:00', labelPosition: 40 };
+    const distantTick = { position: 210, label: '22:05:00', labelPosition: 182 };
+    const closeNeighborTick = { position: 118, label: '22:01:00', labelPosition: 90 };
+    expect(xTickOverlapsPill(overlappingTick, pill, pxMeasure)).toBe(true);
+    expect(xTickOverlapsPill(closeNeighborTick, pill, pxMeasure)).toBe(true);
+    expect(xTickOverlapsPill(distantTick, pill, pxMeasure)).toBe(false);
   });
 });

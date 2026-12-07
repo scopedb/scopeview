@@ -106,6 +106,40 @@ export function fitLabel(
   return left >= minimumPrefix ? `${points.slice(0, left).join('')}…` : '';
 }
 
+export interface AxisHighlightPill {
+  label: string;
+  left: number;
+  width: number;
+}
+
+/** Resolve active x-axis highlight pill geometry inside the plot horizontal span. */
+export function resolveAxisHighlightPill(
+  axisLabel: string,
+  anchorX: number,
+  plotRect: PlotRect,
+  measure: MeasureText
+): AxisHighlightPill {
+  const label = fitLabel(axisLabel, Math.min(plotRect.width, 260) - 12, measure);
+  const width = Math.min(plotRect.width, 260, measure(label) + 12);
+  const left = Math.max(
+    plotRect.x,
+    Math.min(plotRect.x + plotRect.width - width, anchorX - width / 2)
+  );
+  return { label, left, width };
+}
+
+/** True when an x-axis tick label's horizontal box overlaps the active highlight pill. */
+export function xTickOverlapsPill(
+  tick: { position: number; label: string; labelPosition?: number },
+  pill: AxisHighlightPill,
+  measure: MeasureText,
+  clearance = 4
+): boolean {
+  const tickLeft = tick.labelPosition ?? tick.position;
+  const tickRight = tickLeft + measure(tick.label);
+  return tickRight > pill.left - clearance && tickLeft < pill.left + pill.width + clearance;
+}
+
 /** Resolve labels once so renderers cannot disagree about spacing or truncation. */
 export function layoutAxisLabels<Source>(
   scene: ChartScene<Source>,

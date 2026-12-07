@@ -52,13 +52,26 @@ export function dockInspection(tooltip: HTMLElement, docked: boolean) {
 }
 
 /** Apply shared floating placement to client coordinates supplied by each host. */
-export function positionInspection(tooltip: HTMLElement, anchor: Position, avoid?: PlotRect) {
+export function positionInspection(
+  tooltip: HTMLElement,
+  anchor: Position,
+  avoid?: PlotRect,
+  bounds?: PlotRect
+) {
   if (tooltip.classList.contains('docked') || !syncFloatingInspection(tooltip)) return;
+  let container = bounds;
+  if (!container) {
+    const owner = (tooltip.getRootNode() as ShadowRoot).host ?? tooltip.parentElement;
+    const rect = owner?.getBoundingClientRect();
+    if (rect && rect.width > 0 && rect.height > 0)
+      container = { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+  }
   const placement = placeChartTooltip(
     anchor,
     tooltip.getBoundingClientRect(),
     { width: innerWidth, height: innerHeight },
-    avoid
+    avoid,
+    container
   );
   tooltip.style.left = `${placement.left}px`;
   tooltip.style.top = `${placement.top}px`;
