@@ -147,13 +147,24 @@ const semantics: ResultSemantics<string> = {
     window: { start: 1767225600000, end: 1767225780000 },
     coverage: 'complete',
     valueKind: 'count',
-    completeThrough: 1767225720000
+    completeThrough: 1767225720000,
+    gapIntervals: [{ start: 1767225660000, end: 1767225720000, label: 'No data' }]
   },
   provenance: { kind: 'bins', scope: 'returned', description: 'One-minute counts' }
 };
 ```
 
 Assign this object to a compatible document's `semantics`. Bucket starts are aligned to elapsed epoch milliseconds. `window` is half-open and may clip edge buckets. `coverage` is `complete`, `limited` or `unknown`; it describes supplied coverage. `completeThrough` is a caller-supplied watermark: later buckets are still accumulating. The library does not infer an interval or watermark from adjacent rows or the current clock.
+
+Optional `gapIntervals` (accepted on both `'points'` and `'buckets'` time semantics) declares known collection outages or missing-data windows:
+
+| Field | Type | Behavior |
+| --- | --- | --- |
+| `start` | Safe integer (epoch ms) | Inclusive gap start; must satisfy `start < end`. |
+| `end` | Safe integer (epoch ms) | Exclusive gap end. |
+| `label` | Optional string | Short label drawn centered on the shaded gap band (when width permits) and shown in the hover tooltip. Defaults to `"No data"`. |
+
+Intervals need not be pre-sorted: parsing sorts them, merges overlapping or adjacent intervals, and clips them to `window` when present. Lines and areas break across declared gaps without bridging or dropping to zero, buckets overlapping a gap (even partially) are omitted with lighter overhang shading and an `"Omitted (overlaps gap)"` hover explanation up to the omitted bucket boundaries, gaps layer above `completeThrough` partial shading when they overlap, all-gap charts with no observations omit y-axis ticks, and hovering inside a gap displays the gap's label instead of snapping to a neighboring data point.
 
 Provenance uses `kind: 'rows' | 'bins' | 'entities'` and `scope: 'returned' | 'sample' | 'matching'`, with optional `approximate` and `description`. A bin's source is the supplied bin row, not the records that produced it.
 

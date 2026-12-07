@@ -48,7 +48,10 @@ export function createMetric(
         contextFor: (target, series) => metricInspectionContext(rendered, target, series)
       }
     );
-    view.status(compiled.document.data.rows.length ? null : 'No data');
+    const hasTimeGapFrame =
+      compiled.axisModel?.kind === 'time-series' &&
+      (compiled.axisModel.gapIntervals?.length ?? 0) > 0;
+    view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : 'No data');
     view.changed();
     return view;
   };
@@ -95,7 +98,10 @@ export function createMetric(
       compiled = next;
       if (inner instanceof View) {
         const view = inner;
-        view.status(compiled.document.data.rows.length ? null : 'No data');
+        const hasTimeGapFrame =
+          compiled.axisModel?.kind === 'time-series' &&
+          (compiled.axisModel.gapIntervals?.length ?? 0) > 0;
+        view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : 'No data');
         if (disposed || current !== revision) return;
         view.changed();
       } else inner.update(compiled);

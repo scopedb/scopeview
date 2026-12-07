@@ -39,7 +39,7 @@ export function frame(
 ): PlotRect {
   if (miniature)
     return { x: 1, y: 1, width: Math.max(1, width - 2), height: Math.max(1, height - 2) };
-  const labelWidth = Math.min(width * 0.25, Math.max(...axis.labels.map(measure)));
+  const labelWidth = Math.min(width * 0.25, Math.max(0, ...axis.labels.map(measure)));
   const x = Math.max(full ? 30 : 8, inset + 8) + labelWidth + 8,
     pad = compact ? 6 : 16,
     y = pad + inset;

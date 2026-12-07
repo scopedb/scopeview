@@ -10,7 +10,13 @@ import type { ChartColorStrategy } from '../../theme/colors.js';
 import type { ChartSpec } from './spec.js';
 import type { ChartFieldInput, ChartFieldRef, ResultField, ResultSet } from '../../data/result.js';
 import { CHART_DATA_TYPES } from '../../data/result.js';
-import type { ChartPresentation, QuantityDisplay, ResultSemantics } from '../../data/semantics.js';
+import {
+  normalizeGapIntervals,
+  type ChartPresentation,
+  type QuantityDisplay,
+  type ResultSemantics,
+  type TimeGapInterval
+} from '../../data/semantics.js';
 
 import { parseResultTimestamp } from '../../data/time.js';
 /**
@@ -280,8 +286,17 @@ export function parseChartDocument(value: unknown): ChartDocument {
         semantics.time,
         'semantics.time',
         kind === 'points'
-          ? ['kind', 'field', 'window']
-          : ['kind', 'field', 'window', 'intervalMs', 'coverage', 'completeThrough', 'valueKind']
+          ? ['kind', 'field', 'window', 'gapIntervals']
+          : [
+              'kind',
+              'field',
+              'window',
+              'intervalMs',
+              'coverage',
+              'completeThrough',
+              'valueKind',
+              'gapIntervals'
+            ]
       );
       let window: { start: number; end: number } | undefined;
       if (t.window !== undefined) {
@@ -295,6 +310,32 @@ export function parseChartDocument(value: unknown): ChartDocument {
         )
           fail('semantics.time.window', 'Expected an ordered epoch-millisecond window.');
         window = { start: Number(w.start), end: Number(w.end) };
+      }
+      let gapIntervals: TimeGapInterval[] | undefined;
+      if (t.gapIntervals !== undefined) {
+        if (!Array.isArray(t.gapIntervals) || t.gapIntervals.length > DOCUMENT_LIMITS.rows)
+          fail(
+            'semantics.time.gapIntervals',
+            `Expected an array of at most ${DOCUMENT_LIMITS.rows} gap intervals.`
+          );
+        const parsedGaps: TimeGapInterval[] = t.gapIntervals.map((item, i) => {
+          const path = `semantics.time.gapIntervals[${i}]`;
+          const g = object(item, path, ['start', 'end', 'label']);
+          if (
+            !Number.isSafeInteger(g.start) ||
+            !Number.isSafeInteger(g.end) ||
+            Number(g.start) >= Number(g.end) ||
+            Math.abs(Number(g.start)) > 8.64e15 ||
+            Math.abs(Number(g.end)) > 8.64e15
+          )
+            fail(path, 'Expected an ordered epoch-millisecond interval.');
+          return {
+            start: Number(g.start),
+            end: Number(g.end),
+            ...(g.label === undefined ? {} : { label: string(g.label, `${path}.label`) })
+          };
+        });
+        gapIntervals = normalizeGapIntervals(parsedGaps, window);
       }
       const field = ref(t.field, 'semantics.time.field', fields);
       if (kind === 'buckets') {
@@ -323,9 +364,16 @@ export function parseChartDocument(value: unknown): ChartDocument {
           ...(window ? { window } : {}),
           ...(t.valueKind === undefined
             ? {}
-            : { valueKind: choice(t.valueKind, ['count', 'number'], 'semantics.time.valueKind') })
+            : { valueKind: choice(t.valueKind, ['count', 'number'], 'semantics.time.valueKind') }),
+          ...(gapIntervals === undefined ? {} : { gapIntervals })
         };
-      } else result.semantics.time = { kind, field, ...(window ? { window } : {}) };
+      } else
+        result.semantics.time = {
+          kind,
+          field,
+          ...(window ? { window } : {}),
+          ...(gapIntervals === undefined ? {} : { gapIntervals })
+        };
     }
     if (semantics.provenance !== undefined) {
       const p = object(semantics.provenance, 'semantics.provenance', [

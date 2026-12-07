@@ -73,6 +73,10 @@ export function parityCorpus(limits, entityLimits) {
     },
     provenance: { kind: 'bins', scope: 'returned', approximate: false, description: 'Synthetic' }
   };
+  const optionsWithGaps = structuredClone(options);
+  optionsWithGaps.semantics.time.gapIntervals = [
+    { start: 1793059260000, end: 1793059320000, label: 'No data' }
+  ];
   const astral = { ...clone(), title: '😀'.repeat(limits.text / 2) };
   const empty = clone();
   empty.data.rows = [];
@@ -95,6 +99,7 @@ export function parityCorpus(limits, entityLimits) {
       ],
       ['repeated field references', repeated],
       ['options/semantics', options],
+      ['options/semantics with gapIntervals', optionsWithGaps],
       ['astral boundary', astral]
     ].map(([name, document]) => ({ name, document }))
   );

@@ -518,7 +518,8 @@ export class ScopeChartElement extends HTMLElement {
     this.#el('.metrics').hidden = true;
     const error = this.getAttribute('error') ?? this.#error;
     const knownTimeFrame =
-      compiled?.axisModel?.kind === 'time-series' && !!compiled.axisModel.window;
+      compiled?.axisModel?.kind === 'time-series' &&
+      (!!compiled.axisModel.window || (compiled.axisModel.gapIntervals?.length ?? 0) > 0);
     if (error || this.loading || !compiled || (!compiled.series.length && !knownTimeFrame)) {
       const saved = this.loading && compiled && !error ? this.viewState : null;
       if (saved) this.#stateTransaction = true;

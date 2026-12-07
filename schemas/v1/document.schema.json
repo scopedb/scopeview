@@ -239,6 +239,34 @@
       },
       "additionalProperties": false
     },
+    "gapInterval": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        },
+        "end": {
+          "type": "integer",
+          "minimum": -8640000000000000,
+          "maximum": 8640000000000000
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": ["start", "end"],
+      "additionalProperties": false
+    },
+    "gapIntervalList": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/gapInterval"
+      },
+      "minItems": 0,
+      "maxItems": 10000
+    },
     "semantics": {
       "type": "object",
       "properties": {
@@ -269,6 +297,9 @@
                   },
                   "required": ["start", "end"],
                   "additionalProperties": false
+                },
+                "gapIntervals": {
+                  "$ref": "#/$defs/gapIntervalList"
                 }
               },
               "required": ["kind", "field"],
@@ -315,6 +346,9 @@
                 },
                 "valueKind": {
                   "enum": ["count", "number"]
+                },
+                "gapIntervals": {
+                  "$ref": "#/$defs/gapIntervalList"
                 }
               },
               "required": ["kind", "field", "intervalMs", "coverage"],

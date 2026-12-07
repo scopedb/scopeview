@@ -12,10 +12,16 @@ export function nearestInteraction<Source>(
     position.x < r.x ||
     position.x > r.x + r.width ||
     position.y < r.y ||
-    position.y > r.y + r.height ||
-    !values.length
+    position.y > r.y + r.height
   )
     return null;
+  if (model.gaps?.length) {
+    const gap = model.gaps.find(
+      (band) => position.x >= band.x && position.x <= band.x + band.width
+    );
+    if (gap) return model.interactionByKey.get(gap.key) ?? null;
+  }
+  if (!values.length) return null;
   let left = 0,
     right = values.length;
   while (left < right) {
