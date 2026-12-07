@@ -22,8 +22,8 @@ The tests verify that the root API runs without browser globals, unused imports 
 | Scatter                           | 31 KiB       |
 | Donut, top-list, treemap          | 30 KiB each  |
 | All metrics                       | 38 KiB       |
-| Trace                             | 21 KiB       |
-| Profile                           | 20 KiB       |
+| Trace                             | 22 KiB       |
+| Profile                           | 21 KiB       |
 | All-family headless               | 44 KiB       |
 | All-family standalone script      | 44 KiB       |
 | Initial report loader             | 2 KiB        |

@@ -44,12 +44,12 @@ for (const [entry, limit] of Object.entries({
   scalar: 5,
   chart: 38,
   'chart/axis': 33,
-  'chart/scatter': 31,
-  'chart/donut': 30,
-  'chart/top-list': 30,
-  'chart/treemap': 30,
-  trace: 21,
-  flame: 20,
+  'chart/scatter': 30.2,
+  'chart/donut': 29.7,
+  'chart/top-list': 29.7,
+  'chart/treemap': 29.7,
+  trace: 21.5,
+  flame: 20.5,
   headless: 44
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {

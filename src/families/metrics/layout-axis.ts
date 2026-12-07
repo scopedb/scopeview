@@ -274,6 +274,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     if (gapBands.length) model.gaps = gapBands;
   }
   const rawAnnotations = temporal ? compiled.document.options?.annotations : undefined;
+  const annotationInteractions: SceneInteraction[] = [];
   if (rawAnnotations?.length) {
     const projected: NonNullable<typeof model.annotations> = [];
     for (let i = 0; i < rawAnnotations.length; i++) {
@@ -301,7 +302,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
         color: colorPaint
       });
       const header = timeTooltipHeader(xColumn.label, time);
-      model.interactionByKey.set(key, {
+      const interaction: SceneInteraction = {
         key,
         sources: [],
         anchor: { x: ax, y: ay },
@@ -313,7 +314,9 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
           color: colorPaint,
           rows: item.description ? [{ label: 'Note', value: item.description }] : []
         }
-      });
+      };
+      model.interactionByKey.set(key, interaction);
+      annotationInteractions.push(interaction);
     }
     if (projected.length) {
       projected.sort((a, b) => a.x - b.x);
@@ -653,6 +656,10 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
           priority: Math.max(...values.map((v) => v.row.y))
         });
     }
+  }
+  if (annotationInteractions.length) {
+    model.interactions.push(...annotationInteractions);
+    model.interactions.sort((a, b) => a.anchor.x - b.anchor.x);
   }
   return finish(model);
 };

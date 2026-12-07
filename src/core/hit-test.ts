@@ -17,24 +17,26 @@ export function nearestInteraction<Source>(
     return null;
   if (model.annotations?.length) {
     const anns = model.annotations;
+    const hitRadius = 9;
     let lo = 0,
       hi = anns.length;
     while (lo < hi) {
       const mid = (lo + hi) >>> 1;
-      if (anns[mid].x < position.x) lo = mid + 1;
+      if (anns[mid].x < position.x - hitRadius) lo = mid + 1;
       else hi = mid;
     }
     let bestAnn: (typeof anns)[number] | null = null;
     let bestDist = Infinity;
-    for (let i = Math.max(0, lo - 2); i < Math.min(anns.length, lo + 2); i++) {
+    for (let i = lo; i < anns.length && anns[i].x <= position.x + hitRadius; i++) {
       const ann = anns[i];
       if (ann.kind === 'point') {
         const d = Math.hypot(position.x - ann.x, position.y - ann.y);
-        if (d <= 9 && d < bestDist) {
+        if (d <= hitRadius && d < bestDist) {
           bestDist = d;
           bestAnn = ann;
         }
-      } else {
+      } else if (position.y <= r.y + 24) {
+        // Line annotations only capture hover in the top marker header band so nearby data points stay hoverable.
         const d = Math.abs(position.x - ann.x);
         if (d <= 6 && d < bestDist) {
           bestDist = d;
@@ -58,8 +60,14 @@ export function nearestInteraction<Source>(
     if (values[mid].anchor.x < position.x) left = mid + 1;
     else right = mid;
   }
-  const a = values[Math.max(0, left - 1)],
-    b = values[Math.min(left, values.length - 1)];
+  const isAnnotation = (item: SceneInteraction<Source>) => item.key.startsWith('annotation:');
+  let aIdx = Math.min(values.length - 1, Math.max(0, left - 1));
+  while (aIdx >= 0 && isAnnotation(values[aIdx])) aIdx--;
+  let bIdx = Math.min(left, values.length - 1);
+  while (bIdx < values.length && isAnnotation(values[bIdx])) bIdx++;
+  const a = aIdx >= 0 ? values[aIdx] : bIdx < values.length ? values[bIdx] : null;
+  const b = bIdx < values.length ? values[bIdx] : a;
+  if (!a || !b) return null;
   if (model.hitMode === 'bar' || (a.time?.end !== undefined && b.time?.end !== undefined)) {
     // Partial edge buckets have narrower bands. Check actual bounds before distance.
     return (

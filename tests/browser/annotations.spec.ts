@@ -75,7 +75,7 @@ test('annotations render vertical lines and point markers with hover tooltips in
         new PointerEvent('pointermove', {
           bubbles: true,
           clientX: rect.left + lineAnn.x,
-          clientY: rect.top + 80
+          clientY: rect.top + scene.rect!.y + 10
         })
       );
       await new Promise((r) => requestAnimationFrame(r));
@@ -94,19 +94,34 @@ test('annotations render vertical lines and point markers with hover tooltips in
       const pointTitle = tooltip.querySelector('strong')?.textContent ?? null;
       const pointNote = tooltip.querySelector('.tooltip-value')?.textContent ?? null;
 
+      // Keyboard navigation reaches annotations and exposes their title and note.
+      const canvasHost = root.querySelector<HTMLElement>('.canvas')!;
+      canvasHost.focus();
+      const keyboardTitles: string[] = [];
+      canvasHost.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
+      for (let step = 0; step < 8; step++) {
+        const title = tooltip.querySelector('strong')?.textContent;
+        if (title) keyboardTitles.push(title);
+        canvasHost.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })
+        );
+      }
+
       view.dispose();
       host.remove();
-      return { lineTitle, lineNote, pointTitle, pointNote };
+      return { lineTitle, lineNote, pointTitle, pointNote, keyboardTitles };
     }, theme);
 
     expect(result.lineTitle).toBe('Deploy v2.1');
     expect(result.lineNote).toBe('Canary promoted to 100%');
     expect(result.pointTitle).toBe('BKB / Peak');
     expect(result.pointNote).toBe('GC pause spike');
+    expect(result.keyboardTitles).toContain('Deploy v2.1');
+    expect(result.keyboardTitles).toContain('BKB / Peak');
   }
 });
 
-test('10,000 points + 50 annotations renders smoothly with cached static base and fast hover frames', async ({
+test('10,000 points + 200 annotations renders smoothly with cached static base and fast hover frames', async ({
   page
 }) => {
   await page.goto(blank);
@@ -122,8 +137,8 @@ test('10,000 points + 50 annotations renders smoothly with cached static base an
       new Date(start + i * 1000).toISOString(),
       String(Math.round(500 + Math.sin(i / 60) * 200))
     ]);
-    const annotations = Array.from({ length: 50 }, (_, i) => ({
-      time: start + (i + 1) * 195_000,
+    const annotations = Array.from({ length: 200 }, (_, i) => ({
+      time: start + (i + 1) * 49_000,
       kind: i % 2 === 0 ? ('line' as const) : ('point' as const),
       value: String(500 + ((i % 5) - 2) * 80),
       label: `Event ${i + 1}`,
@@ -181,7 +196,7 @@ test('10,000 points + 50 annotations renders smoothly with cached static base an
     };
   });
 
-  console.log('10k points + 50 annotations Chromium perf:', perf);
-  expect(perf.mountMs).toBeLessThan(1500);
+  console.log('10k points + 200 annotations Chromium perf:', perf);
+  expect(perf.mountMs).toBeLessThan(600);
   expect(perf.medianHoverMs).toBeLessThan(50);
 });
