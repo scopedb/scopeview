@@ -1,4 +1,5 @@
 import type { TimeWindow } from '../../data/time.js';
+import { normalizeGapIntervals, type TimeGapInterval } from '../../data/semantics.js';
 import type { ResultColumnId, ResultRow } from '../../data/result.js';
 import type { AxisMapping } from './spec.js';
 import {
@@ -10,7 +11,12 @@ import {
 import { type ChartDataset, chartColumn, chartValue } from './dataset.js';
 /** Execution metadata supplied by a host. Never persisted in Chart Spec v1. */
 export type TimeSeriesSource =
-  | { kind: 'points'; field: ResultColumnId; window?: TimeWindow }
+  | {
+      kind: 'points';
+      field: ResultColumnId;
+      window?: TimeWindow;
+      gapIntervals?: readonly TimeGapInterval[];
+    }
   | {
       kind: 'buckets';
       valueKind?: 'count' | 'number';
@@ -19,6 +25,7 @@ export type TimeSeriesSource =
       window?: TimeWindow;
       coverage: 'complete' | 'limited' | 'unknown';
       completeThrough?: number;
+      gapIntervals?: readonly TimeGapInterval[];
     };
 
 export interface TimeSample {
@@ -36,6 +43,7 @@ interface TimeSeriesBase {
   positions: Date[];
   domain: TimeWindow & { source: 'executed' | 'observed' };
   window?: TimeWindow;
+  gapIntervals?: readonly TimeGapInterval[];
 }
 export type TimeSeriesModel =
   | (TimeSeriesBase & { sampling: 'points' })
@@ -107,15 +115,20 @@ export function compileAxisChartModel(
       });
     }
   }
+  const gapIntervals =
+    source?.gapIntervals !== undefined
+      ? normalizeGapIntervals(source.gapIntervals, window)
+      : undefined;
   const sorted = [...times].sort((a, b) => a - b);
-  const start = window?.start ?? sorted[0] ?? 0;
-  const end = window?.end ?? sorted.at(-1) ?? start;
+  const start = window?.start ?? sorted[0] ?? gapIntervals?.[0]?.start ?? 0;
+  const end = window?.end ?? sorted.at(-1) ?? gapIntervals?.at(-1)?.end ?? start;
   const base: TimeSeriesBase = {
     kind: 'time-series',
     valueKind: source?.kind === 'buckets' && source.valueKind === 'count' ? 'count' : 'number',
     rows: prepared.rows,
     samples,
     window,
+    ...(gapIntervals === undefined ? {} : { gapIntervals }),
     positions: sorted.map((time) => new Date(time)),
     domain: { start, end, source: window ? 'executed' : 'observed' }
   };

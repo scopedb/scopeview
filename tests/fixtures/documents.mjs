@@ -69,7 +69,8 @@ export function parityCorpus(limits, entityLimits) {
       coverage: 'complete',
       window: { start: 1793059200000, end: 1793059500000 },
       completeThrough: 1793059500000,
-      valueKind: 'count'
+      valueKind: 'count',
+      gapIntervals: [{ start: 1793059260000, end: 1793059320000, label: 'No data' }]
     },
     provenance: { kind: 'bins', scope: 'returned', approximate: false, description: 'Synthetic' }
   };

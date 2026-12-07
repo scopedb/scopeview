@@ -10,6 +10,15 @@ export interface PlotRect extends Position {
   width: number;
   height: number;
 }
+/** Host-declared missing-data band projected onto plot coordinates. */
+export interface SceneGapBand extends PlotRect {
+  key: string;
+  start: number;
+  end: number;
+  label: string;
+  /** True for bucket overhangs omitted because they partially overlap a declared gap. */
+  omitted?: boolean;
+}
 export interface Tick {
   position: number;
   label: string;
@@ -106,6 +115,8 @@ export interface ChartScene<Source = ResultRow> extends RenderModel<Source> {
   labels?: SceneMark[];
   /** Host-declared incomplete intervals; never inferred from the local clock. */
   partial?: PlotRect;
+  /** Host-declared missing-data intervals painted above partial shading and beneath marks. */
+  gaps?: SceneGapBand[];
   xTicks: Tick[];
   yTicks: Tick[];
   xTitle?: string;

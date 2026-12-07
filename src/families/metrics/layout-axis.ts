@@ -51,6 +51,13 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   const semantic = compiled.axisModel ?? compileAxisChartModel(dataset, mapping);
   const temporal = semantic.kind === 'time-series';
   const bucket = temporal && semantic.sampling === 'buckets' ? semantic : null;
+  const declaredGaps = temporal && semantic.gapIntervals?.length ? semantic.gapIntervals : [];
+  const sampleInGap = (time: number) =>
+    bucket
+      ? declaredGaps.some((g) => time < g.end && time + bucket.intervalMs > g.start)
+      : declaredGaps.some((g) => time > g.start && time < g.end);
+  const crossesGap = (start: number, end: number) =>
+    declaredGaps.some((g) => g.start < end && g.end > start);
   if (temporal)
     model.time = {
       domain: semantic.window ?? semantic.domain,
@@ -92,6 +99,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     return {
       series,
       points: [...(values?.entries() ?? [])]
+        .filter(([position]) => !declaredGaps.length || !sampleInGap(Number(position)))
         .map(([position, row]) => {
           const index = positionsByValue.get(position)!;
           const sums = row.y >= 0 ? positive : negative;
@@ -108,8 +116,11 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   const extents = seriesData.flatMap((s) =>
     s.points.flatMap((p) => (p ? [p.top, ...(stacked ? [p.base] : [])] : []))
   );
-  const yAxis = numericAxis(extents, height < 240 ? 3 : 5, displayType !== 'line');
-  if (report) {
+  const emptyGapOnly = extents.length === 0 && declaredGaps.length > 0;
+  const yAxis = emptyGapOnly
+    ? { domain: [0, 1] as [number, number], ticks: [] as number[], labels: [] as string[] }
+    : numericAxis(extents, height < 240 ? 3 : 5, displayType !== 'line');
+  if (report && yAxis.labels.length) {
     const units = new Set(mapping.y.map((id) => compiled.displays.get(id)?.unit));
     const unit = units.size === 1 ? units.values().next().value : undefined;
     if (unit) yAxis.labels[yAxis.labels.length - 1] += ` ${unit}`;
@@ -151,6 +162,85 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       )
     );
     model.partial = { x: left, y: r.y, width: r.x + r.width - left, height: r.height };
+  }
+  if (declaredGaps.length && domain[0] < domain[1]) {
+    const gapBands: NonNullable<typeof model.gaps> = [];
+    const addBand = (
+      start: number,
+      end: number,
+      label: string,
+      omitted = false,
+      contextStart = start,
+      contextEnd = end
+    ) => {
+      if (start >= end) return;
+      const left = x(start);
+      const right = x(end);
+      if (right <= left) return;
+      const key = `${omitted ? 'gap-omitted' : 'gap'}:${start}:${end}`;
+      const band = {
+        key,
+        x: left,
+        y: r.y,
+        width: right - left,
+        height: r.height,
+        start,
+        end,
+        label,
+        ...(omitted ? { omitted: true } : {})
+      };
+      gapBands.push(band);
+      model.interactionByKey.set(key, {
+        key,
+        sources: [],
+        anchor: { x: left + (right - left) / 2, y: r.y + r.height / 2 },
+        points: [],
+        band: { x: left, width: right - left },
+        time: { start, end },
+        tooltip: {
+          title: label,
+          context: timeTooltipHeader(xColumn.label, contextStart, contextEnd).title,
+          rows: []
+        }
+      });
+    };
+    for (const item of declaredGaps) {
+      const start = Math.max(item.start, domain[0]);
+      const end = Math.min(item.end, domain[1]);
+      if (start >= end) continue;
+      if (bucket) {
+        const bucketStart = Math.max(
+          domain[0],
+          Math.floor(start / bucket.intervalMs) * bucket.intervalMs
+        );
+        const bucketEnd = Math.min(
+          domain[1],
+          Math.ceil(end / bucket.intervalMs) * bucket.intervalMs
+        );
+        if (bucketStart < start)
+          addBand(
+            bucketStart,
+            start,
+            'Omitted (overlaps gap)',
+            true,
+            bucketStart,
+            bucketStart + bucket.intervalMs
+          );
+        addBand(start, end, item.label?.length ? item.label : 'No data');
+        if (end < bucketEnd)
+          addBand(
+            end,
+            bucketEnd,
+            'Omitted (overlaps gap)',
+            true,
+            bucketEnd - bucket.intervalMs,
+            bucketEnd
+          );
+      } else {
+        addBand(start, end, item.label?.length ? item.label : 'No data');
+      }
+    }
+    if (gapBands.length) model.gaps = gapBands;
   }
   const centerX = (p: number | string) => {
     if (!bucket) return x(p);
@@ -208,6 +298,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   seriesData.forEach(({ series, points }, seriesIndex) => {
     let segment: { x: number; y: number; base: number; color: string }[] = [];
     let previousIndex = -2;
+    let previousTime: number | null = null;
     const flush = () => {
       if (!segment.length) return;
       const stroke = series.lineColor ?? series.color;
@@ -255,8 +346,17 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       segment = [];
     };
     for (const p of points) {
-      if (p.index !== previousIndex + 1) flush();
+      const currentTime = temporal ? Number(p.position) : null;
+      if (
+        p.index !== previousIndex + 1 ||
+        (declaredGaps.length &&
+          previousTime !== null &&
+          currentTime !== null &&
+          crossesGap(previousTime, currentTime))
+      )
+        flush();
       previousIndex = p.index;
+      previousTime = currentTime;
       const fill = color(series, p.position, displayType === 'line');
       const column = columnAt(p.position),
         barWidth = column.width / (groupedBars ? Math.max(1, visible.length) : 1);
@@ -328,6 +428,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   for (let index = 0; index < positions.length; index++) {
     const position = positions[index],
       values = atPosition[index];
+    if (declaredGaps.length && sampleInGap(Number(position))) continue;
     const samples = samplesAtPosition.get(Number(position)) ?? [];
     const returned = samples.filter((sample) =>
       visible.some((series) => series.name === sample.series)

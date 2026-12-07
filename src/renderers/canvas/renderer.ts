@@ -236,6 +236,55 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         this.rectangle(ctx, this.model!.partial!);
         ctx.restore();
       }
+      if (this.model!.gaps?.length) {
+        const plot = this.model!.rect;
+        for (const gap of this.model!.gaps) {
+          ctx.save();
+          ctx.fillStyle = this.color(
+            gap.omitted ? 'var(--color-chart-gap-omitted-fill)' : 'var(--color-chart-gap-fill)'
+          );
+          this.rectangle(ctx, gap);
+          if (!gap.omitted) {
+            ctx.setLineDash([3, 3]);
+            if (plot) {
+              if (gap.x > plot.x + 0.5)
+                this.line(
+                  ctx,
+                  gap.x,
+                  gap.y,
+                  gap.x,
+                  gap.y + gap.height,
+                  'var(--color-chart-gap-border)'
+                );
+              if (gap.x + gap.width < plot.x + plot.width - 0.5)
+                this.line(
+                  ctx,
+                  gap.x + gap.width,
+                  gap.y,
+                  gap.x + gap.width,
+                  gap.y + gap.height,
+                  'var(--color-chart-gap-border)'
+                );
+            }
+            ctx.setLineDash([]);
+            if (gap.width >= 36 && gap.height >= this.#fontSize + 8) {
+              ctx.font = this.#font;
+              const text = fitLabel(
+                gap.label,
+                gap.width - 12,
+                (value) => ctx.measureText(value).width
+              );
+              if (text) {
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillStyle = this.color('var(--color-text-secondary)');
+                ctx.fillText(text, gap.x + gap.width / 2, gap.y + gap.height / 2);
+              }
+            }
+          }
+          ctx.restore();
+        }
+      }
       for (const mark of this.model!.marks) {
         const muted =
           (context.key &&
@@ -767,7 +816,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
                 this.mark(ctx, { ...mark, contrastAgainst: paint });
           }
         }
-        if (r && scene.hitMode === 'axis') {
+        if (r && scene.hitMode === 'axis' && value.sources.length > 0) {
           this.line(
             ctx,
             value.anchor.x,

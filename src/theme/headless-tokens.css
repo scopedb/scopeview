@@ -60,4 +60,7 @@
   --color-chart-entity-label-dark: #17212e;
   --color-chart-entity-label-light: #f6f8fb;
   --scope-report-height: 240px;
+  --color-chart-gap-fill: light-dark(rgba(100, 116, 139, 0.14), rgba(148, 163, 184, 0.16));
+  --color-chart-gap-omitted-fill: light-dark(rgba(100, 116, 139, 0.08), rgba(148, 163, 184, 0.09));
+  --color-chart-gap-border: light-dark(rgba(100, 116, 139, 0.4), rgba(148, 163, 184, 0.44));
 }

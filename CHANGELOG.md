@@ -7,6 +7,7 @@ All significant changes to ScopeView are documented in this file.
 ### New features
 
 - Add optional `delta` (`value`, `label`, `tone`) and Canvas-free inline SVG `sparkline` (`values`, `color`, `label`) fields to `ScalarValue` in `createScalar` for composite KPI cards with explicit gap breaks and accessible `<svg role="img">` summaries.
+- Add optional `semantics.time.gapIntervals` (`{ start, end, label? }[]`) on both point and bucket time-series documents to render shaded missing-data bands with labels, break lines/areas and partially overlapping buckets cleanly across gaps, layer gaps above `completeThrough` partial shading, and show the gap label on hover instead of snapping to adjacent data points.
 
 ### Improvements
 

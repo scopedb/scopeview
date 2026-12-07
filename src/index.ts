@@ -34,6 +34,7 @@ export type { ChartDataType, ResultSet, ResultField, ResultRow } from './data/re
 export { dimensionTuple } from './data/semantics.js';
 export type {
   ChartPresentation,
+  TimeGapInterval,
   TimeSemantics,
   ResultSemantics,
   DataProvenance,
@@ -96,6 +97,7 @@ export { ViewportSession } from './core/viewport.js';
 export type { ViewportState, ViewportBounds } from './core/viewport.js';
 export type {
   ChartScene,
+  SceneGapBand,
   SceneMark,
   SceneInteraction,
   ChartInteraction,
