@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { assetFailureChecks, createPackedConsumer, exercisePackedConsumer } from './fixture.mjs';
 import { observePackedHTML } from './browser.mjs';
+import { observeRealConsumers } from './consumers.mjs';
 
 const { values } = parseArgs({ options: { 'artifact-output': { type: 'string' } } });
 const fixture = await createPackedConsumer();
@@ -10,6 +11,7 @@ try {
   await assetFailureChecks(fixture);
   browser = await chromium.launch();
   await observePackedHTML(browser, fixture, files);
+  await observeRealConsumers(browser, fixture);
   fixture.report.status = 'passed';
   if (values['artifact-output']) {
     const directory = resolve(values['artifact-output']);

@@ -587,7 +587,9 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
           x: bucket || displayType === 'bar' ? centerX(position) : x(position),
           y: Math.min(
             ...values.map((v) => v.point.y),
-            displayType === 'bar' || !values.length ? y(0) : Infinity
+            displayType === 'bar' || !values.length
+              ? Math.max(r.y, Math.min(r.y + r.height, y(0)))
+              : Infinity
           )
         },
         points: displayType === 'bar' ? [] : values.map((v) => v.point),
