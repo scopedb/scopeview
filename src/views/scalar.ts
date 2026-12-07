@@ -4,26 +4,45 @@ import { node } from '../ui/dom.js';
 import { ViewHost, type ChartTheme, type ChartView } from './host.js';
 import styles from '../theme/scalar.css?inline';
 import tokens from '../theme/scalar-tokens.css?inline';
-import { object } from '../data/validation.js';
+import { choice, object, text } from '../data/validation.js';
+import {
+  buildSparklineGeometry,
+  isSafeSparklineColor,
+  isScalarNumberString,
+  sparklineAriaLabel,
+  validateSparklineValues,
+  type ScalarDelta,
+  type ScalarSparkline
+} from './scalar-sparkline.js';
+
+export type { ScalarDelta, ScalarSparkline };
 
 export interface ScalarValue {
   value: string | null;
   label?: string;
   display?: Omit<QuantityDisplay, 'field'>;
+  delta?: ScalarDelta;
+  sparkline?: ScalarSparkline;
 }
 export type ScalarInput = ScalarValue | readonly ScalarValue[];
 
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+function svgNode<K extends keyof SVGElementTagNameMap>(
+  tag: K,
+  attrs: Record<string, string>
+): SVGElementTagNameMap[K] {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+  return el;
+}
+
 function parseValues(input: unknown): readonly ScalarValue[] {
   const values = Array.isArray(input) ? input : [input];
-  for (const value of values) {
-    const record = object(value, 'value', ['value', 'label', 'display']);
+  return values.map((value) => {
+    const record = object(value, 'value', ['value', 'label', 'display', 'delta', 'sparkline']);
     const raw = record.value;
-    if (
-      raw !== null &&
-      (typeof raw !== 'string' ||
-        !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(raw) ||
-        (!/^[+-]?\d+$/.test(raw) && !Number.isFinite(Number(raw))))
-    )
+    if (raw !== null && !isScalarNumberString(raw))
       throw new TypeError('A scalar must be a numeric string or null.');
     if ('label' in record && typeof record.label !== 'string')
       throw new TypeError('A scalar label must be a string.');
@@ -39,8 +58,89 @@ function parseValues(input: unknown): readonly ScalarValue[] {
         throw new TypeError('Invalid scalar display.');
       formatQuantity('0', display as ScalarValue['display']);
     }
+    let delta: ScalarDelta | undefined;
+    if (record.delta !== undefined) {
+      const d = object(record.delta, 'value.delta', ['value', 'label', 'tone']);
+      const deltaValue = d.value === null ? null : text(d.value, 'value.delta.value');
+      delta = {
+        value: deltaValue,
+        ...(d.label === undefined ? {} : { label: text(d.label, 'value.delta.label') }),
+        ...(d.tone === undefined
+          ? {}
+          : { tone: choice(d.tone, ['positive', 'negative', 'neutral'], 'value.delta.tone') })
+      };
+    }
+    let sparkline: ScalarSparkline | undefined;
+    if (record.sparkline !== undefined) {
+      const s = object(record.sparkline, 'value.sparkline', ['values', 'color', 'label']);
+      const sparkValues = [...validateSparklineValues(s.values)];
+      let color: string | undefined;
+      if (s.color !== undefined) {
+        color = text(s.color, 'value.sparkline.color', true);
+        if (!isSafeSparklineColor(color))
+          throw new TypeError('A sparkline color must be a hex color or a ScopeDB palette token.');
+      }
+      sparkline = {
+        values: sparkValues,
+        ...(color === undefined ? {} : { color }),
+        ...(s.label === undefined ? {} : { label: text(s.label, 'value.sparkline.label') })
+      };
+    }
+    return {
+      value: raw as string | null,
+      ...(record.label === undefined ? {} : { label: record.label as string }),
+      ...(display === undefined ? {} : { display: display as ScalarValue['display'] }),
+      ...(delta === undefined ? {} : { delta }),
+      ...(sparkline === undefined ? {} : { sparkline })
+    };
+  });
+}
+
+function renderSparkline(sparkline: ScalarSparkline, display?: Omit<QuantityDisplay, 'field'>) {
+  const geometry = buildSparklineGeometry(sparkline.values);
+  const stroke = sparkline.color ?? 'var(--color-chart-series-1-line)';
+  const svg = svgNode('svg', {
+    class: 'value-sparkline',
+    viewBox: `0 0 ${geometry.width} ${geometry.height}`,
+    role: 'img',
+    'aria-label': sparklineAriaLabel(sparkline, geometry, display)
+  });
+  if (geometry.empty) {
+    svg.dataset.empty = 'true';
+    svg.append(
+      svgNode('line', {
+        class: 'value-sparkline-empty',
+        x1: '2.5',
+        y1: String(geometry.height / 2),
+        x2: String(geometry.width - 2.5),
+        y2: String(geometry.height / 2)
+      })
+    );
+    return svg;
   }
-  return values as ScalarValue[];
+  if (geometry.path) {
+    svg.append(
+      svgNode('path', {
+        d: geometry.path,
+        fill: 'none',
+        stroke,
+        'stroke-width': '1.5',
+        'stroke-linecap': 'round',
+        'stroke-linejoin': 'round'
+      })
+    );
+  }
+  for (const dot of geometry.dots) {
+    svg.append(
+      svgNode('circle', {
+        cx: String(dot.x),
+        cy: String(dot.y),
+        r: '2',
+        fill: stroke
+      })
+    );
+  }
+  return svg;
 }
 
 function content(values: readonly ScalarValue[]) {
@@ -49,12 +149,20 @@ function content(values: readonly ScalarValue[]) {
     empty.setAttribute('role', 'status');
     return [empty];
   }
-  return values.map(({ value, label, display }) => {
+  return values.map(({ value, label, display, delta, sparkline }) => {
     const group = node('div', 'value');
     if (label) group.append(node('span', 'value-label', label));
     const number = node('span', 'value-number', formatQuantity(value, display));
     if (value !== null) number.title = value;
     group.append(number);
+    if (delta) {
+      const row = node('div', 'value-delta');
+      row.dataset.tone = delta.tone ?? 'neutral';
+      row.append(node('span', 'value-delta-value', delta.value ?? '—'));
+      if (delta.label) row.append(node('span', 'value-delta-label', delta.label));
+      group.append(row);
+    }
+    if (sparkline) group.append(renderSparkline(sparkline, display));
     return group;
   });
 }

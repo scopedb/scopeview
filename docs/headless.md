@@ -141,7 +141,12 @@ Disabling clears selection and restores the fitted report. Disposing the chart a
 import { createScalar } from '@scopedb/scopeview/scalar';
 
 const value = createScalar(document.querySelector<HTMLElement>('#chart')!, [
-  { label: 'Requests', value: '9007199254740993' },
+  {
+    label: 'Requests',
+    value: '9007199254740993',
+    delta: { value: '+12.4%', label: 'vs prev 1h', tone: 'positive' },
+    sparkline: { values: ['820', '910', null, '1080', '1234'] }
+  },
   { label: 'Errors', value: '0' },
   { label: 'Unavailable', value: null }
 ], { theme: 'system' });
@@ -149,11 +154,17 @@ const value = createScalar(document.querySelector<HTMLElement>('#chart')!, [
 value.update({
   label: 'Elapsed',
   value: '1500',
-  display: { divisor: '1000', unit: 's', decimals: 2 }
+  display: { divisor: '1000', unit: 's', decimals: 2 },
+  delta: { value: '-18 ms', label: 'vs prev 1h', tone: 'positive' }
 });
 ```
 
-`ScalarInput` is one `ScalarValue` or an array. Values are numeric strings or `null`, with optional `label` and `display`. Zero shows `0`, missing values show `NULL`, and an empty array shows “No data”. Only `theme` is accepted as a factory option. The result uses the same lifecycle and ignores plot height.
+`ScalarInput` is one `ScalarValue` or an array. Values are numeric strings or `null`, with optional `label`, `display`, `delta` and `sparkline`. Zero shows `0`, missing values show `NULL`, and an empty array shows “No data”. Only `theme` is accepted as a factory option. The result uses the same lifecycle and ignores plot height.
+
+| Optional field | Shape | Behavior |
+| --- | --- | --- |
+| `delta` | `{ value: string \| null; label?: string; tone?: 'positive' \| 'negative' \| 'neutral' }` | Displays a period-over-period change below the primary value. `null` renders `—`. `tone` defaults to `'neutral'` so callers control polarity (for example, lower latency is `'positive'`). |
+| `sparkline` | `{ values: readonly (string \| null)[]; color?: string; label?: string }` | Renders an inline SVG trend line without Canvas. Straight segments break at `null` gaps, isolated samples draw 2px dots, and `color` accepts a hex value or ScopeDB `-line` palette token (such as `var(--color-chart-series-2-line)`). `<svg role="img">` uses `label` or an automatic summary such as `trend, 14 points, last 1,234`. |
 
 The `/scalar` entry excludes Canvas and the metric compiler. Aggregate documents rendered through `/chart` or `/report` also use HTML but still validate their field mappings.
 

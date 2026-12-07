@@ -148,8 +148,14 @@ export async function generateTokens({ check = false } = {}) {
     await readFile(resolve(root, 'src/theme/design-tokens.json'), 'utf8')
   );
   const compiled = compileTokens(document);
-  // Intrinsic scalar readings need only the roles referenced by their own stylesheet.
+  // Intrinsic scalar readings need their stylesheet roles plus the -line palette tokens for sparkline.color.
   const scalarStyles = await readFile(resolve(root, 'src/theme/scalar.css'), 'utf8');
+  const scalarPalette = [
+    ...compiled.css.matchAll(/(--color-chart-(?:series-\d+|semantic-[a-z]+)-line):/g)
+  ]
+    .map((match) => `var(${match[1]})`)
+    .join('\n');
+  const scalarSources = `${scalarStyles}\n${scalarPalette}`;
   const headlessStyles = await readFile(resolve(root, 'src/theme/headless.css'), 'utf8');
   const code = await sourceText(resolve(root, 'src'));
   const entityCode = (
@@ -170,7 +176,7 @@ export async function generateTokens({ check = false } = {}) {
     .join('\n');
   for (const [path, source] of [
     ['src/theme/tokens.css', compiled.css],
-    ['src/theme/scalar-tokens.css', tokenSubset(compiled.css, scalarStyles)],
+    ['src/theme/scalar-tokens.css', tokenSubset(compiled.css, scalarSources)],
     ['src/theme/headless-tokens.css', baseTokens],
     ['src/theme/metric-tokens.css', metricTokens],
     ['src/theme/visual-tokens.ts', compiled.runtime]

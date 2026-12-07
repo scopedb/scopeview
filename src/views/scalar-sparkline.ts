@@ -1,0 +1,146 @@
+import { formatQuantity, type QuantityDisplay } from '../data/semantics.js';
+
+export interface ScalarDelta {
+  value: string | null;
+  label?: string;
+  tone?: 'positive' | 'negative' | 'neutral';
+}
+
+export interface ScalarSparkline {
+  values: readonly (string | null)[];
+  color?: string;
+  label?: string;
+}
+
+export interface SparklineGeometry {
+  width: number;
+  height: number;
+  path: string;
+  dots: { x: number; y: number }[];
+  pointCount: number;
+  lastRaw: string | null;
+  empty: boolean;
+}
+
+const MAX_SPARKLINE_POINTS = 10_000;
+const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const HEX_COLOR = /^#[\da-f]{3,8}$/i;
+const PALETTE_TOKEN =
+  /^var\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))-line\)$/;
+
+export function isScalarNumberString(value: unknown, requireFinite = false): value is string {
+  return (
+    typeof value === 'string' &&
+    NUMBER_TEXT.test(value) &&
+    ((!requireFinite && /^[+-]?\d+$/.test(value)) || Number.isFinite(Number(value)))
+  );
+}
+
+export function isSafeSparklineColor(paint: string): boolean {
+  return (
+    (HEX_COLOR.test(paint) && [4, 5, 7, 9].includes(paint.length)) || PALETTE_TOKEN.test(paint)
+  );
+}
+
+export function validateSparklineValues(values: unknown): readonly (string | null)[] {
+  if (!Array.isArray(values) || values.length > MAX_SPARKLINE_POINTS)
+    throw new TypeError(
+      `Sparkline values must be an array of at most ${MAX_SPARKLINE_POINTS} entries.`
+    );
+  for (const entry of values) {
+    if (entry !== null && !isScalarNumberString(entry, true))
+      throw new TypeError('Each sparkline value must be a finite numeric string or null.');
+  }
+  return values as readonly (string | null)[];
+}
+
+const coord = (value: number) => Number(value.toFixed(2));
+
+/** Build straight-segment SVG geometry for a scalar sparkline, breaking at explicit null gaps. */
+export function buildSparklineGeometry(
+  values: readonly (string | null)[],
+  width = 96,
+  height = 28
+): SparklineGeometry {
+  const numeric: (number | null)[] = [];
+  let min = Infinity;
+  let max = -Infinity;
+  let pointCount = 0;
+  let lastRaw: string | null = null;
+
+  for (const raw of values) {
+    if (raw === null) {
+      numeric.push(null);
+      continue;
+    }
+    const n = Number(raw);
+    numeric.push(n);
+    if (n < min) min = n;
+    if (n > max) max = n;
+    pointCount++;
+    lastRaw = raw;
+  }
+
+  if (pointCount === 0) {
+    return { width, height, path: '', dots: [], pointCount: 0, lastRaw: null, empty: true };
+  }
+
+  const padX = 2.5;
+  const padY = 3.5;
+  const innerW = width - padX * 2;
+  const innerH = height - padY * 2;
+  const count = values.length;
+  const xAt = (index: number) => (count === 1 ? width / 2 : padX + (index / (count - 1)) * innerW);
+
+  // Scale via halved extrema so [-1e308, 1e308] never overflows max - min to Infinity.
+  const halfMin = min / 2;
+  const halfSpan = max / 2 - halfMin;
+  const yAt = (value: number) =>
+    halfSpan === 0 ? height / 2 : height - padY - ((value / 2 - halfMin) / halfSpan) * innerH;
+
+  const subpaths: string[] = [];
+  const dots: { x: number; y: number }[] = [];
+  let segment: { x: number; y: number }[] = [];
+
+  const flush = () => {
+    if (!segment.length) return;
+    if (segment.length === 1) {
+      dots.push(segment[0]);
+    } else {
+      subpaths.push(segment.map((p, i) => `${i ? 'L' : 'M'}${coord(p.x)},${coord(p.y)}`).join(''));
+    }
+    segment = [];
+  };
+
+  for (let i = 0; i < count; i++) {
+    const n = numeric[i];
+    if (n === null) {
+      flush();
+      continue;
+    }
+    segment.push({ x: coord(xAt(i)), y: coord(yAt(n)) });
+  }
+  flush();
+
+  return {
+    width,
+    height,
+    path: subpaths.join(' '),
+    dots,
+    pointCount,
+    lastRaw,
+    empty: false
+  };
+}
+
+/** Accessible summary for a scalar sparkline when the caller does not supply an explicit label. */
+export function sparklineAriaLabel(
+  sparkline: ScalarSparkline,
+  geometry: Pick<SparklineGeometry, 'pointCount' | 'lastRaw'>,
+  display?: Omit<QuantityDisplay, 'field'>
+): string {
+  if (sparkline.label !== undefined && sparkline.label.length > 0) return sparkline.label;
+  if (geometry.pointCount === 0 || geometry.lastRaw === null) return 'trend, no data';
+  const unit = geometry.pointCount === 1 ? 'point' : 'points';
+  return `trend, ${geometry.pointCount} ${unit}, last ${formatQuantity(geometry.lastRaw, display)}`;
+}
