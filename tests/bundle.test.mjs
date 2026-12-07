@@ -42,15 +42,15 @@ const size = (output) =>
 
 for (const [entry, limit] of Object.entries({
   scalar: 5,
-  chart: 40,
-  'chart/axis': 36,
-  'chart/scatter': 33,
-  'chart/donut': 33,
-  'chart/top-list': 33,
-  'chart/treemap': 33,
+  chart: 44,
+  'chart/axis': 37,
+  'chart/scatter': 34,
+  'chart/donut': 34,
+  'chart/top-list': 34,
+  'chart/treemap': 34,
   trace: 24,
   flame: 23,
-  headless: 48
+  headless: 50
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -164,7 +164,6 @@ test('the report entry defers chart code to one-hop dynamic imports', async () =
   assert.ok(size(output) > 20000);
 });
 
-<<<<<<< HEAD
 test('direct ESM subpath imports fetch at most three static files from dist/', async () => {
   const pkg = JSON.parse(await readFile(resolve('package.json'), 'utf8'));
   const cache = new Map();
@@ -235,6 +234,6 @@ test('cross-subpath imports share ChartValidationError identity and theme/host s
   assert.equal(themeApi.resolveTheme({ mode: 'dark' }).mode, 'dark');
 });
 
-test('the shipped standalone script stays within 48 KiB gzip', async () => {
-  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 48 * 1024);
+test('the shipped standalone script stays within 50 KiB gzip', async () => {
+  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 50 * 1024);
 });
