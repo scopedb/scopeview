@@ -66,6 +66,9 @@ test('top-list rowLinks activate headless onNavigate on click/Enter and cancelab
     canvasWrap.focus();
     canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    // Keyboard ArrowUp -> Space on first row -> also triggers onNavigate
+    canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    canvasWrap.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
 
     // 2) Web Component <scope-chart> cancelable scope-navigate event
     const el = document.createElement('scope-chart') as HTMLElement & { document: unknown };
@@ -87,6 +90,11 @@ test('top-list rowLinks activate headless onNavigate on click/Enter and cancelab
         clientY: elRect.top + 30
       })
     );
+    // Space key on <scope-chart> viewport also triggers cancelable scope-navigate
+    const elViewport = el.shadowRoot!.querySelector<HTMLElement>('.viewport')!;
+    elViewport.focus();
+    elViewport.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    elViewport.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
 
     view.dispose();
     host.remove();
@@ -96,9 +104,13 @@ test('top-list rowLinks activate headless onNavigate on click/Enter and cancelab
 
   expect(result.navigated).toEqual([
     '/dashboard/github?repo=scopedb/scopeview',
+    'https://github.com/leiysky/GooseDB',
+    '/dashboard/github?repo=scopedb/scopeview'
+  ]);
+  expect(result.componentLinks).toEqual([
+    '/dashboard/github?repo=scopedb/scopeview',
     'https://github.com/leiysky/GooseDB'
   ]);
-  expect(result.componentLinks).toEqual(['/dashboard/github?repo=scopedb/scopeview']);
 });
 
 test('top-list with sparklines and long labels renders cleanly at 390px mobile width without overflow', async ({

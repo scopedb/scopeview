@@ -98,7 +98,10 @@ export const layoutTopList: MetricLayout = (
     !staticView &&
     width >= 280 &&
     !!rowSparklines &&
-    items.some((item) => (rowSparklines[item.label]?.length ?? 0) > 0);
+    items.some(
+      (item) =>
+        Object.hasOwn(rowSparklines, item.label) && (rowSparklines[item.label]?.length ?? 0) > 0
+    );
   const labelWidth = staticView ? 0 : Math.min(width * 0.3, 160);
   const valueWidth = staticView
     ? 0
@@ -118,7 +121,7 @@ export const layoutTopList: MetricLayout = (
   for (const [i, item] of items.entries()) {
     const y = bounds.y + i * rowHeight,
       middle = y + rowHeight / 2;
-    const href = rowLinks?.[item.label];
+    const href = rowLinks && Object.hasOwn(rowLinks, item.label) ? rowLinks[item.label] : undefined;
     // The transparent row is an inspection surface for zero and NULL too.
     model.marks.push({
       kind: 'rect',
@@ -140,7 +143,10 @@ export const layoutTopList: MetricLayout = (
         key: item.key
       });
     if (hasSparklines) {
-      const series = rowSparklines?.[item.label];
+      const series =
+        rowSparklines && Object.hasOwn(rowSparklines, item.label)
+          ? rowSparklines[item.label]
+          : undefined;
       if (series?.length)
         appendRowSparkline(
           model,
@@ -179,7 +185,9 @@ export const layoutTopList: MetricLayout = (
     });
     if (href) {
       interaction.href = href;
-      interaction.tooltip.context = href;
+      interaction.tooltip.context = interaction.tooltip.context
+        ? `${interaction.tooltip.context} · ${href}`
+        : href;
     }
     model.interactions.push(interaction);
     model.interactionByKey.set(item.key, interaction);

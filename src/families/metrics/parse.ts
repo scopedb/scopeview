@@ -65,6 +65,30 @@ export interface ChartOptions<F = ChartFieldRef> {
   rowLinks?: Record<string, string>;
 }
 
+const SYNTHETIC_ORIGIN = 'https://scopeview.invalid';
+function isSafeRowHref(href: string): boolean {
+  if (/[\s"'<>\\]/.test(href)) return false;
+  for (let i = 0; i < href.length; i++) {
+    const code = href.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  if (href.startsWith('/')) {
+    if (href.startsWith('//')) return false;
+    try {
+      const parsed = new URL(href, SYNTHETIC_ORIGIN);
+      return parsed.origin === SYNTHETIC_ORIGIN;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export const DOCUMENT_LIMITS = Object.freeze({
   rows: 10_000,
   columns: 64,
@@ -375,8 +399,11 @@ export function parseChartDocument(value: unknown): ChartDocument {
           string(name, 'options.rowLinks');
           const path = `options.rowLinks.${name}`;
           const href = string(value, path, true);
-          if (!/^(?:https?:\/\/[^\s"'<>]+|\/(?![/\s])[^\s"'<>]*)$/.test(href))
-            fail(path, 'Expected an http(s) URL or a site-relative path starting with /.');
+          if (!isSafeRowHref(href))
+            fail(
+              path,
+              'Expected an http(s) URL or a same-origin site-relative path starting with /.'
+            );
           return [name, href];
         })
       );

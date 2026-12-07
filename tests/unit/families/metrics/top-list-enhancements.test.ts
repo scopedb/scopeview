@@ -34,16 +34,24 @@ describe('top-list rowSparklines and rowLinks', () => {
     const valid = parseChartDocument(
       topListDoc([['react', '120']], {
         rowSparklines: { react: ['10', null, '20', '-5'] },
-        rowLinks: { react: '/dashboard/npm?pkg=react' }
+        rowLinks: {
+          react: '/dashboard/npm?pkg=react',
+          upper: 'HTTPS://example.com/docs',
+          httpUpper: 'HTTP://example.com/a'
+        }
       })
     );
     expect(valid.options?.rowSparklines?.react).toEqual(['10', null, '20', '-5']);
     expect(valid.options?.rowLinks?.react).toBe('/dashboard/npm?pkg=react');
+    expect(valid.options?.rowLinks?.upper).toBe('HTTPS://example.com/docs');
 
     for (const badHref of [
       'javascript:alert(1)',
       'data:text/html,<script>1</script>',
       '//evil.example/x',
+      '/\\evil.com',
+      '/\\\\evil.com',
+      '/path\\evil',
       'relative-without-slash',
       ''
     ]) {
@@ -100,7 +108,7 @@ describe('top-list rowSparklines and rowLinks', () => {
     expect(paths[1].d).not.toContain('NaN');
     expect(circles).toHaveLength(1);
 
-    // Linked rows carry href, tooltip context, and ↗ indicator on label.
+    // Linked rows carry href, append to tooltip context without overwriting, and show ↗ indicator.
     expect(scene.interactions[0].href).toBe('https://www.npmjs.com/package/react');
     expect(scene.interactions[0].tooltip.context).toBe('https://www.npmjs.com/package/react');
     expect(scene.interactions[1].href).toBe('/dashboard/npm?pkg=vite');
@@ -114,5 +122,28 @@ describe('top-list rowSparklines and rowLinks', () => {
     const narrow = layoutChart(compileChart(doc), new Set(), 240, 220, measure);
     expect(narrow.marks.filter((m) => m.kind === 'path')).toHaveLength(0);
     expect(narrow.interactions[0].href).toBe('https://www.npmjs.com/package/react');
+  });
+
+  it('ignores prototype property names like constructor and toString in rowLinks and rowSparklines', () => {
+    const doc = topListDoc(
+      [
+        ['constructor', '120'],
+        ['toString', '80'],
+        ['__proto__', '40'],
+        ['react', '20']
+      ],
+      {
+        rowSparklines: { react: ['1', '2', '3'] },
+        rowLinks: { react: '/dashboard/npm' }
+      }
+    );
+    const scene = layoutChart(compileChart(doc), new Set(), 640, 220, measure);
+    for (const key of ['constructor', 'toString', '__proto__']) {
+      const item = scene.interactions.find((i) => i.tooltip.title === key)!;
+      expect(item).toBeDefined();
+      expect(item.href).toBeUndefined();
+    }
+    const reactItem = scene.interactions.find((i) => i.tooltip.title === 'react')!;
+    expect(reactItem.href).toBe('/dashboard/npm');
   });
 });

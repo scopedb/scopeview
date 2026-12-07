@@ -296,7 +296,7 @@
           "additionalProperties": {
             "type": "string",
             "maxLength": 4096,
-            "pattern": "^(?:https?://[^\\s\"'<>]+|/(?![/\\s])[^\\s\"'<>]*)$"
+            "pattern": "^(?:[hH][tT][tT][pP][sS]?://[^\\s\"'<>\\\\\\u0000-\\u001f\\u007f]+|/(?![/\\\\\\s])[^\\s\"'<>\\\\\\u0000-\\u001f\\u007f]*)$"
           }
         }
       },
