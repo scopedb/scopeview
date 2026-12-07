@@ -71,6 +71,15 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
         this.#position = position;
         this.#reading();
       },
+      onActivate: (target) => {
+        if (!target.href) return;
+        if (options.onNavigate) {
+          options.onNavigate(target.href, target, this.inspection.contextFor(target, null));
+          return;
+        }
+        if (target.href.startsWith('/')) window.location.assign(target.href);
+        else window.open(target.href, '_blank', 'noopener,noreferrer');
+      },
       onRender: () => {
         if (this.element.dataset.state === 'error') this.#showStatus(this.#statusMessage);
         this.element.dataset.state = 'ready';

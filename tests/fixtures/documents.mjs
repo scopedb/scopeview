@@ -67,7 +67,9 @@ export function parityCorpus(limits, entityLimits) {
         description: 'v2.4 rollout',
         kind: 'line'
       }
-    ]
+    ],
+    rowSparklines: { requests: ['10', null, '20'] },
+    rowLinks: { requests: '/dashboard/requests' }
   };
   options.semantics = {
     time: {

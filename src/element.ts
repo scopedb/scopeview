@@ -2,6 +2,7 @@
 export { ScopeChartElement, defineScopeChart } from './elements/chart-element.js';
 export type {
   ScopeInspectionDetail,
+  ScopeNavigateDetail,
   ScopeChartReadyDetail,
   ScopeVisibilityChangeDetail,
   ScopeChartEventDetails,

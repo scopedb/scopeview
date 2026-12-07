@@ -65,6 +65,8 @@ These fields belong to metric documents, in addition to the shared options.
 | `colorStrategy` | `'auto'`, `'consistent'`, `'ranked'` or `'semantic'`; default `'auto'`        | Selects palette assignment. Explicit `colors` entries take precedence. See [color assignment](#color-assignment).                                                                                           |
 | `values`        | An array of display policies; default no conversion                           | Applies at most one policy per numeric field. See [quantity formatting](#quantity-formatting).                                                                                                              |
 | `annotations`   | An array of up to 500 time-series event markers; default none                 | Draws vertical lines (`kind: 'line'`, default) or point markers (`kind: 'point'`) on temporal axis charts with short collision-avoided labels and hover explanations (`description`).                       |
+| `rowSparklines` | A record from category name to an array of up to 500 numeric strings or `null`; default none | Renders an inline mini trend line beside each matching `top-list` row without bridging `null` gaps. Omitted automatically on narrow (< 280px) or sparkline views. |
+| `rowLinks`      | A record from category name to a validated `http(s)://` URL or site-relative `/...` path; default none | Marks matching `top-list` rows with a `↗` indicator and activates navigation on click or Enter/Space (interceptable via headless `onNavigate` or cancelable `scope-navigate`). |
 
 ### Annotations
 

@@ -61,6 +61,33 @@ export interface ChartOptions<F = ChartFieldRef> {
   colors?: Record<string, string>;
   stack?: boolean;
   annotations?: readonly ChartAnnotation[];
+  rowSparklines?: Record<string, readonly (string | null)[]>;
+  rowLinks?: Record<string, string>;
+}
+
+const SYNTHETIC_ORIGIN = 'https://scopeview.invalid';
+function isSafeRowHref(href: string): boolean {
+  if (/[\s"'<>\\]/.test(href)) return false;
+  for (let i = 0; i < href.length; i++) {
+    const code = href.charCodeAt(i);
+    if (code <= 0x1f || code === 0x7f) return false;
+  }
+  if (href.startsWith('/')) {
+    if (href.startsWith('//')) return false;
+    try {
+      const parsed = new URL(href, SYNTHETIC_ORIGIN);
+      return parsed.origin === SYNTHETIC_ORIGIN;
+    } catch {
+      return false;
+    }
+  }
+  if (!/^https?:\/\//i.test(href)) return false;
+  try {
+    const parsed = new URL(href);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
 }
 
 export const DOCUMENT_LIMITS = Object.freeze({
@@ -218,7 +245,9 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'values',
       'colors',
       'stack',
-      'annotations'
+      'annotations',
+      'rowSparklines',
+      'rowLinks'
     ]);
     result.options = {};
     if (options.interactive !== undefined)
@@ -337,6 +366,48 @@ export function parseChartDocument(value: unknown): ChartDocument {
           ...(color === undefined ? {} : { color })
         };
       });
+    }
+    if (options.rowSparklines !== undefined) {
+      const sparklines = object(options.rowSparklines, 'options.rowSparklines');
+      if (Object.keys(sparklines).length > DOCUMENT_LIMITS.rows)
+        fail('options.rowSparklines', 'Too many row sparklines.');
+      result.options.rowSparklines = Object.fromEntries(
+        Object.entries(sparklines).map(([name, list]) => {
+          string(name, 'options.rowSparklines');
+          const path = `options.rowSparklines.${name}`;
+          if (!Array.isArray(list) || list.length > 500)
+            fail(path, 'Expected an array of at most 500 sparkline values.');
+          return [
+            name,
+            list.map((cell, i) => {
+              if (cell === null) return null;
+              const cellPath = `${path}[${i}]`;
+              const val = string(cell, cellPath, true);
+              if (!val.trim() || !Number.isFinite(Number(val)))
+                fail(cellPath, 'Expected a finite numeric string or null.');
+              return val;
+            })
+          ];
+        })
+      );
+    }
+    if (options.rowLinks !== undefined) {
+      const links = object(options.rowLinks, 'options.rowLinks');
+      if (Object.keys(links).length > DOCUMENT_LIMITS.rows)
+        fail('options.rowLinks', 'Too many row links.');
+      result.options.rowLinks = Object.fromEntries(
+        Object.entries(links).map(([name, value]) => {
+          string(name, 'options.rowLinks');
+          const path = `options.rowLinks.${name}`;
+          const href = string(value, path, true);
+          if (!isSafeRowHref(href))
+            fail(
+              path,
+              'Expected an http(s) URL or a same-origin site-relative path starting with /.'
+            );
+          return [name, href];
+        })
+      );
     }
   }
   if (doc.semantics !== undefined) {

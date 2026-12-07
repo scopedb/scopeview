@@ -15,6 +15,8 @@ export interface ReadingOptions<Source> {
   onError?(error: unknown): void;
   /** Reveal a committed keyboard target before reporting its reading, including virtualized rows. */
   onNavigate?(target: ChartInteraction<Source>): void;
+  /** Activate a linked target on click or Enter/Space. */
+  onActivate?(target: ChartInteraction<Source>): void;
   /** A trusted viewport host can consume a drag before hover/click inspection. */
   inputConsumed?(): boolean;
 }
