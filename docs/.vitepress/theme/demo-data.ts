@@ -402,7 +402,7 @@ function metricDocument(family: Exclude<DemoFamily, 'trace' | 'profile'>): Chart
     description: temporal
       ? 'Query and ingestion · 24h window with outage gap and deploy marker'
       : family === 'heatmap'
-        ? 'Diverging 50% midpoint · n < 30 hatched · sa-east Storage absent'
+        ? 'Diverging 50% midpoint · n < 30 hatched · sa-east Gateway = NULL · sa-east Storage = absent'
         : family === 'donut'
           ? '8 services · collision-free consistent colors and bent leader lines'
           : family === 'ranked'

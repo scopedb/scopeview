@@ -1,4 +1,106 @@
-/* Align navbar brand mark and wordmark proportions with the ScopeDB Brand Kit. */
+/* ==========================================================================
+   ScopeView Brand Language — Shared Documentation Design System
+   ========================================================================== */
+
+:root {
+  /* Align VitePress brand & surface tokens with ScopeView's landing page */
+  --vp-c-brand-1: #1e54e0;
+  --vp-c-brand-2: #1744ba;
+  --vp-c-brand-3: #13389c;
+  --vp-c-brand-soft: rgba(30, 84, 224, 0.085);
+
+  --vp-c-divider: #dfe5ec;
+  --vp-c-gutter: #dfe5ec;
+  --vp-sidebar-bg-color: var(--vp-c-bg);
+  --vp-code-block-bg: #f6f8fa;
+  --vp-code-tab-bg: #f6f8fa;
+  --vp-code-tab-divider: #dfe5ec;
+  --vp-code-tab-active-bar-color: #1e54e0;
+
+  /* ScopeView shared documentation tokens */
+  --sv-accent: #1e54e0;
+  --sv-action-bg: #1e54e0;
+  --sv-action-bg-hover: #1744ba;
+  --sv-surface: #ffffff;
+  --sv-surface-subtle: #f6f8fa;
+  --sv-code-bg: #f6f8fa;
+  --sv-border: #dfe5ec;
+  --sv-border-strong: #c8d1dc;
+  --sv-fg-strong: #11161d;
+  --sv-fg: #252e3a;
+  --sv-fg-muted: #596575;
+  --sv-fg-subtle: #7a8696;
+  --sv-row-hover: rgba(17, 22, 29, 0.024);
+  --sv-shadow-sm: 0 1px 2px rgba(17, 22, 29, 0.04), 0 8px 24px rgba(17, 22, 29, 0.04);
+
+  /* ScopeView Design Principles semantic role colors (from design-tokens.json) */
+  --color-chart-semantic-info-line: #04718d;
+  --color-chart-outcome-good: #137d4a;
+  --color-chart-semantic-warning-line: #9c6500;
+  --color-chart-outcome-bad: #b83b24;
+}
+
+.dark {
+  --vp-c-brand-1: #689bff;
+  --vp-c-brand-2: #82adff;
+  --vp-c-brand-3: #3f73ff;
+  --vp-c-brand-soft: rgba(104, 155, 255, 0.12);
+
+  --vp-c-divider: rgba(255, 255, 255, 0.09);
+  --vp-c-gutter: rgba(255, 255, 255, 0.09);
+  --vp-sidebar-bg-color: var(--vp-c-bg);
+  --vp-code-block-bg: #141820;
+  --vp-code-tab-bg: #141820;
+  --vp-code-tab-divider: rgba(255, 255, 255, 0.09);
+  --vp-code-tab-active-bar-color: #689bff;
+
+  --sv-accent: #689bff;
+  --sv-action-bg: #2c63f5;
+  --sv-action-bg-hover: #3f73ff;
+  --sv-surface: #1a2029;
+  --sv-surface-subtle: #141820;
+  --sv-code-bg: #141820;
+  --sv-border: rgba(255, 255, 255, 0.09);
+  --sv-border-strong: rgba(255, 255, 255, 0.18);
+  --sv-fg-strong: #f0f3f8;
+  --sv-fg: #d7dee8;
+  --sv-fg-muted: #98a3b3;
+  --sv-fg-subtle: #6e7989;
+  --sv-row-hover: rgba(255, 255, 255, 0.03);
+  --sv-shadow-sm: none;
+
+  --color-chart-semantic-info-line: #58d4f0;
+  --color-chart-outcome-good: #56c98e;
+  --color-chart-semantic-warning-line: #f8d05a;
+  --color-chart-outcome-bad: #f28872;
+}
+
+/* ==========================================================================
+   Navbar — Brand Mark, Hairline Divider & Search Input
+   ========================================================================== */
+
+.VPNavBar {
+  border-bottom: 1px solid var(--vp-c-divider);
+  background-color: var(--vp-c-bg) !important;
+}
+
+.VPNavBar.has-sidebar .divider {
+  display: none;
+}
+
+.VPNavBar.has-sidebar .curtain {
+  display: none;
+}
+
+.VPNavBar.has-sidebar .title {
+  border-bottom: 1px solid var(--vp-c-divider);
+  background-color: var(--vp-c-bg);
+}
+
+.VPNavBar.has-sidebar .content-body {
+  background-color: var(--vp-c-bg) !important;
+}
+
 .VPNavBarTitle .logo {
   width: 22px;
   height: 22px;
@@ -11,7 +113,6 @@
   letter-spacing: -0.03em;
 }
 
-/* Refine navbar search trigger so it reads as a balanced search input rather than a cramped pill. */
 @media (min-width: 768px) {
   .VPNavBarSearch.search {
     justify-content: flex-end;
@@ -26,7 +127,7 @@
     justify-content: space-between;
     border: 1px solid var(--vp-c-divider);
     border-radius: 8px;
-    background-color: var(--vp-c-bg-alt);
+    background-color: var(--sv-surface-subtle);
     transition:
       border-color 0.2s,
       background-color 0.2s,
@@ -76,8 +177,495 @@
   }
 }
 
+/* ==========================================================================
+   1. Sidebar — Surface Background, 1px Hairline Divider, Mono Eyebrows & 2px Bar
+   ========================================================================== */
+
+.VPSidebar {
+  background-color: var(--vp-c-bg) !important;
+}
+
+@media (min-width: 60rem) {
+  .VPSidebar {
+    border-inline-end: 1px solid var(--vp-c-divider);
+  }
+}
+
+.VPSidebar .group + .group {
+  border-top: 1px solid var(--vp-c-divider);
+  padding-top: 14px;
+}
+
+.VPSidebarItem.level-0 {
+  padding-bottom: 14px !important;
+}
+
+.VPSidebarItem.level-0.collapsed {
+  padding-bottom: 8px !important;
+}
+
+/* Group headings adopt ScopeView's blue horizontal dash + uppercase mono eyebrow */
+.VPSidebarItem.level-0 > .item > .text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sv-fg-muted);
+  padding: 6px 0;
+}
+
+.VPSidebarItem.level-0 > .item > .text::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.22rem;
+  background: var(--sv-accent);
+  flex: none;
+}
+
+.VPSidebarItem.level-0.has-active > .item > .text {
+  color: var(--sv-fg-strong);
+}
+
+/* Sidebar links aligned on a crisp left indicator rail */
+.VPSidebarItem.level-0 > .items {
+  margin-top: 4px;
+}
+
+.VPSidebarItem.level-1 > .item > .link {
+  border-inline-start: 2px solid transparent;
+  border-radius: 0 6px 6px 0;
+  padding: 5px 10px 5px 12px;
+  margin-inline-start: 0;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.VPSidebarItem.level-1 > .item > .link:hover {
+  background-color: var(--sv-row-hover);
+}
+
+.VPSidebarItem.level-1 > .item > .link > .text {
+  padding: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--sv-fg-muted);
+}
+
+.VPSidebarItem.level-1 > .item > .link:hover > .text {
+  color: var(--sv-fg-strong);
+}
+
+/* Active sidebar item: crisp 2px blue left bar + subtle brand tint */
+.VPSidebarItem.level-1.is-active > .item > .link {
+  border-inline-start-color: var(--vp-c-brand-1);
+  background-color: var(--vp-c-brand-soft);
+}
+
+.VPSidebarItem.level-1.is-active > .item > .link > .text {
+  color: var(--vp-c-brand-1);
+  font-weight: 600;
+}
+
+/* Right "On this page" outline rhythm */
+.VPDocAsideOutline .outline-title {
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--sv-fg-muted);
+}
+
+.VPDocAsideOutline .outline-marker {
+  background-color: var(--sv-accent);
+}
+
+/* ==========================================================================
+   2. Doc Eyebrow Breadcrumb & Tight Display H1
+   ========================================================================== */
+
+.sv-doc-breadcrumb {
+  margin-bottom: 0.75rem;
+}
+
+.sv-doc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--sv-fg-muted);
+}
+
+.sv-doc-eyebrow::before {
+  content: "";
+  width: 1.15rem;
+  height: 0.3125rem;
+  background: var(--sv-accent);
+  flex: none;
+}
+
+.sv-doc-eyebrow__sep {
+  color: var(--sv-fg-subtle);
+}
+
+.sv-doc-eyebrow__leaf {
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc h1 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  font-size: clamp(1.95rem, 1.55rem + 1.1vw, 2.5rem);
+  line-height: 1.12;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc h2 {
+  font-weight: 650;
+  letter-spacing: -0.022em;
+  border-top: 1px solid var(--sv-border);
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc h3 {
+  font-weight: 620;
+  letter-spacing: -0.014em;
+  color: var(--sv-fg-strong);
+}
+
+/* ==========================================================================
+   3. Clean Architectural Tables (No Zebra Striping, Crisp 1px Hairlines)
+   ========================================================================== */
+
+.vp-doc table {
+  border-collapse: collapse;
+  margin: 22px 0;
+  border-top: 1px solid var(--sv-border);
+  border-bottom: 1px solid var(--sv-border);
+}
+
+.vp-doc thead tr {
+  background-color: var(--sv-surface-subtle);
+  border-top: 0;
+}
+
+.vp-doc tr {
+  background-color: transparent !important;
+  border-top: 1px solid var(--sv-border);
+  transition: background-color 0.14s ease;
+}
+
+.vp-doc tr:nth-child(2n) {
+  background-color: transparent !important;
+}
+
+.vp-doc tbody tr:hover {
+  background-color: var(--sv-row-hover) !important;
+}
+
+.vp-doc th {
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 1px solid var(--sv-border);
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sv-fg-muted);
+  white-space: nowrap;
+}
+
+.vp-doc td {
+  padding: 11px 14px;
+  border: 0;
+  vertical-align: middle;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--sv-fg);
+}
+
+.vp-doc td:has(.sv-chart-thumb) {
+  width: 132px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+  padding-inline-end: 10px;
+}
+
+.vp-doc td code {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* Inline code polish */
+.vp-doc :not(pre) > code {
+  border: 1px solid var(--sv-border);
+  border-radius: 4px;
+  background-color: var(--sv-surface-subtle);
+  padding: 0.12em 0.38em;
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.86em;
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc a > code {
+  color: var(--vp-c-brand-1);
+}
+
+/* ==========================================================================
+   4. Code Blocks, Code Groups & ScopeView Semantic Callouts
+   ========================================================================== */
+
+.vp-doc div[class*="language-"] {
+  position: relative;
+  border: 1px solid var(--sv-border);
+  border-radius: 10px;
+  background-color: var(--sv-code-bg);
+  box-shadow: var(--sv-shadow-sm);
+  padding-top: 36px;
+  overflow: hidden;
+}
+
+.vp-doc div[class*="language-"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  background-color: var(--sv-surface-subtle);
+  border-bottom: 1px solid var(--sv-border);
+  pointer-events: none;
+}
+
+.vp-doc div[class*="language-"] > span.lang {
+  position: absolute;
+  top: 0;
+  left: 14px;
+  right: auto;
+  z-index: 2;
+  height: 36px;
+  line-height: 36px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--sv-fg-muted);
+  opacity: 1 !important;
+}
+
+.vp-doc div[class*="language-"] > button.copy {
+  top: 4px;
+  right: 8px;
+  z-index: 3;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--sv-border);
+  border-radius: 6px;
+  background-color: var(--sv-surface);
+  opacity: 1;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.vp-doc div[class*="language-"] > button.copy:hover,
+.vp-doc div[class*="language-"] > button.copy.copied {
+  border-color: var(--sv-accent);
+  background-color: var(--sv-surface);
+}
+
+.vp-doc div[class*="language-"] > button.copy.copied::before,
+.vp-doc div[class*="language-"] > button.copy:hover.copied::before {
+  height: 28px;
+  line-height: 26px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 11px;
+  border-color: var(--sv-accent);
+  background-color: var(--sv-surface);
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc div[class*="language-"] pre {
+  padding: 16px 0;
+}
+
+/* Code Groups: single outer 1px frame + mono top tab strip */
+.vp-doc .vp-code-group {
+  border: 1px solid var(--sv-border);
+  border-radius: 10px;
+  background-color: var(--sv-code-bg);
+  box-shadow: var(--sv-shadow-sm);
+  overflow: hidden;
+  margin: 18px 0;
+}
+
+.vp-doc .vp-code-group .tabs {
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 0;
+  background-color: var(--sv-surface-subtle);
+  box-shadow: inset 0 -1px var(--sv-border);
+}
+
+.vp-doc .vp-code-group .tabs label {
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 40px;
+  color: var(--sv-fg-muted);
+}
+
+.vp-doc .vp-code-group .tabs input:checked + label {
+  color: var(--sv-fg-strong);
+}
+
+.vp-doc .vp-code-group .blocks div[class*="language-"] {
+  margin: 0;
+  padding-top: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.vp-doc .vp-code-group .blocks div[class*="language-"]::before,
+.vp-doc .vp-code-group .blocks div[class*="language-"] > span.lang {
+  display: none;
+}
+
+.vp-doc .vp-code-group .blocks div[class*="language-"] > button.copy {
+  top: 10px;
+  right: 10px;
+}
+
+/* Custom containers using ScopeView's Design Principles semantic role colors */
+.vp-doc .custom-block {
+  border: 1px solid var(--sv-border);
+  border-inline-start-width: 3px;
+  border-radius: 8px;
+  padding: 14px 16px;
+  color: var(--sv-fg);
+}
+
+.vp-doc .custom-block .custom-block-title {
+  font-family: var(--vp-font-family-mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+.vp-doc .custom-block.info {
+  border-inline-start-color: var(--color-chart-semantic-info-line);
+  background-color: color-mix(in srgb, var(--color-chart-semantic-info-line) 7%, var(--sv-surface));
+}
+
+.vp-doc .custom-block.info .custom-block-title {
+  color: var(--color-chart-semantic-info-line);
+}
+
+.vp-doc .custom-block.tip {
+  border-inline-start-color: var(--color-chart-outcome-good);
+  background-color: color-mix(in srgb, var(--color-chart-outcome-good) 7%, var(--sv-surface));
+}
+
+.vp-doc .custom-block.tip .custom-block-title {
+  color: var(--color-chart-outcome-good);
+}
+
+.vp-doc .custom-block.warning {
+  border-inline-start-color: var(--color-chart-semantic-warning-line);
+  background-color: color-mix(
+    in srgb,
+    var(--color-chart-semantic-warning-line) 8%,
+    var(--sv-surface)
+  );
+}
+
+.vp-doc .custom-block.warning .custom-block-title {
+  color: var(--color-chart-semantic-warning-line);
+}
+
+.vp-doc .custom-block.danger {
+  border-inline-start-color: var(--color-chart-outcome-bad);
+  background-color: color-mix(in srgb, var(--color-chart-outcome-bad) 8%, var(--sv-surface));
+}
+
+.vp-doc .custom-block.danger .custom-block-title {
+  color: var(--color-chart-outcome-bad);
+}
+
+.dark .vp-doc .custom-block.info {
+  background-color: color-mix(
+    in srgb,
+    var(--color-chart-semantic-info-line) 11%,
+    var(--sv-surface)
+  );
+}
+
+.dark .vp-doc .custom-block.tip {
+  background-color: color-mix(in srgb, var(--color-chart-outcome-good) 11%, var(--sv-surface));
+}
+
+.dark .vp-doc .custom-block.warning {
+  background-color: color-mix(
+    in srgb,
+    var(--color-chart-semantic-warning-line) 12%,
+    var(--sv-surface)
+  );
+}
+
+.dark .vp-doc .custom-block.danger {
+  background-color: color-mix(in srgb, var(--color-chart-outcome-bad) 12%, var(--sv-surface));
+}
+
+/* ==========================================================================
+   5. Consistent Architectural Footer Across Home, Doc Pages & 404
+   ========================================================================== */
+
 .VPFooter {
   padding: 28px 24px !important;
+  border-top: 1px solid var(--vp-c-divider) !important;
+  background-color: var(--vp-c-bg) !important;
+}
+
+.VPFooter.has-sidebar {
+  display: block !important;
+}
+
+@media (min-width: 60rem) {
+  .VPFooter.has-sidebar {
+    padding-inline-start: calc(var(--vp-sidebar-width) + 2rem) !important;
+  }
+}
+
+@media (min-width: 90rem) {
+  .VPFooter.has-sidebar {
+    padding-inline-start: calc(
+      (100% - var(--vp-layout-max-width)) /
+      2 +
+      var(--vp-sidebar-width) +
+      2rem
+    ) !important;
+    padding-inline-end: calc((100% - var(--vp-layout-max-width)) / 2 + 2rem) !important;
+  }
 }
 
 .VPFooter .message,
@@ -101,10 +689,4 @@
 .VPFooter a:hover {
   color: var(--vp-c-brand-1);
   text-decoration-color: var(--vp-c-brand-1);
-}
-
-/* Give the custom landing page navbar a crisp 1px architectural divider. */
-.sv-home-page .VPNavBar {
-  border-bottom: 1px solid var(--vp-c-divider);
-  background-color: var(--vp-c-bg);
 }

@@ -229,7 +229,7 @@ export const landingScenarios: readonly LandingScenario[] = [
     id: 'heatmap',
     label: 'Heatmap',
     caption: '2D diverging matrix · low-sample hatching and missing cells',
-    defaultNote: 'midpoint 50% · n < 30 hatched · sa-east Storage absent',
+    defaultNote: 'midpoint 50% · n < 30 hatched · sa-east Gateway = NULL · Storage absent',
     document: {
       version: 1,
       title: 'Cache hit rate by region',

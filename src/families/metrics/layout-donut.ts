@@ -141,7 +141,7 @@ export const layoutDonut: MetricLayout = (
   } = compiled;
   if (mapping.kind !== 'distribution')
     throw new TypeError('A donut layout requires a distribution mapping.');
-  const { model, finish, visible, showLabels } = layoutContext(
+  const { model, finish, visible, showLabels, miniature } = layoutContext(
     compiled,
     hidden,
     width,
@@ -261,10 +261,12 @@ export const layoutDonut: MetricLayout = (
       measure
     );
   }
-  const allSources = rows.flatMap((row) => row.sources);
-  model.center = {
-    value: display ? formatTotal(allSources, total) : compactFormat(total, locale),
-    label: chartColumnLabel(dataset, mapping.value)
-  };
+  if (!miniature) {
+    const allSources = rows.flatMap((row) => row.sources);
+    model.center = {
+      value: display ? formatTotal(allSources, total) : compactFormat(total, locale),
+      label: chartColumnLabel(dataset, mapping.value)
+    };
+  }
   return finish(model);
 };
