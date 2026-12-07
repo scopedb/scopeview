@@ -56,7 +56,7 @@ function scopeviewLandingDownloads() {
         const rawUrl = req.url?.split('?')[0] ?? '';
         const stripped =
           base !== '/' && rawUrl.startsWith(base) ? `/${rawUrl.slice(base.length)}` : rawUrl;
-        const match = /^\/downloads\/(trace|line|profile)\.(json|html)$/.exec(stripped);
+        const match = /^\/downloads\/(trace|line|heatmap|profile)\.(json|html)$/.exec(stripped);
         if (!match) {
           next();
           return;

@@ -1,6 +1,16 @@
 # ScopeView
 
-A small Canvas chart library for metrics, traces and profiles, with a CLI for exporting offline HTML. ScopeView preserves exact source readings, shares a light/dark theme and has no runtime npm dependencies.
+A small Canvas chart library for metric charts (including 2D heatmaps and composite KPI scalars), trace timelines and flame graphs, with a CLI for exporting offline HTML. ScopeView preserves exact source readings, shares WCAG 2.1 AA contrast-verified light/dark tokens and has no runtime npm dependencies.
+
+Read the full guides and interactive gallery at [scopeview.scopedb.io](https://scopeview.scopedb.io).
+
+## Highlights
+
+- **Eleven tree-shaken views**: `line`, `area`, `bar` (`/chart/axis`), `scatter` (`/chart/scatter`), `heatmap` (`/chart/heatmap`), `pie` donut (`/chart/donut`), `top-list` (`/chart/top-list`), `treemap` (`/chart/treemap`), composite KPI scalars (`/scalar`), trace waterfalls (`/trace`), and CPU flame graphs (`/flame`).
+- **String-backed exact readings**: 64-bit counters, nanosecond trace spans, and high-precision decimals stay encoded as strings from JSON input through interactive inspection.
+- **Honest absence grammar**: declared time-series outages (`semantics.time.gapIntervals`) render with 45° diagonal hatching, low-sample heatmap cells show diagonal hatch overlays, and real zeros (`0`), explicit `NULL`s, and missing observations (`—`) remain visually distinct.
+- **WCAG 2.1 AA light/dark tokens & two-weight typography**: automated contrast checks verify every text, outcome, semantic status, and series token across light and dark themes, paired with Inter `400`/`600` tabular figures (`tnum`) and unified tooltips.
+- **Composite KPIs & ranked tables**: Canvas-free `/scalar` KPIs support directional outcome `delta` readings (`▲`/`▼`) and inline SVG `sparkline`s, while `top-list` rows support `rowSparklines` and validated `rowLinks` (`onNavigate` / `scope-navigate`).
 
 ## Install the library
 
@@ -18,15 +28,15 @@ Run the CLI without adding a project dependency. Choose your package manager; al
 
 ```sh
 # npm
-npx --yes @scopedb/scopeview example bar > chart.json
+npx --yes @scopedb/scopeview example heatmap > chart.json
 npx --yes @scopedb/scopeview render chart.json --output chart.html
 
 # pnpm
-pnpm dlx @scopedb/scopeview example bar > chart.json
+pnpm dlx @scopedb/scopeview example heatmap > chart.json
 pnpm dlx @scopedb/scopeview render chart.json --output chart.html
 
 # Bun
-bunx @scopedb/scopeview example bar > chart.json
+bunx @scopedb/scopeview example heatmap > chart.json
 bunx @scopedb/scopeview render chart.json --output chart.html
 ```
 
@@ -42,7 +52,7 @@ Add a host to your HTML:
 <div id="chart" style="--scope-chart-height: 280px"></div>
 ```
 
-Then add this to your application's browser entry:
+Then add this to your application's browser entry (or import a narrower subpath such as `@scopedb/scopeview/chart/heatmap` or `@scopedb/scopeview/scalar`):
 
 ```ts
 import { createChart } from '@scopedb/scopeview/chart';
@@ -71,13 +81,15 @@ See [getting started](docs/getting-started.md) for setup and [framework integrat
 
 ## Documentation
 
+Browse the published docs at [scopeview.scopedb.io](https://scopeview.scopedb.io) or read the Markdown guides in this repository:
+
 | Task                                  | Guide                                                              |
 | ------------------------------------- | ------------------------------------------------------------------ |
-| Choose chart types and interfaces     | [Overview](docs/overview.md)                                       |
+| Choose chart types and interfaces     | [Overview](docs/overview.md), [Chart families](docs/charts.md)     |
 | Prepare data and preserve precision   | [Data format](docs/data.md)                                        |
 | Export HTML or use the CLI            | [CLI reference](docs/cli.md), [HTML export API](docs/embedding.md) |
-| Update charts and handle interactions | [Headless API](docs/headless.md)                                   |
-| Customize themes, fonts and colors    | [Styling](docs/styling.md)                                         |
+| Update charts and handle interactions | [Headless API](docs/headless.md), [Web Components](docs/api.md)    |
+| Customize themes, fonts and colors    | [Styling](docs/styling.md), [Design tokens](docs/design-tokens.md) |
 | Try complete examples                 | [Gallery](docs/examples.md)                                        |
 
 For development, see [Contributing](CONTRIBUTING.md). Release history and publication instructions are in [CHANGELOG.md](CHANGELOG.md) and [RELEASE.md](RELEASE.md).

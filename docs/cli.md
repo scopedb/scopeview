@@ -46,7 +46,7 @@ bunx @scopedb/scopeview render chart.json --output chart.html
 
 :::
 
-To select a specific release, append its version to the package name, for example `bunx @scopedb/scopeview@0.1.0 --help`.
+To select a specific release, append its version to the package name, for example `bunx @scopedb/scopeview@0.2.0 --help`.
 
 All three commands run the same CLI with Node.js; `bunx` respects its Node.js shebang. The package contains the library and CLI resources and needs no install script or separate binary download.
 
@@ -162,19 +162,20 @@ scopeview example line | scopeview validate -
 
 Print one complete synthetic document using the current authoring format.
 
-| Name             | Document                                                  |
-| ---------------- | --------------------------------------------------------- |
-| `line`           | Time series with zero and an explicit missing observation |
-| `area`           | Area time series                                          |
-| `bar`            | Category bars, including zero and NULL                    |
-| `horizontal-bar` | `bar` with `options.orientation: 'horizontal'`            |
-| `scatter`        | Numeric coordinates                                       |
-| `pie`            | Donut weights                                             |
-| `top-list`       | Rows in supplied rank order                               |
-| `treemap`        | Proportional cells                                        |
-| `big-number`     | One-row aggregate quantities                              |
-| `trace`          | Span timing and parent relationships                      |
-| `profile`        | Weighted call frames                                      |
+| Name             | Document                                                                   |
+| ---------------- | -------------------------------------------------------------------------- |
+| `line`           | Time series with zero and an explicit missing observation                  |
+| `area`           | Area time series                                                           |
+| `bar`            | Category bars, including zero and NULL                                     |
+| `horizontal-bar` | `bar` with `options.orientation: 'horizontal'`                             |
+| `scatter`        | Numeric coordinates                                                        |
+| `pie`            | Donut weights                                                              |
+| `top-list`       | Rows in supplied rank order                                                |
+| `treemap`        | Proportional cells                                                         |
+| `heatmap`        | 2D matrix with diverging color scale, low-sample hatching and missing data |
+| `big-number`     | One-row aggregate quantities                                               |
+| `trace`          | Span timing and parent relationships                                       |
+| `profile`        | Weighted call frames                                                       |
 
 The name is required and must be one of the values above. `example` always prints JSON and accepts only `--help`/`-h`; it does not accept `--json`.
 

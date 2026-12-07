@@ -16,7 +16,12 @@ import CodeBlock from './CodeBlock.vue';
 import DemoFamilies from './DemoFamilies.vue';
 import DemoAppearance from './DemoAppearance.vue';
 import { demoRouteVersion } from './demo-route.js';
-import { demoSourceFiles, toolbarLabels, type SourceLanguage } from './demo-source.js';
+import {
+  demoScalarSourceFiles,
+  demoSourceFiles,
+  toolbarLabels,
+  type SourceLanguage
+} from './demo-source.js';
 import './chart-controls.css';
 import './chart-demo.css';
 import type {
@@ -24,14 +29,17 @@ import type {
   ScopeTraceElement,
   ScopeFlameElement,
   ScopeInspectionDetail,
+  ScopeNavigateDetail,
   HierarchyInspectionDetail,
   ScopeChartControl,
   ScopeControlsChangeDetail
 } from '../../../src/element.js';
 import type { MetricComponentOptions, EntityComponentOptions } from '../../../src/index.js';
+import type { ChartView } from '../../../src/scalar.js';
 import {
   demoComponent,
   demoDocument,
+  demoScalarValues,
   demoUI,
   demoHostStyle,
   families,
@@ -52,16 +60,22 @@ const defaultFamily =
   availableFamilies.value.find((item) => item.value === props.initialFamily)?.value ||
   availableFamilies.value[0].value;
 const family = ref<DemoFamily>(defaultFamily);
+const isScalar = computed(() => family.value === 'value');
 const routeVersion = inject(demoRouteVersion, ref(0));
+const hydrated = ref(false);
 const surface = ref<'auto' | 'light' | 'dark'>('auto');
 const theme = computed(() =>
-  surface.value === 'auto' ? (isDark.value ? 'dark' : 'light') : surface.value
+  surface.value === 'auto' ? (hydrated.value && isDark.value ? 'dark' : 'light') : surface.value
 );
 const chart = shallowRef<ScopeChartElement | ScopeTraceElement | ScopeFlameElement>();
+const scalarHost = ref<HTMLElement>();
+let scalarView: ChartView | undefined;
+let createScalarFn: typeof import('../../../src/scalar.js').createScalar | undefined;
 const controls = shallowRef<ScopeChartControl[]>([]);
 const registered = ref(false);
 const failure = ref('');
 const selection = ref('');
+const navigationNote = ref('');
 const copyStatus = ref('');
 const codeExpanded = ref(false);
 const codeFormat = ref<SourceLanguage>('html');
@@ -126,10 +140,19 @@ const componentLink = computed(
 );
 const hint = computed(() => families.find((item) => item.value === family.value)!.description);
 const hostStyle = computed(() => demoHostStyle(theme.value, family.value));
-const files = computed(() => demoSourceFiles(source.value, tag.value, hostStyle.value, ui.value));
+const files = computed(() =>
+  isScalar.value
+    ? demoScalarSourceFiles(demoScalarValues(), hostStyle.value, theme.value)
+    : demoSourceFiles(source.value, tag.value, hostStyle.value, ui.value)
+);
 const activeFile = computed(() => files.value.find((file) => file.language === codeFormat.value)!);
 let disposed = false;
 let mounted = false;
+
+function disposeScalar() {
+  scalarView?.dispose();
+  scalarView = undefined;
+}
 
 function restoreFamily() {
   if (!mounted || disposed) return;
@@ -145,8 +168,21 @@ function rememberFamily() {
 }
 
 function renderDocument() {
-  if (!chart.value) return;
+  selection.value = '';
+  navigationNote.value = '';
+  copyStatus.value = '';
   optionPatch.value = {};
+  if (isScalar.value) {
+    disposeScalar();
+    optionsOpen.value = false;
+    if (scalarHost.value && createScalarFn) {
+      scalarView = createScalarFn(scalarHost.value, demoScalarValues(), { theme: theme.value });
+    }
+    return;
+  }
+  disposeScalar();
+  if (!chart.value) return;
+  chart.value.theme = theme.value;
   chart.value.configure({
     header: true,
     tooltip: true,
@@ -160,8 +196,6 @@ function renderDocument() {
     ...ui.value
   });
   chart.value.document = source.value;
-  selection.value = '';
-  copyStatus.value = '';
 }
 function onSelect(event: Event) {
   const detail = (event as CustomEvent<ScopeInspectionDetail | HierarchyInspectionDetail>).detail;
@@ -173,6 +207,11 @@ function onSelect(event: Event) {
     'sources' in detail
       ? detail.sources.map((item) => item.name).join(', ')
       : detail.rows.map((row) => row.join(' · ')).join('; ');
+}
+function onNavigate(event: Event) {
+  const custom = event as CustomEvent<ScopeNavigateDetail>;
+  custom.preventDefault();
+  navigationNote.value = `Navigated via scope-navigate: ${custom.detail.key} → ${custom.detail.href}`;
 }
 function onControls(event: Event) {
   controls.value = (event as CustomEvent<ScopeControlsChangeDetail>).detail.controls;
@@ -201,10 +240,15 @@ async function copyCode() {
 }
 onMounted(async () => {
   mounted = true;
+  hydrated.value = true;
   restoreFamily();
   try {
-    await import('../../../src/register.js');
+    const [, scalarMod] = await Promise.all([
+      import('../../../src/register.js'),
+      import('../../../src/scalar.js')
+    ]);
     if (disposed) return;
+    createScalarFn = scalarMod.createScalar;
     registered.value = true;
     await nextTick();
     if (!disposed) renderDocument();
@@ -221,10 +265,18 @@ watch(routeVersion, restoreFamily, { flush: 'post' });
 watch(theme, async () => {
   copyStatus.value = '';
   await nextTick();
-  if (!disposed) chart.value?.refresh();
+  if (disposed) return;
+  if (scalarView) {
+    scalarView.theme = theme.value;
+    scalarView.refresh();
+  } else if (chart.value) {
+    chart.value.theme = theme.value;
+    chart.value.refresh();
+  }
 });
 onBeforeUnmount(() => {
   disposed = true;
+  disposeScalar();
 });
 </script>
 
@@ -236,18 +288,19 @@ onBeforeUnmount(() => {
         <div class="demo-toolbar-actions">
           <DemoAppearance v-model="surface" />
           <div class="demo-controls">
-            <VPButton v-if="showCode" type="button" text="Options" theme="alt" :aria-expanded="optionsOpen" :aria-controls="`${id}-options`" @click="optionsOpen = !optionsOpen" />
+            <VPButton v-if="showCode && !isScalar" type="button" text="Options" theme="alt" :aria-expanded="optionsOpen" :aria-controls="`${id}-options`" @click="optionsOpen = !optionsOpen" />
             <VPButton type="button" text="Reset" theme="alt" aria-label="Reset chart" @click="renderDocument" />
             <VPButton v-if="!showCode" class="demo-docs-link" text="Docs" theme="alt" :href="componentLink" />
           </div>
         </div>
       </div>
-      <fieldset v-if="showCode && optionsOpen" :id="`${id}-options`" class="demo-option-panel">
+      <fieldset v-if="showCode && optionsOpen && !isScalar" :id="`${id}-options`" class="demo-option-panel">
         <legend class="demo-sr-only">Example options</legend>
         <label v-for="item in optionItems" :key="item.key"><input type="checkbox" :checked="optionEnabled(item.key)" @change="setOption(item.key, $event)">{{ item.label }}</label>
       </fieldset>
       <div class="demo-stage" :data-theme="theme" :style="{ background: hostStyle['--color-surface'] || '#ffffff' }">
-        <component v-if="registered" :is="tag" :key="family" ref="chart" class="demo-chart" :style="hostStyle" @scope-select="onSelect" @scope-controls-change="onControls">
+        <div v-if="registered && isScalar" ref="scalarHost" class="demo-chart demo-scalar" :style="hostStyle" />
+        <component v-else-if="registered" :is="tag" :key="family" ref="chart" class="demo-chart" :theme="theme" :style="hostStyle" @scope-select="onSelect" @scope-navigate="onNavigate" @scope-controls-change="onControls">
           <nav slot="toolbar" class="chart-controls" aria-label="Chart controls">
             <button v-for="control in controls" :key="control.action" type="button" :data-action="control.action" :disabled="control.disabled" :aria-label="control.label" :aria-expanded="control.expanded" @click="chart?.performAction(control.action)">{{ toolbarLabels[control.action] || control.label }}</button>
           </nav>
@@ -256,10 +309,12 @@ onBeforeUnmount(() => {
       </div>
       <div class="demo-caption">
         <p>{{ hint }}</p>
-        <p v-if="optionEnabled('interactive')" :title="`${hint} Activate Inspect chart for keyboard navigation.`">{{ optionEnabled('tooltip') ? 'Hover to read' : 'Hover to highlight' }} <span>·</span> Click to select</p>
+        <p v-if="isScalar">HTML scalar <span>·</span> No Canvas required</p>
+        <p v-else-if="optionEnabled('interactive')" :title="`${hint} Activate Inspect chart for keyboard navigation.`">{{ optionEnabled('tooltip') ? 'Hover to read' : 'Hover to highlight' }} <span>·</span> Click to pin</p>
         <p v-else>Static chart</p>
       </div>
-      <p v-if="selection" class="demo-selection" role="status">Selected: {{ selection }}</p>
+      <p v-if="selection" class="demo-selection" role="status">Pinned: {{ selection }}</p>
+      <p v-if="navigationNote" class="demo-selection" role="status">{{ navigationNote }}</p>
       <div v-if="showCode" class="demo-source">
         <div class="demo-source-actions">
           <div class="demo-code-formats" role="tablist" aria-label="Source files" @keydown="onCodeKeydown">

@@ -130,6 +130,9 @@
   min-width: 0;
   padding: 24px 16px 0;
 }
+.chart-demo .demo-scalar {
+  padding-bottom: 24px;
+}
 .chart-demo .demo-loading {
   display: grid;
   place-items: center;

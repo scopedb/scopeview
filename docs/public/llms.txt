@@ -2,14 +2,14 @@
 
 > Small Canvas charts, trace timelines, and flame graphs with exact source readings and no runtime dependencies (`@scopedb/scopeview`).
 
-ScopeView turns structured `v1` telemetry documents (`line`, `area`, `bar`, `horizontal-bar`, `scatter`, `pie`, `top-list`, `treemap`, `big-number`, `trace`, `profile`) into standalone offline HTML reports or lightweight browser Canvas views without rounding 64-bit integers, collapsing sub-millisecond nanoseconds, or coercing `null` gaps to `0`.
+ScopeView turns structured `v1` telemetry documents (`line`, `area`, `bar`, `horizontal-bar`, `scatter`, `pie`, `top-list`, `treemap`, `heatmap`, `big-number`, `trace`, `profile`) into standalone offline HTML reports or lightweight browser Canvas views without rounding 64-bit integers, collapsing sub-millisecond nanoseconds, or coercing `null` gaps to `0`.
 
 ## Agent & CLI Workflow
 
 Requires Node.js 24+. Install globally (`npm install -g @scopedb/scopeview`) or invoke via `npx @scopedb/scopeview`:
 
 1. Inspect the versioned JSON Schema: `scopeview schema > schema.json`
-2. Print a canonical example document: `scopeview example trace > trace.json` (valid names: `line`, `area`, `bar`, `horizontal-bar`, `scatter`, `pie`, `top-list`, `treemap`, `big-number`, `trace`, `profile`)
+2. Print a canonical example document: `scopeview example trace > trace.json` (valid names: `line`, `area`, `bar`, `horizontal-bar`, `scatter`, `pie`, `top-list`, `treemap`, `heatmap`, `big-number`, `trace`, `profile`)
 3. Validate generated JSON before rendering: `scopeview validate report.json --json`
 4. Render a standalone zero-dependency HTML report: `scopeview render report.json -o report.html --json`
 
@@ -28,5 +28,6 @@ Requires Node.js 24+. Install globally (`npm install -g @scopedb/scopeview`) or 
 - Interactive Examples: https://scopeview.scopedb.io/examples.html
 - Downloadable Trace Fixture (JSON / HTML): https://scopeview.scopedb.io/downloads/trace.json and https://scopeview.scopedb.io/downloads/trace.html
 - Downloadable Metric Line Fixture (JSON / HTML): https://scopeview.scopedb.io/downloads/line.json and https://scopeview.scopedb.io/downloads/line.html
+- Downloadable Heatmap Fixture (JSON / HTML): https://scopeview.scopedb.io/downloads/heatmap.json and https://scopeview.scopedb.io/downloads/heatmap.html
 - Downloadable Profile Fixture (JSON / HTML): https://scopeview.scopedb.io/downloads/profile.json and https://scopeview.scopedb.io/downloads/profile.html
 - GitHub Releases & Package: https://github.com/scopedb/scopeview/releases

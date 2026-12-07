@@ -108,7 +108,7 @@ For an HTML file that includes its data and renderer and opens offline, use [HTM
 
 The gallery uses optional Web Components with built-in controls and details. Their source pages explain how to save the three example files and replace the supplied snapshot:
 
-- [Metric charts](chart-component.md): tabular charts and aggregate values.
+- [Metric charts](chart-component.md): tabular charts, 2D heatmaps, ranked lists with sparklines/links, and composite KPI scalars.
 - [Trace timeline](trace-component.md): span timing and hierarchy navigation.
 - [Flame graph](flame-component.md): weighted call trees and source inspection.
 

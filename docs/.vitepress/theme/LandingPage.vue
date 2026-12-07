@@ -76,6 +76,19 @@ function formatLiveReading(ctx: InspectionContext): { subject: string; detail: s
     };
   }
   const row = ctx.rows[0] ?? [];
+  if (ctx.spec.visualization === 'heatmap') {
+    const xVal = row[0] !== undefined ? String(row[0]) : '';
+    const yVal = row[1] !== undefined ? String(row[1]) : '';
+    const values = ctx.fields.slice(2).map((field, idx) => {
+      const raw = row[idx + 2];
+      const formatted = raw === null ? 'null' : typeof raw === 'string' ? `"${raw}"` : String(raw);
+      return `${field.name}: ${formatted}`;
+    });
+    return {
+      subject: [yVal, xVal].filter(Boolean).join(' · ') || ctx.key,
+      detail: values.length ? values.join(' · ') : 'No observation'
+    };
+  }
   const timeVal = row[0] !== undefined ? String(row[0]).replace('2026-10-27T', '') : '';
   const values = ctx.fields.slice(1).map((field, idx) => {
     const raw = row[idx + 1];
@@ -245,9 +258,9 @@ onBeforeUnmount(() => {
               <span class="sv-hero__title-accent">Exact readings.</span>
             </h1>
             <p class="sv-hero__lede">
-              Canvas charts, trace timelines, and flame graphs for TypeScript applications and CLI
-              workflows. Source strings, 64-bit counters, and explicit nulls stay intact from JSON
-              input to interactive inspection.
+              Canvas charts, 2D heatmaps, KPI sparklines, trace timelines, and flame graphs for
+              TypeScript applications and CLI workflows. Source strings, 64-bit counters, and
+              explicit absences stay intact from JSON input to interactive inspection.
             </p>
             <div class="sv-hero__actions">
               <a :href="withBase('/getting-started.html')" class="sv-btn sv-btn--primary">
@@ -319,7 +332,9 @@ onBeforeUnmount(() => {
                 <div
                   ref="chartHost"
                   class="sv-workbench__canvas"
-                  style="--scope-chart-height: 236px"
+                  :style="{
+                    '--scope-chart-height': activeScenario.id === 'heatmap' ? '264px' : '236px'
+                  }"
                 />
                 <p v-if="!chartReady && !renderError" class="sv-workbench__placeholder" role="status">
                   Loading interactive chart…
@@ -449,7 +464,7 @@ onBeforeUnmount(() => {
         <div class="sv-section__head">
           <span class="sv-eyebrow">Views &amp; Subpaths</span>
           <h2 id="sv-families-title" class="sv-section__title">
-            Ten views, tree-shaken by entry point.
+            Eleven views, tree-shaken by entry point.
           </h2>
           <p class="sv-section__lede">
             Import only the visualization family your application needs, or use the standalone

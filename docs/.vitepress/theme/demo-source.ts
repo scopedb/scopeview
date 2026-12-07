@@ -7,6 +7,7 @@ import type {
   EntityComponentOptions
 } from '../../../src/index.js';
 import type { ScopeChartAction } from '../../../src/element.js';
+import type { ScalarValue } from '../../../src/scalar.js';
 import toolbarStyles from './chart-controls.css?raw';
 
 export const toolbarLabels: Partial<Record<ScopeChartAction, string>> = {
@@ -60,6 +61,55 @@ function namedFields(document: ChartDocument) {
   };
 }
 
+export function demoScalarSourceFiles(
+  values: readonly ScalarValue[],
+  hostStyle: Record<string, string>,
+  theme: 'light' | 'dark'
+): DemoSourceFile[] {
+  const styles = Object.entries(hostStyle)
+    .map(([key, value]) => `    ${key}: ${value};`)
+    .join('\n');
+  const mount = `<div id="kpis"></div>
+
+<script type="module">
+  import { createScalar } from '@scopedb/scopeview/scalar';
+  import kpis from './chart.js';
+
+  const host = document.querySelector('#kpis');
+  const view = createScalar(host, kpis, { theme: '${theme}' });
+\x3c/script>
+
+<style>
+  #kpis {
+${styles}
+  }
+</style>`;
+  const configuration = `import data from './data.json';\n\nexport default data;`;
+  return [
+    {
+      language: 'html',
+      name: 'index.html',
+      label: 'Scalar mount code',
+      copyLabel: 'Copy code',
+      code: mount
+    },
+    {
+      language: 'javascript',
+      name: 'chart.js',
+      label: 'Scalar configuration',
+      copyLabel: 'Copy configuration',
+      code: configuration
+    },
+    {
+      language: 'json',
+      name: 'data.json',
+      label: 'Example KPI values',
+      copyLabel: 'Copy JSON',
+      code: JSON.stringify(values, null, 2)
+    }
+  ];
+}
+
 export function demoSourceFiles(
   document: ChartDocument | TraceDocument | ProfileDocument,
   tag: string,
@@ -82,6 +132,54 @@ export function demoSourceFiles(
   const styles = Object.entries(hostStyle)
     .map(([key, value]) => `    ${key}: ${value};`)
     .join('\n');
+
+  if (metric && document.spec.visualization === 'heatmap') {
+    const theme = hostStyle['color-scheme'] === 'dark' ? 'dark' : 'light';
+    const mount = `<div id="chart"></div>
+
+<script type="module">
+  import { createChart } from '@scopedb/scopeview/chart/heatmap';
+  import { enableInteractions } from '@scopedb/scopeview/interactions';
+  import chartDocument from './chart.js';
+
+  const host = document.querySelector('#chart');
+  const view = createChart(host, chartDocument, {
+    theme: '${theme}',
+    tooltip: ${ui.tooltip !== false}
+  });
+  const stop = enableInteractions(view);
+\x3c/script>
+
+<style>
+  #chart {
+${styles}
+  }
+</style>`;
+    return [
+      {
+        language: 'html',
+        name: 'index.html',
+        label: 'Heatmap mount code',
+        copyLabel: 'Copy code',
+        code: mount
+      },
+      {
+        language: 'javascript',
+        name: 'chart.js',
+        label: 'Heatmap configuration',
+        copyLabel: 'Copy configuration',
+        code: configuration
+      },
+      {
+        language: 'json',
+        name: 'data.json',
+        label: 'Example matrix data',
+        copyLabel: 'Copy JSON',
+        code: JSON.stringify(data, null, 2)
+      }
+    ];
+  }
+
   const mount = `<${tag} id="chart">
   <nav slot="toolbar" class="chart-controls" aria-label="Chart controls"></nav>
 </${tag}>

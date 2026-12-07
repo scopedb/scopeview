@@ -82,20 +82,32 @@ System fallbacks work without a font download. To use the optional bundled Inter
 import '@scopedb/scopeview/fonts.css';
 ```
 
-The bundled faces are Inter's Latin subset at weights 400 and 600. HTML exports embed these same faces with `--fonts` or `createEmbed(document, { fonts: true })`. Chinese and other CJK characters use available fallback fonts on the viewer's device. A report can work offline while its CJK appearance varies between machines. `theme.fontFamily` only selects a family list; it does not load font files or embed additional fonts in an export. Hosts that need consistent CJK rendering must supply and load suitable fonts themselves.
+The bundled faces are Inter's Latin subset at two weights, `400` (regular) and `600` (semibold), with tabular figures (`tnum`) enabled so numeric readings align vertically across tooltips, axes, legends, donut centers and HTML KPI scalars. Shared tooltip chrome, scalar headlines, and donut center values follow this two-weight (`400`/`600`) hierarchy and `12px` label scale across headless views and Web Components. HTML exports embed these same faces with `--fonts` or `createEmbed(document, { fonts: true })`. Chinese and other CJK characters use available fallback fonts on the viewer's device. A report can work offline while its CJK appearance varies between machines. `theme.fontFamily` only selects a family list; it does not load font files or embed additional fonts in an export. Hosts that need consistent CJK rendering must supply and load suitable fonts themselves.
 
-| Property                                   | Purpose                             |
-| ------------------------------------------ | ----------------------------------- |
-| `--font-sans`                              | Text family                         |
-| `--scope-chart-tooltip-font-size`          | Reading text, 12px by default       |
-| `--scope-chart-tooltip-line-height`        | Reading line height, 1.4 by default |
-| `--scope-chart-tooltip-width`              | Explicit floating-reading width     |
-| `--scope-chart-font-size-metric`           | HTML scalar quantity size           |
-| `--color-chart-axis`, `--color-chart-grid` | Neutral plot structure              |
+| Property                                                              | Purpose                                                       |
+| --------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `--font-sans`                                                         | Text family (weights `400` and `600`, tabular numerals)       |
+| `--scope-chart-tooltip-font-size`                                     | Reading text, 12px by default                                 |
+| `--scope-chart-tooltip-line-height`                                   | Reading line height, 1.4 by default                           |
+| `--scope-chart-tooltip-width`                                         | Explicit floating-reading width                               |
+| `--scope-chart-font-size-metric`                                      | HTML scalar quantity size                                     |
+| `--color-chart-axis`, `--color-chart-grid`, `--color-chart-annotation` | Neutral plot structure and timeline event rules               |
+| `--color-chart-leader`                                                | `0.75px` 2-segment bent-elbow donut leader stroke (`donut.leaderStroke`) |
 
 Tooltips remain bounded by their host/viewport rules. Canvas labels and measurements follow the shared font scale; a CSS setting does not replace source geometry or layout algorithms. See the [token catalog](design-tokens.md) for authoring and runtime token distinctions.
 
-## Data colors
+## Data colors and WCAG 2.1 AA roles
+
+Every default text, outcome, semantic status, and categorical series token is verified automatically in both light and dark themes by `pnpm tokens:contrast` (run as part of `pnpm check` in CI): text, outcome, and `-line` stroke roles enforce `>= 4.5:1` WCAG 2.1 AA contrast, non-text fills enforce `>= 3.0:1`, `semantic-critical` stays at least as salient as `semantic-error`, and `semantic-info` maintains `>= 25` CIE76 ΔE separation from both `series-1` blue and `series-2` teal.
+
+| Role category        | Tokens                                                                                                                 | Contract                                                                                                                                             |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Categorical series   | `--color-chart-series-1` through `-10` and `-line` variants                                                            | Collision-free default `'consistent'` slot assignment; fills and thin strokes share hue with separate contrast targets                               |
+| Semantic status      | `--color-chart-semantic-{info,success,warning,error,critical,debug,trace,unknown}` and `-line` variants                | Dedicated cyan `semantic-info` (`#0891b2` light / `#22b3d4` dark), warm-stone `semantic-unknown` (`#917f6d` / `#a08e7c`), and `--color-text-danger` aliasing `semantic-error-line` |
+| KPI outcomes         | `--color-chart-outcome-good`, `--color-chart-outcome-bad`, `--color-chart-outcome-neutral`                             | Directional KPI delta color roles paired with `▲`/`▼` glyphs, separate from error/severity tokens                                                    |
+| Annotations & leaders | `--color-chart-annotation`, `--color-chart-leader` (`donut.leaderStroke`)                                             | Neutral timeline event rules and `0.75px` bent-elbow donut leader strokes (`#18181b` light / `#cbd5e1` dark)                                         |
+| Absence & dashes     | `--color-chart-absence-{gap,hatch,border,partial,omitted}`, `--scope-chart-dash-{absence,context,series,guide}`        | `text-primary`-derived 45° hatched missing-data bands, dashed omitted overhangs, and consistent dash patterns                                        |
+| Heatmap scales       | `--color-chart-heatmap-seq-{low,mid,high}`, `--color-chart-heatmap-div-{low,low-mid,mid,high-mid,high}`, `--color-chart-heatmap-missing-{fill,border}` | Theme-aware sequential blue ramp, colorblind-safe terracotta ↔ neutral ↔ teal diverging ramp, and transparent dashed missing cells                   |
 
 Override categorical slots with `--color-chart-series-1` through `-10` and their `-line` variants. A fill and thin line may need different contrast while retaining the same hue. Metric documents can instead specify colors by stable series or category name:
 

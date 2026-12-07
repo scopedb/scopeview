@@ -49,7 +49,7 @@ A child `<script type="application/json">` can supply a declarative document. Pr
 
 `configure` works before or after document assignment, and its settings persist when data is replaced. Unknown keys or invalid values throw without changing the UI, document or state. Use `document` for a deliberate reset, or `updateDocument` for a refresh of the same logical source.
 
-Loading and host errors are separate from the document. Clear them when data is ready:
+Loading and host errors are separate from the document and match headless `ChartView` parity: `loading = true` renders the shimmer placeholder (`Loading chart…`), `error = '…'` renders an accessible error alert (`role="alert"`) in `--color-text-danger`, and empty datasets render unified `No data` copy. Clear them when data is ready:
 
 ```ts
 chart.loading = true;
@@ -75,7 +75,7 @@ chart.configure({
 
 The [options reference](options.md) lists accepted values and defaults. Use [component UI](options.md#component-ui) for headers, tooltips, tables, toolbars, legends, axes and pinned details. [Metric options](options.md#metric-options) and [trace/profile options](options.md#trace-and-profile-options) remain in the document. [Styling](styling.md) covers host size and themes.
 
-`document.options.interactive` controls input; trace/profile `document.options.rowHeight` controls row height. To patch plot options while keeping state:
+`document.options.interactive` controls input, `document.options.locale` sets a deterministic BCP 47 number-formatting locale (default `'en-US'`), heatmap documents accept `colorScale`, `midpoint` and `lowSampleThreshold`, and trace/profile `document.options.rowHeight` controls row height. To patch plot options while keeping state:
 
 ```ts
 const document = chart.document!;
@@ -99,20 +99,21 @@ chart.addEventListener('scope-error', (event) => {
 
 `scope-inspect` and `scope-select` details include `context`, using the same serializable [source context](headless.md#inspect-source-context) as headless callbacks. It contains a `snapshotId`, exact original values and field or hierarchy information for the displayed snapshot, and is `null` when the reading is cleared. Existing detail fields remain available, and trace/profile elements infer their corresponding context types.
 
-For every family, `scope-select` describes the persistent selection: its `key` and `context` are `null` and `pinned` is `false` when keyboard navigation or dismissal clears selection, even while `scope-inspect` reports a transient reading. When data is replaced, preserved selections emit updated context after the replacement paints, and removed or cleared selections emit `null`. Track inspection events rather than treating `scope-ready`, which also fires after repainting, as a selection invalidation signal.
+For every family, `scope-select` describes the persistent selection (labeled `Pinned` consistently across metric, trace and profile inspectors): its `key` and `context` are `null` and `pinned` is `false` when keyboard navigation or dismissal clears selection, even while `scope-inspect` reports a transient reading. When data is replaced, preserved selections emit updated context after the replacement paints, and removed or cleared selections emit `null`. Track inspection events rather than treating `scope-ready`, which also fires after repainting, as a selection invalidation signal.
 
-| Event                           | Detail                                                             |
-| ------------------------------- | ------------------------------------------------------------------ |
-| `scope-ready`                   | Rendered visualization and row/node counts; may fire after repaint |
-| `scope-error`                   | `{ message }`                                                      |
-| `scope-inspect`, `scope-select` | Family, key, pin state and copied original sources                 |
-| `scope-controls-change`         | `{ controls }`                                                     |
-| `scope-view-state-change`       | `{ state, reason }`                                                |
-| `scope-visibility-change`       | Metric hidden-series names                                         |
-| `scope-viewport-change`         | Trace/profile `{ start, end, scrollOffset }`                       |
-| `scope-collapse-change`         | Trace/profile `{ collapsed }`                                      |
+| Event                           | Detail                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `scope-ready`                   | Rendered visualization and row/node counts; may fire after repaint                                   |
+| `scope-error`                   | `{ message }`                                                                                        |
+| `scope-inspect`, `scope-select` | Family, key, pin state and copied original sources                                                   |
+| `scope-navigate`                | Cancelable metric `rowLinks` activation `{ kind, key, href, rowIndices, rows, context }`             |
+| `scope-controls-change`         | `{ controls }`                                                                                       |
+| `scope-view-state-change`       | `{ state, reason }`                                                                                  |
+| `scope-visibility-change`       | Metric hidden-series names                                                                           |
+| `scope-viewport-change`         | Trace/profile `{ start, end, scrollOffset }`                                                         |
+| `scope-collapse-change`         | Trace/profile `{ collapsed }`                                                                        |
 
-Metric inspection uses `rows` and `rowIndices`, with time/provenance where available. Trace/profile inspection uses typed `sources`. Dismissal sends a null key and empty sources. `scope-ready` is not a one-time mount event; use `{ once: true }` for an initial action.
+Metric inspection uses `rows` and `rowIndices`, with time/provenance where available. On `top-list` charts with `options.rowLinks`, activating a linked row via click or Enter/Space dispatches a cancelable `scope-navigate` event before navigating (`event.preventDefault()` hands routing to the host application). Trace/profile inspection uses typed `sources`. Dismissal sends a null key and empty sources. `scope-ready` is not a one-time mount event; use `{ once: true }` for an initial action.
 
 ## Custom toolbar
 

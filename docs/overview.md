@@ -10,11 +10,11 @@ The package has no runtime npm dependencies and ships ESM with TypeScript declar
 
 ## What you can render
 
-| Your data                      | Views                                                                 | Reference                                      |
-| ------------------------------ | --------------------------------------------------------------------- | ---------------------------------------------- |
-| Columns and rows               | Line, area, bar, scatter, donut, treemap, top list and numeric values | [Chart families](charts.md)                    |
-| Spans with start and end times | Trace timeline with parent/child relationships                        | [Trace documents](data.md#trace-documents)     |
-| Call frames with self weights  | Flame graph with inclusive widths                                     | [Profile documents](data.md#profile-documents) |
+| Your data                      | Views                                                                          | Reference                                      |
+| ------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------- |
+| Columns and rows               | Line, area, bar, scatter, heatmap, donut, treemap, top list and numeric values | [Chart families](charts.md)                    |
+| Spans with start and end times | Trace timeline with parent/child relationships                                 | [Trace documents](data.md#trace-documents)     |
+| Call frames with self weights  | Flame graph with inclusive widths                                              | [Profile documents](data.md#profile-documents) |
 
 Use the [live gallery](examples.md#live-gallery) to try each chart with synthetic data.
 
@@ -34,7 +34,7 @@ Headless views are the default integration. Import a specific chart factory when
 
 A document contains a complete data snapshot, its field mappings and optional display settings. Metric documents map table columns to visual roles; trace and profile documents describe spans and weighted frames. The [data format](data.md) explains each schema.
 
-Readings come from original observations. Line and area charts connect supplied samples with straight segments and preserve explicit gaps. Inspection keeps zero, NULL and missing observations distinct. Update an existing view with a new snapshot, then dispose it when its host is removed.
+Readings come from original observations. Line and area charts connect supplied samples with straight segments and preserve explicit gaps with 45° diagonal hatching, while heatmaps distinguish real zero, SQL NULL, and absent matrix cells with transparent dashed borders. Light and dark tokens are automatically verified against WCAG 2.1 AA contrast targets. Update an existing view with a new snapshot, then dispose it when its host is removed.
 
 ## Start building
 

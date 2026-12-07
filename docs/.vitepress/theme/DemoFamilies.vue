@@ -14,7 +14,7 @@ const selected = computed(() => props.items.find((item) => item.value === family
 const categories: { label: string; values: DemoFamily[] }[] = [
   { label: 'Time trends', values: ['line', 'area'] },
   { label: 'Comparisons', values: ['bar', 'ranked', 'value'] },
-  { label: 'Relationships & composition', values: ['scatter', 'donut', 'treemap'] },
+  { label: 'Relationships & composition', values: ['scatter', 'heatmap', 'donut', 'treemap'] },
   { label: 'Tracing & profiling', values: ['trace', 'profile'] }
 ];
 const groups = computed(() =>
