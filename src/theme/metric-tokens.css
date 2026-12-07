@@ -25,4 +25,20 @@
   --color-chart-semantic-unknown: light-dark(#808992, #868f98);
   --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
   --color-chart-annotation: color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface));
+  --color-chart-heatmap-seq-low: light-dark(#edf4fc, #1f2c3d);
+  --color-chart-heatmap-seq-mid: light-dark(#6ba7e8, #2f6bb0);
+  --color-chart-heatmap-seq-high: light-dark(#144a90, #7cb6ff);
+  --color-chart-heatmap-div-low: light-dark(#b5452d, #d9684e);
+  --color-chart-heatmap-div-low-mid: light-dark(#e5a48f, #7a3c36);
+  --color-chart-heatmap-div-mid: light-dark(#f0f3f6, #27303c);
+  --color-chart-heatmap-div-high-mid: light-dark(#82cbc0, #1e6661);
+  --color-chart-heatmap-div-high: light-dark(#0e6e63, #38bfa8);
+  --color-chart-heatmap-missing-fill: light-dark(
+    rgba(100, 116, 139, 0.06),
+    rgba(148, 163, 184, 0.06)
+  );
+  --color-chart-heatmap-missing-border: light-dark(
+    rgba(100, 116, 139, 0.36),
+    rgba(148, 163, 184, 0.38)
+  );
 }

@@ -601,14 +601,93 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           : null
     };
   }
+  private rectPath(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    radius = 0
+  ) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    if (r > 0) {
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + width, y, x + width, y + height, r);
+      ctx.arcTo(x + width, y + height, x, y + height, r);
+      ctx.arcTo(x, y + height, x, y, r);
+      ctx.arcTo(x, y, x + width, y, r);
+      ctx.closePath();
+    } else {
+      ctx.rect(x, y, width, height);
+    }
+  }
   private mark(ctx: CanvasRenderingContext2D, mark: SceneMark, prominence = 1) {
     const alpha = ('opacity' in mark ? (mark.opacity ?? 1) : 1) * prominence;
     if (mark.kind === 'rect') {
-      if (mark.fill === 'none') return;
-      ctx.fillStyle = this.color(mark.fill);
-      if (alpha !== 1) ctx.globalAlpha = alpha;
-      this.rectangle(ctx, mark);
-      if (alpha !== 1) ctx.globalAlpha = 1;
+      const hasExtended =
+        !!mark.gradient?.length || !!mark.hatch || !!mark.stroke || (mark.radius ?? 0) > 0;
+      if (!hasExtended) {
+        if (mark.fill === 'none') return;
+        ctx.fillStyle = this.color(mark.fill);
+        if (alpha !== 1) ctx.globalAlpha = alpha;
+        this.rectangle(ctx, mark);
+        if (alpha !== 1) ctx.globalAlpha = 1;
+        return;
+      }
+      if (mark.width <= 0 || mark.height <= 0) return;
+      ctx.save();
+      try {
+        if (alpha !== 1) ctx.globalAlpha = alpha;
+        const radius = mark.radius ?? 0;
+        if (mark.gradient?.length) {
+          const grad = ctx.createLinearGradient(mark.x, mark.y, mark.x + mark.width, mark.y);
+          const count = mark.gradient.length;
+          for (let i = 0; i < count; i++)
+            grad.addColorStop(count === 1 ? 0 : i / (count - 1), this.color(mark.gradient[i]));
+          this.rectPath(ctx, mark.x, mark.y, mark.width, mark.height, radius);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        } else if (mark.fill !== 'none') {
+          this.rectPath(ctx, mark.x, mark.y, mark.width, mark.height, radius);
+          ctx.fillStyle = this.color(mark.fill);
+          ctx.fill();
+        }
+        if (mark.hatch) {
+          ctx.save();
+          this.rectPath(ctx, mark.x, mark.y, mark.width, mark.height, radius);
+          ctx.clip();
+          const lightInk = this.ink(mark.fill) === '#ffffff';
+          ctx.strokeStyle = lightInk ? 'rgba(255, 255, 255, 0.28)' : 'rgba(0, 0, 0, 0.22)';
+          ctx.lineWidth = 1.25;
+          ctx.beginPath();
+          const step = 7;
+          for (let px = mark.x - mark.height; px < mark.x + mark.width + step; px += step) {
+            ctx.moveTo(px, mark.y + mark.height);
+            ctx.lineTo(px + mark.height, mark.y);
+          }
+          ctx.stroke();
+          ctx.restore();
+        }
+        if (mark.stroke && mark.stroke !== 'none') {
+          const sw = mark.strokeWidth ?? 1;
+          const inset = Math.min(sw / 2, mark.width / 2, mark.height / 2);
+          ctx.strokeStyle = this.color(mark.stroke);
+          ctx.lineWidth = sw;
+          ctx.setLineDash((mark.dash as number[] | undefined) ?? []);
+          this.rectPath(
+            ctx,
+            mark.x + inset,
+            mark.y + inset,
+            Math.max(0, mark.width - inset * 2),
+            Math.max(0, mark.height - inset * 2),
+            Math.max(0, radius - inset)
+          );
+          ctx.stroke();
+        }
+      } finally {
+        ctx.restore();
+      }
       return;
     }
     if (mark.kind === 'circle') {
@@ -654,7 +733,8 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         if (mark.contrastAgainst)
           ctx.fillStyle = this.ink(mark.contrastAgainst, mark.fill, mark.contrastInks);
         ctx.font = `${mark.fontWeight ?? 400} ${mark.fontSize ?? this.#fontSize}px ${this.#fontFamily}`;
-        ctx.textAlign = mark.align === 'end' ? 'right' : 'left';
+        ctx.textAlign =
+          mark.align === 'end' ? 'right' : mark.align === 'center' ? 'center' : 'left';
         ctx.textBaseline = 'middle';
         ctx.fillText(mark.text, mark.x, mark.y);
       }
@@ -812,6 +892,32 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         if (mark.fill === 'transparent') {
           if (pinned) this.readingRail(ctx, { ...mark, height: mark.height - tokenRailHeight });
         } else if (!pinned) this.emphasizeRectangle(ctx, mark, this.inspectionFill(mark.fill));
+      } else if (mark.kind === 'rect' && this.model?.emphasis === 'matrix') {
+        if (mark.width < 4 || mark.height < 4) continue;
+        ctx.save();
+        try {
+          ctx.globalAlpha = 1;
+          const outer = pinned ? tokenPinnedWidth : tokenHoverWidth;
+          const radius = mark.radius ?? 0;
+          const drawFrame = (inset: number, width: number, color: string) => {
+            const w = mark.width - inset * 2;
+            const h = mark.height - inset * 2;
+            if (w <= 0 || h <= 0) return;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            this.rectPath(ctx, mark.x + inset, mark.y + inset, w, h, Math.max(0, radius - inset));
+            ctx.stroke();
+          };
+          drawFrame(
+            outer / 2,
+            outer,
+            this.color('var(--color-chart-inspection-accent, var(--color-text-primary))')
+          );
+          if (mark.width >= 10 && mark.height >= 10)
+            drawFrame(outer + 0.5, 1, this.color('var(--color-surface)'));
+        } finally {
+          ctx.restore();
+        }
       } else if (mark.kind === 'rect' && this.model?.emphasis === 'cell') {
         if (pinned) this.outline(ctx, mark, true);
         else {
@@ -1022,6 +1128,24 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
                 guide
               );
             ctx.setLineDash([]);
+          }
+        }
+        if (selected?.crosshair && selected.key !== value?.key) {
+          ctx.fillStyle = this.color('var(--color-chart-inspection-pinned)');
+          for (const band of [selected.crosshair.row, selected.crosshair.col]) {
+            if (band.width > 0 && band.height > 0) {
+              this.rectPath(ctx, band.x, band.y, band.width, band.height, 3);
+              ctx.fill();
+            }
+          }
+        }
+        if (value?.crosshair) {
+          ctx.fillStyle = this.color(inspectionSurface);
+          for (const band of [value.crosshair.row, value.crosshair.col]) {
+            if (band.width > 0 && band.height > 0) {
+              this.rectPath(ctx, band.x, band.y, band.width, band.height, 3);
+              ctx.fill();
+            }
           }
         }
         if (value)

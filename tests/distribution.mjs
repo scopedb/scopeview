@@ -142,6 +142,7 @@ export async function testDistribution(archive) {
       'pie',
       'top-list',
       'treemap',
+      'heatmap',
       'big-number',
       'trace',
       'profile'

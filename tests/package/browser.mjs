@@ -25,6 +25,7 @@ export async function observePackedHTML(
     pie: ['120', '80'],
     'top-list': ['120', '80', '0'],
     treemap: ['120', '80'],
+    heatmap: ['55.4 %', '50.0 %', 'Partial data (n = 18 < 30)', 'NULL'],
     trace: ['GET /example', 'Query', 'Tiny exact span', '1 ns', 'Zero duration', '0 ns'],
     profile: [
       'main',

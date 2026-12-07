@@ -657,7 +657,8 @@ export class ScopeChartElement extends HTMLElement {
       compiled.document.options?.presentation === 'sparkline' ||
       compiled.document.options?.interactive === false ||
       compiled.series.length < (columns.length ? 1 : 2) ||
-      compiled.config.mapping.kind === 'aggregate';
+      compiled.config.mapping.kind === 'aggregate' ||
+      compiled.config.mapping.kind === 'heatmap';
     const readings = compiled ? legendReadings(compiled, columns) : new Map<string, string[]>();
     if (columns.length) {
       const header = node('div', 'legend-head');

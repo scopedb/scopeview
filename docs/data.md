@@ -122,6 +122,7 @@ const valueField: ChartFieldRef = {
 | `line`, `area`, `bar`        | `x`, one or more numeric `y`; optional categorical `series`          |
 | `scatter`                    | Numeric `x` and `y`; optional numeric `size` and categorical `color` |
 | `pie`, `treemap`, `top-list` | `category`, numeric `value`                                          |
+| `heatmap`                    | Categorical `x` and `y`, numeric `value`; optional numeric `sampleSize` |
 | `big-number`                 | One or more numeric `values`, from at most one row                   |
 
 `pie` renders a donut. `top-list` retains supplied row order. A horizontal category bar uses `bar` with `options.orientation: 'horizontal'`, one measure and no series breakdown. Donut and treemap weights must be non-negative and non-NULL; zero does not create invented area. See [chart families](charts.md) for examples and the matching import paths.

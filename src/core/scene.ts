@@ -47,7 +47,20 @@ export type SceneMark = (
       dash?: readonly number[];
       opacity?: number;
     }
-  | { kind: 'rect'; x: number; y: number; width: number; height: number; fill: string }
+  | {
+      kind: 'rect';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      fill: string;
+      stroke?: string;
+      strokeWidth?: number;
+      dash?: readonly number[];
+      hatch?: boolean;
+      radius?: number;
+      gradient?: readonly string[];
+    }
   | {
       kind: 'circle';
       x: number;
@@ -63,7 +76,7 @@ export type SceneMark = (
       y: number;
       text: string;
       fill: string;
-      align?: 'start' | 'end';
+      align?: 'start' | 'center' | 'end';
       /** CSS-pixel type size; layout must fit text with the same size. */
       fontSize?: number;
       fontWeight?: 400 | 600;
@@ -122,6 +135,8 @@ export interface SceneInteraction<Source = ResultRow> extends ChartInteraction<S
   time?: { start: number; end?: number; partial?: boolean };
   /** Optional rectangle target, independent of its positive painted rectangles. */
   hitRect?: PlotRect;
+  /** Optional matrix row/column header highlight bands for 2D heatmap hover/selection. */
+  crosshair?: { row: PlotRect; col: PlotRect };
   /** Visible span geometry; clipped time boundaries must not become false guides. */
   interval?: PlotRect & { startClipped?: boolean; endClipped?: boolean };
 }
@@ -150,7 +165,7 @@ export interface ChartScene<Source = ResultRow> extends RenderModel<Source> {
   axisStyle?: 'minimal';
   hitMode: 'axis' | 'bar' | 'item';
   /** Optional family paint policy; state ownership and reading placement stay shared. */
-  emphasis?: 'radial' | 'cell' | 'point' | 'series' | 'row';
+  emphasis?: 'radial' | 'cell' | 'matrix' | 'point' | 'series' | 'row';
   interactions: SceneInteraction<Source>[];
   interactionByKey: Map<string, SceneInteraction<Source>>;
   center?: { value: string; label: string };

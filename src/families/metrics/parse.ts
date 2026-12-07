@@ -57,6 +57,9 @@ export interface ChartAnnotation {
 export interface ChartOptions<F = ChartFieldRef> {
   interactive?: boolean;
   colorStrategy?: ChartColorStrategy;
+  colorScale?: 'sequential' | 'diverging';
+  midpoint?: number;
+  lowSampleThreshold?: number;
   labels?: 'auto' | 'none';
   presentation?: ChartPresentation;
   orientation?: 'vertical' | 'horizontal';
@@ -222,23 +225,26 @@ export function parseChartDocument(value: unknown): ChartDocument {
   const s = object(doc.spec, 'spec', ['visualization', 'encoding']);
   const visualization = choice(
     s.visualization,
-    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap'],
+    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap', 'heatmap'],
     'spec.visualization'
   );
   const expected =
     visualization === 'scatter'
       ? 'scatter'
-      : ['pie', 'top-list', 'treemap'].includes(visualization)
-        ? 'distribution'
-        : visualization === 'big-number'
-          ? 'aggregate'
-          : 'axis';
+      : visualization === 'heatmap'
+        ? 'heatmap'
+        : ['pie', 'top-list', 'treemap'].includes(visualization)
+          ? 'distribution'
+          : visualization === 'big-number'
+            ? 'aggregate'
+            : 'axis';
   const kind = expected;
   const roles = {
     axis: ['x', 'y', 'series'],
     scatter: ['x', 'y', 'size', 'color'],
     distribution: ['category', 'value'],
-    aggregate: ['values']
+    aggregate: ['values'],
+    heatmap: ['x', 'y', 'value', 'sampleSize']
   };
   const e = object(s.encoding, 'spec.encoding', roles[kind]);
   const field = (key: string) => ref(e[key], `spec.encoding.${key}`, fields);
@@ -265,6 +271,14 @@ export function parseChartDocument(value: unknown): ChartDocument {
     case 'aggregate':
       encoding = { values: refs(e.values, 'spec.encoding.values', fields) };
       break;
+    case 'heatmap':
+      encoding = {
+        x: field('x'),
+        y: field('y'),
+        value: field('value'),
+        ...(e.sampleSize === undefined ? {} : { sampleSize: field('sampleSize') })
+      };
+      break;
   }
   const result: ChartDocument = {
     version: 1,
@@ -278,6 +292,9 @@ export function parseChartDocument(value: unknown): ChartDocument {
     const options = object(doc.options, 'options', [
       'interactive',
       'colorStrategy',
+      'colorScale',
+      'midpoint',
+      'lowSampleThreshold',
       'labels',
       'presentation',
       'orientation',
@@ -300,6 +317,26 @@ export function parseChartDocument(value: unknown): ChartDocument {
         ['auto', 'consistent', 'ranked', 'semantic'],
         'options.colorStrategy'
       );
+    if (options.colorScale !== undefined)
+      out.colorScale = choice(
+        options.colorScale,
+        ['sequential', 'diverging'],
+        'options.colorScale'
+      );
+    if (options.midpoint !== undefined) {
+      if (typeof options.midpoint !== 'number' || !Number.isFinite(options.midpoint))
+        fail('options.midpoint', 'Expected a finite number.');
+      out.midpoint = options.midpoint;
+    }
+    if (options.lowSampleThreshold !== undefined) {
+      if (
+        typeof options.lowSampleThreshold !== 'number' ||
+        !Number.isFinite(options.lowSampleThreshold) ||
+        options.lowSampleThreshold < 0
+      )
+        fail('options.lowSampleThreshold', 'Expected a finite non-negative number.');
+      out.lowSampleThreshold = options.lowSampleThreshold;
+    }
     if (options.presentation !== undefined)
       out.presentation = choice(
         options.presentation,

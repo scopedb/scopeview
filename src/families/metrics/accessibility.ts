@@ -20,6 +20,12 @@ export function chartAriaLabel(dataset: ChartDataset, config: ChartConfig): stri
       displayType === 'pie' ? 'Donut' : displayType === 'treemap' ? 'Treemap' : 'Top list';
     return `${family} chart of ${chartColumnLabel(dataset, mapping.value)} by ${chartColumnLabel(dataset, mapping.category)}`;
   }
+  if (mapping.kind === 'heatmap') {
+    const sample = mapping.sampleSize
+      ? `, with sample size ${chartColumnLabel(dataset, mapping.sampleSize)}`
+      : '';
+    return `Heatmap of ${chartColumnLabel(dataset, mapping.value)} by ${chartColumnLabel(dataset, mapping.x)} and ${chartColumnLabel(dataset, mapping.y)}${sample}`;
+  }
   return `Value summary for ${mapping.values.map((id) => chartColumnLabel(dataset, id)).join(', ')}`;
 }
 

@@ -12,7 +12,7 @@ import {
   type ChartConfig,
   isAxisDisplayType
 } from './spec.js';
-import { prepareAxisData, axisPositionKey } from './prepared.js';
+import { prepareAxisData, axisPositionKey, groupSeriesName } from './prepared.js';
 
 const DONUT_MAX_CATEGORIES = 12;
 
@@ -138,6 +138,44 @@ export function validateMapping(
         return { valid: false, error: 'Value columns must be numeric.' };
       }
       return { valid: true };
+    case 'heatmap': {
+      if (
+        !includesColumn(classified.categorical, mapping.x) ||
+        !includesColumn(classified.categorical, mapping.y)
+      ) {
+        return {
+          valid: false,
+          error: 'Heatmap X and Y axes must use categorical columns.'
+        };
+      }
+      if (mapping.x === mapping.y) {
+        return {
+          valid: false,
+          error: 'Heatmap X and Y axes must use different columns.'
+        };
+      }
+      if (!includesColumn(classified.numeric, mapping.value)) {
+        return {
+          valid: false,
+          error: 'Heatmap value must use a numeric column.'
+        };
+      }
+      if (mapping.sampleSize) {
+        if (!includesColumn(classified.numeric, mapping.sampleSize)) {
+          return {
+            valid: false,
+            error: 'Heatmap sample size must use a numeric column.'
+          };
+        }
+        if (mapping.sampleSize === mapping.value) {
+          return {
+            valid: false,
+            error: 'Heatmap sample size must use a different column from value.'
+          };
+        }
+      }
+      return { valid: true };
+    }
   }
 }
 
@@ -313,6 +351,44 @@ export function validateChartConfig(
           error:
             'Treemap weights must be non-negative and non-NULL. Use a Top list or Table for signed/missing values.'
         };
+    }
+    return { valid: true };
+  }
+  if (config.displayType === 'heatmap') {
+    if (config.mapping.kind !== 'heatmap') {
+      return {
+        valid: false,
+        error: 'Heatmaps require X, Y, and value mappings.'
+      };
+    }
+    const xColumn = chartColumn(dataset, config.mapping.x)!;
+    const yColumn = chartColumn(dataset, config.mapping.y)!;
+    const sampleColumn = config.mapping.sampleSize
+      ? chartColumn(dataset, config.mapping.sampleSize)
+      : undefined;
+    const seen = new Set<string>();
+    for (const row of dataset.rows) {
+      const cellKey = JSON.stringify([
+        groupSeriesName(row.source[xColumn.columnIndex]),
+        groupSeriesName(row.source[yColumn.columnIndex])
+      ]);
+      if (seen.has(cellKey)) {
+        return {
+          valid: false,
+          error:
+            'This result has repeated (X, Y) cells. Aggregate the rows before plotting a heatmap.'
+        };
+      }
+      seen.add(cellKey);
+      if (sampleColumn) {
+        const n = chartValue(row, sampleColumn);
+        if (typeof n === 'number' && n < 0) {
+          return {
+            valid: false,
+            error: 'Heatmap sample size values must be non-negative.'
+          };
+        }
+      }
     }
     return { valid: true };
   }

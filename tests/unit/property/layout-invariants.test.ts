@@ -392,6 +392,65 @@ describe('property-based layout and hit-test invariants', () => {
         ).toBe(true);
       }
     }
+
+    // Randomized 2D matrix heatmaps (sequential & diverging, missing cells, NULLs, zeros, low samples).
+    for (let trial = 0; trial < 40; trial++) {
+      const ctx = `heatmap-${trial} (seed=${BASE_SEED + 3})`;
+      const cols = intRange(rng, 1, 8);
+      const rowsN = intRange(rng, 1, 10);
+      const diverging = trial % 2 === 0;
+      const rows: (string | null)[][] = [];
+      for (let r = 0; r < rowsN; r++) {
+        for (let c = 0; c < cols; c++) {
+          // Leave some (x, y) pairs completely absent from rows.
+          if (rowsN * cols > 2 && rng() < 0.15) continue;
+          const val =
+            rng() < 0.12
+              ? null
+              : rng() < 0.1
+                ? '0'
+                : String(Math.round((trial % 7 === 0 ? 50 : (rng() - 0.5) * 200) * 10) / 10);
+          const n = String(intRange(rng, 0, 120));
+          rows.push([`col-${c}`, `row-${r}`, val, n]);
+        }
+      }
+      if (!rows.length) rows.push(['col-0', 'row-0', '50', '40']);
+      const doc: ChartDocumentInput = {
+        version: 1,
+        data: {
+          fields: [
+            { name: 'bracket', data_type: 'string' },
+            { name: 'hero', data_type: 'string' },
+            { name: 'winrate', data_type: 'number' },
+            { name: 'matches', data_type: 'number' }
+          ],
+          rows
+        },
+        spec: {
+          visualization: 'heatmap',
+          encoding: { x: 'bracket', y: 'hero', value: 'winrate', sampleSize: 'matches' }
+        },
+        options: {
+          colorScale: diverging ? 'diverging' : 'sequential',
+          ...(diverging ? { midpoint: 0 } : {}),
+          lowSampleThreshold: 30,
+          labels: trial % 3 === 0 ? 'none' : 'auto'
+        }
+      };
+      const scene = layoutChart(
+        compileChart(doc),
+        new Set(),
+        intRange(rng, 180, 900),
+        intRange(rng, 120, 480),
+        measure
+      );
+      assertFiniteSceneGeometry(scene, ctx);
+      const hitIndex = new SceneHitIndex(scene);
+      for (const item of scene.interactions) {
+        const hit = hitIndex.hit(item.anchor);
+        expect(hit?.key, `${ctx}: heatmap cell ${item.key} is hit-testable`).toBe(item.key);
+      }
+    }
   });
 
   it('keeps scalar sparkline SVG geometry finite and within bounds across 200 randomized inputs', () => {

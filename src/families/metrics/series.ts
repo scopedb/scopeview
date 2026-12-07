@@ -327,6 +327,22 @@ export function buildSeriesInfo(
 ): SeriesInfo[] {
   if (mapping.kind === 'axis')
     return buildAxisSeriesInfo(dataset, mapping, colorOverrides, strategy);
+  if (mapping.kind === 'heatmap') {
+    if (!dataset.rows.length) return [];
+    const column = chartColumn(dataset, mapping.value)!;
+    let sum = 0;
+    for (const row of dataset.rows) {
+      const value = chartValue(row, column);
+      if (typeof value === 'number') sum += value;
+    }
+    return [
+      {
+        name: column.label,
+        sum,
+        ...seriesPaint(CHART_PALETTE[0])
+      }
+    ];
+  }
   const { fromSums } = seriesContext(dataset, mapping, colorOverrides, strategy);
   if (mapping.kind === 'scatter') {
     const prepared = prepareScatterData(dataset, mapping);

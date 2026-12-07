@@ -1457,6 +1457,88 @@
         "value": "{foundation.space.10}",
         "runtime": "sparklineGap"
       }
+    },
+    "heatmap": {
+      "seqLow": {
+        "type": "color",
+        "value": {
+          "light": "#edf4fc",
+          "dark": "#1f2c3d"
+        },
+        "css": "--color-chart-heatmap-seq-low"
+      },
+      "seqMid": {
+        "type": "color",
+        "value": {
+          "light": "#6ba7e8",
+          "dark": "#2f6bb0"
+        },
+        "css": "--color-chart-heatmap-seq-mid"
+      },
+      "seqHigh": {
+        "type": "color",
+        "value": {
+          "light": "#144a90",
+          "dark": "#7cb6ff"
+        },
+        "css": "--color-chart-heatmap-seq-high"
+      },
+      "divLow": {
+        "type": "color",
+        "value": {
+          "light": "#b5452d",
+          "dark": "#d9684e"
+        },
+        "css": "--color-chart-heatmap-div-low"
+      },
+      "divLowMid": {
+        "type": "color",
+        "value": {
+          "light": "#e5a48f",
+          "dark": "#7a3c36"
+        },
+        "css": "--color-chart-heatmap-div-low-mid"
+      },
+      "divMid": {
+        "type": "color",
+        "value": {
+          "light": "#f0f3f6",
+          "dark": "#27303c"
+        },
+        "css": "--color-chart-heatmap-div-mid"
+      },
+      "divHighMid": {
+        "type": "color",
+        "value": {
+          "light": "#82cbc0",
+          "dark": "#1e6661"
+        },
+        "css": "--color-chart-heatmap-div-high-mid"
+      },
+      "divHigh": {
+        "type": "color",
+        "value": {
+          "light": "#0e6e63",
+          "dark": "#38bfa8"
+        },
+        "css": "--color-chart-heatmap-div-high"
+      },
+      "missingFill": {
+        "type": "color",
+        "value": {
+          "light": "rgba(100, 116, 139, 0.06)",
+          "dark": "rgba(148, 163, 184, 0.06)"
+        },
+        "css": "--color-chart-heatmap-missing-fill"
+      },
+      "missingBorder": {
+        "type": "color",
+        "value": {
+          "light": "rgba(100, 116, 139, 0.36)",
+          "dark": "rgba(148, 163, 184, 0.38)"
+        },
+        "css": "--color-chart-heatmap-missing-border"
+      }
     }
   }
 }

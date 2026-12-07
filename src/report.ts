@@ -30,6 +30,7 @@ function layoutHint(document: unknown): MetricLayoutKind | null {
   if (vis === 'scatter') return 'scatter';
   if (vis === 'pie') return 'donut';
   if (vis === 'treemap') return 'treemap';
+  if (vis === 'heatmap') return 'heatmap';
   if (vis === 'top-list' || (vis === 'bar' && orient === 'horizontal')) return 'top-list';
   if (vis === 'big-number') return 'aggregate';
   if (vis === 'line' || vis === 'area' || vis === 'bar') return 'axis';
@@ -48,6 +49,8 @@ function loadLayout(kind: Exclude<MetricLayoutKind, 'aggregate'>): Promise<Metri
       return import('./families/metrics/layout-top-list.js').then((m) => m.layoutTopList);
     case 'treemap':
       return import('./families/metrics/layout-treemap.js').then((m) => m.layoutTreemap);
+    case 'heatmap':
+      return import('./families/metrics/layout-heatmap.js').then((m) => m.layoutHeatmap);
   }
 }
 

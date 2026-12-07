@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "title": "Hero winrate by bracket",
+  "data": {
+    "fields": [
+      { "name": "bracket", "data_type": "string" },
+      { "name": "hero", "data_type": "string" },
+      { "name": "winrate", "data_type": "number" },
+      { "name": "matches", "data_type": "number" }
+    ],
+    "rows": [
+      ["Herald", "Abaddon", "55.4", "420"],
+      ["Archon", "Abaddon", "53.1", "310"],
+      ["Immortal", "Abaddon", "51.8", "18"],
+      ["Herald", "Invoker", "46.2", "380"],
+      ["Archon", "Invoker", "50.0", "290"],
+      ["Immortal", "Invoker", "53.7", "210"],
+      ["Herald", "Meepo", "44.1", "12"],
+      ["Archon", "Meepo", null, "0"],
+      ["Immortal", "Meepo", "56.2", "145"]
+    ]
+  },
+  "spec": {
+    "visualization": "heatmap",
+    "encoding": {
+      "x": "bracket",
+      "y": "hero",
+      "value": "winrate",
+      "sampleSize": "matches"
+    }
+  },
+  "options": {
+    "colorScale": "diverging",
+    "midpoint": 50,
+    "lowSampleThreshold": 30,
+    "labels": "auto",
+    "values": [{ "field": "winrate", "divisor": "1", "unit": "%", "decimals": 1 }]
+  }
+}
