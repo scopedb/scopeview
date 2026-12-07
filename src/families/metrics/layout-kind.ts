@@ -1,6 +1,8 @@
 import type { CompiledChart } from './document.js';
 
-export function metricLayoutKind(compiled: CompiledChart) {
+export type MetricLayoutKind = 'axis' | 'scatter' | 'donut' | 'top-list' | 'treemap' | 'aggregate';
+
+export function metricLayoutKind(compiled: CompiledChart): MetricLayoutKind {
   const { displayType, mapping } = compiled.config;
   if (displayType === 'treemap') return 'treemap';
   if (displayType === 'top-list' || compiled.document.options?.orientation === 'horizontal')
