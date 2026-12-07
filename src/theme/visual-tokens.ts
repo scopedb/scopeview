@@ -48,6 +48,11 @@ export const areaFillOpacity = 0.12;
 export const areaStackedOpacity = 0.48;
 export const areaInnerStrokeWidth = 1;
 export const partialOpacity = 0.07;
+export const sparklineWidth = 96;
+export const sparklineHeight = 28;
+export const sparklineStrokeWidth = 1.5;
+export const sparklineDotRadius = 2;
+export const sparklineGap = 10;
 export const CHART_TOKENS = {
   labelSize,
   mutedOpacity,
@@ -96,5 +101,10 @@ export const CHART_TOKENS = {
   areaFillOpacity,
   areaStackedOpacity,
   areaInnerStrokeWidth,
-  partialOpacity
+  partialOpacity,
+  sparklineWidth,
+  sparklineHeight,
+  sparklineStrokeWidth,
+  sparklineDotRadius,
+  sparklineGap
 } as const;

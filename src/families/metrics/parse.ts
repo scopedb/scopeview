@@ -20,6 +20,7 @@ import {
 import { resolveLocale } from '../../data/number-format.js';
 
 import { parseResultTimestamp } from '../../data/time.js';
+import { parseSafeColor, parseSparklineInput, type SparklineInput } from '../../data/sparkline.js';
 /**
  * Data and presentation travel together; queries, credentials and network access do not.
  * Parsed documents always contain full field references. Author with ChartDocumentInput to
@@ -53,15 +54,6 @@ export interface ChartAnnotation {
   color?: string;
 }
 
-/** Shared allowlist for JSON chart color overrides and annotation colors. */
-function isSafeChartColor(paint: string): boolean {
-  const hex = /^#[\da-f]{3,8}$/i.test(paint) && [4, 5, 7, 9].includes(paint.length);
-  const token =
-    /^var\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?\)$/.test(
-      paint
-    );
-  return hex || token;
-}
 export interface ChartOptions<F = ChartFieldRef> {
   interactive?: boolean;
   colorStrategy?: ChartColorStrategy;
@@ -72,7 +64,7 @@ export interface ChartOptions<F = ChartFieldRef> {
   colors?: Record<string, string>;
   stack?: boolean;
   annotations?: readonly ChartAnnotation[];
-  rowSparklines?: Record<string, readonly (string | null)[]>;
+  rowSparklines?: Record<string, SparklineInput>;
   rowLinks?: Record<string, string>;
   locale?: string;
 }
@@ -135,6 +127,25 @@ function refs(value: unknown, path: string, fields: readonly ResultField[]): Cha
   if (!Array.isArray(value) || !value.length || value.length > DOCUMENT_LIMITS.columns)
     fail(path, 'Expected a nonempty field list.');
   return value.map((v, i) => ref(v, `${path}[${i}]`, fields));
+}
+
+const isEpochMs = (value: unknown): value is number =>
+  Number.isSafeInteger(value) && Math.abs(value as number) <= 8.64e15;
+
+function recordMap<T>(
+  value: unknown,
+  path: string,
+  tooMany: string,
+  parseEntry: (entry: unknown, entryPath: string) => T
+): Record<string, T> {
+  const map = object(value, path);
+  if (Object.keys(map).length > DOCUMENT_LIMITS.rows) fail(path, tooMany);
+  return Object.fromEntries(
+    Object.entries(map).map(([name, entry]) => {
+      string(name, path);
+      return [name, parseEntry(entry, `${path}.${name}`)];
+    })
+  );
 }
 
 /** Decode untrusted JSON into an owned snapshot. No source object is retained. */
@@ -278,28 +289,28 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'rowLinks',
       'locale'
     ]);
-    result.options = {};
+    const out: ChartOptions = {};
+    result.options = out;
     if (options.interactive !== undefined)
-      result.options.interactive = boolean(options.interactive, 'options.interactive');
-    if (options.locale !== undefined)
-      result.options.locale = resolveLocale(options.locale, 'options.locale');
+      out.interactive = boolean(options.interactive, 'options.interactive');
+    if (options.locale !== undefined) out.locale = resolveLocale(options.locale, 'options.locale');
     if (options.colorStrategy !== undefined)
-      result.options.colorStrategy = choice(
+      out.colorStrategy = choice(
         options.colorStrategy,
         ['auto', 'consistent', 'ranked', 'semantic'],
         'options.colorStrategy'
       );
     if (options.presentation !== undefined)
-      result.options.presentation = choice(
+      out.presentation = choice(
         options.presentation,
         ['full', 'sparkline'],
         'options.presentation'
       );
     if (options.labels !== undefined)
-      result.options.labels = choice(options.labels, ['auto', 'none'], 'options.labels');
-    if (options.stack !== undefined) result.options.stack = boolean(options.stack, 'options.stack');
+      out.labels = choice(options.labels, ['auto', 'none'], 'options.labels');
+    if (options.stack !== undefined) out.stack = boolean(options.stack, 'options.stack');
     if (options.orientation !== undefined)
-      result.options.orientation = choice(
+      out.orientation = choice(
         options.orientation,
         ['vertical', 'horizontal'],
         'options.orientation'
@@ -307,7 +318,7 @@ export function parseChartDocument(value: unknown): ChartDocument {
     if (options.values !== undefined) {
       if (!Array.isArray(options.values) || options.values.length > fields.length)
         fail('options.values', 'Expected a bounded display list.');
-      result.options.values = options.values.map((value, i) => {
+      out.values = options.values.map((value, i) => {
         const path = `options.values[${i}]`,
           item = object(value, path, ['field', 'divisor', 'unit', 'decimals']),
           divisor = string(item.divisor, `${path}.divisor`);
@@ -329,51 +340,28 @@ export function parseChartDocument(value: unknown): ChartDocument {
       });
     }
     if (options.colors !== undefined) {
-      const colors = object(options.colors, 'options.colors');
-      if (Object.keys(colors).length > DOCUMENT_LIMITS.rows)
-        fail('options.colors', 'Too many colors.');
-      result.options.colors = Object.fromEntries(
-        Object.entries(colors).map(([name, value]) => {
-          string(name, 'options.colors');
-          const paint = string(value, `options.colors.${name}`);
-          // JSON paints are colors, never URLs or arbitrary CSS fragments.
-          if (!isSafeChartColor(paint))
-            fail(`options.colors.${name}`, 'Expected a hex color or a ScopeView palette token.');
-          return [name, paint];
-        })
-      );
+      out.colors = recordMap(options.colors, 'options.colors', 'Too many colors.', parseSafeColor);
     }
     if (options.annotations !== undefined) {
       if (!Array.isArray(options.annotations) || options.annotations.length > 500)
         fail('options.annotations', 'Expected an array of at most 500 annotations.');
-      result.options.annotations = options.annotations.map((entry, i) => {
+      out.annotations = options.annotations.map((entry, i) => {
         const path = `options.annotations[${i}]`;
         const a = object(entry, path, ['time', 'label', 'description', 'kind', 'value', 'color']);
-        let time: string | number;
-        if (typeof a.time === 'number') {
-          if (!Number.isSafeInteger(a.time) || Math.abs(a.time) > 8.64e15)
-            fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
-          time = a.time;
-        } else if (typeof a.time === 'string') {
-          const text = string(a.time, `${path}.time`, true);
-          if (parseResultTimestamp(text) === null)
-            fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
-          time = text;
-        } else {
+        const validNum = isEpochMs(a.time);
+        const validStr =
+          typeof a.time === 'string' &&
+          parseResultTimestamp(string(a.time, `${path}.time`, true)) !== null;
+        if (!validNum && !validStr)
           fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
-        }
+        const time = a.time as string | number;
         let value: string | undefined;
         if (a.value !== undefined) {
           value = string(a.value, `${path}.value`, true);
           if (!value.trim() || !Number.isFinite(Number(value)))
             fail(`${path}.value`, 'Expected a finite numeric string.');
         }
-        let color: string | undefined;
-        if (a.color !== undefined) {
-          color = string(a.color, `${path}.color`, true);
-          if (!isSafeChartColor(color))
-            fail(`${path}.color`, 'Expected a hex color or a ScopeView palette token.');
-        }
+        const color = a.color === undefined ? undefined : parseSafeColor(a.color, `${path}.color`);
         return {
           time,
           ...(a.label === undefined ? {} : { label: string(a.label, `${path}.label`) }),
@@ -389,45 +377,27 @@ export function parseChartDocument(value: unknown): ChartDocument {
       });
     }
     if (options.rowSparklines !== undefined) {
-      const sparklines = object(options.rowSparklines, 'options.rowSparklines');
-      if (Object.keys(sparklines).length > DOCUMENT_LIMITS.rows)
-        fail('options.rowSparklines', 'Too many row sparklines.');
-      result.options.rowSparklines = Object.fromEntries(
-        Object.entries(sparklines).map(([name, list]) => {
-          string(name, 'options.rowSparklines');
-          const path = `options.rowSparklines.${name}`;
-          if (!Array.isArray(list) || list.length > 500)
-            fail(path, 'Expected an array of at most 500 sparkline values.');
-          return [
-            name,
-            list.map((cell, i) => {
-              if (cell === null) return null;
-              const cellPath = `${path}[${i}]`;
-              const val = string(cell, cellPath, true);
-              if (!val.trim() || !Number.isFinite(Number(val)))
-                fail(cellPath, 'Expected a finite numeric string or null.');
-              return val;
-            })
-          ];
-        })
+      out.rowSparklines = recordMap(
+        options.rowSparklines,
+        'options.rowSparklines',
+        'Too many row sparklines.',
+        parseSparklineInput
       );
     }
     if (options.rowLinks !== undefined) {
-      const links = object(options.rowLinks, 'options.rowLinks');
-      if (Object.keys(links).length > DOCUMENT_LIMITS.rows)
-        fail('options.rowLinks', 'Too many row links.');
-      result.options.rowLinks = Object.fromEntries(
-        Object.entries(links).map(([name, value]) => {
-          string(name, 'options.rowLinks');
-          const path = `options.rowLinks.${name}`;
+      out.rowLinks = recordMap(
+        options.rowLinks,
+        'options.rowLinks',
+        'Too many row links.',
+        (value, path) => {
           const href = string(value, path, true);
           if (!isSafeRowHref(href))
             fail(
               path,
               'Expected an http(s) URL or a same-origin site-relative path starting with /.'
             );
-          return [name, href];
-        })
+          return href;
+        }
       );
     }
   }
@@ -456,18 +426,20 @@ export function parseChartDocument(value: unknown): ChartDocument {
               'gapIntervals'
             ]
       );
+      const epochRange = (value: unknown, path: string, keys: readonly string[], msg: string) => {
+        const r = object(value, path, keys);
+        if (!isEpochMs(r.start) || !isEpochMs(r.end) || r.start >= r.end) fail(path, msg);
+        return r as { start: number; end: number; label?: unknown };
+      };
       let window: { start: number; end: number } | undefined;
       if (t.window !== undefined) {
-        const w = object(t.window, 'semantics.time.window', ['start', 'end']);
-        if (
-          !Number.isSafeInteger(w.start) ||
-          !Number.isSafeInteger(w.end) ||
-          Number(w.start) >= Number(w.end) ||
-          Math.abs(Number(w.start)) > 8.64e15 ||
-          Math.abs(Number(w.end)) > 8.64e15
-        )
-          fail('semantics.time.window', 'Expected an ordered epoch-millisecond window.');
-        window = { start: Number(w.start), end: Number(w.end) };
+        const w = epochRange(
+          t.window,
+          'semantics.time.window',
+          ['start', 'end'],
+          'Expected an ordered epoch-millisecond window.'
+        );
+        window = { start: w.start, end: w.end };
       }
       let gapIntervals: TimeGapInterval[] | undefined;
       if (t.gapIntervals !== undefined) {
@@ -478,18 +450,15 @@ export function parseChartDocument(value: unknown): ChartDocument {
           );
         const parsedGaps: TimeGapInterval[] = t.gapIntervals.map((item, i) => {
           const path = `semantics.time.gapIntervals[${i}]`;
-          const g = object(item, path, ['start', 'end', 'label']);
-          if (
-            !Number.isSafeInteger(g.start) ||
-            !Number.isSafeInteger(g.end) ||
-            Number(g.start) >= Number(g.end) ||
-            Math.abs(Number(g.start)) > 8.64e15 ||
-            Math.abs(Number(g.end)) > 8.64e15
-          )
-            fail(path, 'Expected an ordered epoch-millisecond interval.');
+          const g = epochRange(
+            item,
+            path,
+            ['start', 'end', 'label'],
+            'Expected an ordered epoch-millisecond interval.'
+          );
           return {
-            start: Number(g.start),
-            end: Number(g.end),
+            start: g.start,
+            end: g.end,
             ...(g.label === undefined ? {} : { label: string(g.label, `${path}.label`) })
           };
         });
@@ -501,10 +470,8 @@ export function parseChartDocument(value: unknown): ChartDocument {
           fail('semantics.time.intervalMs', 'Expected a positive integer interval.');
         if (
           t.completeThrough !== undefined &&
-          (!Number.isSafeInteger(t.completeThrough) ||
-            Math.abs(Number(t.completeThrough)) > 8.64e15 ||
-            (window &&
-              (Number(t.completeThrough) < window.start || Number(t.completeThrough) > window.end)))
+          (!isEpochMs(t.completeThrough) ||
+            (window && (t.completeThrough < window.start || t.completeThrough > window.end)))
         )
           fail('semantics.time.completeThrough', 'Expected a watermark inside the time window.');
         result.semantics.time = {

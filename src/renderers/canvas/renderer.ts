@@ -586,13 +586,15 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     }
     if (mark.kind === 'circle') {
       ctx.fillStyle = this.color(mark.fill);
-      ctx.strokeStyle = this.color('var(--color-surface)');
-      ctx.lineWidth = tokenPointStroke;
       if (alpha !== 1) ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(mark.x, mark.y, mark.radius, 0, Math.PI * 2);
       if (mark.fill !== 'none') ctx.fill();
-      ctx.stroke();
+      if (mark.stroke !== 'none') {
+        ctx.strokeStyle = this.color(mark.stroke ?? 'var(--color-surface)');
+        ctx.lineWidth = tokenPointStroke;
+        ctx.stroke();
+      }
       if (alpha !== 1) ctx.globalAlpha = 1;
       return;
     }
@@ -614,7 +616,8 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         if (mark.fill !== 'none') ctx.fill(path);
         if (mark.stroke && mark.stroke !== 'none') {
           ctx.lineCap = 'round';
-          ctx.setLineDash(mark.dashed ? [5, 4] : []);
+          ctx.lineJoin = 'round';
+          ctx.setLineDash((mark.dash as number[] | undefined) ?? (mark.dashed ? [5, 4] : []));
           ctx.stroke(path);
         }
       } else {

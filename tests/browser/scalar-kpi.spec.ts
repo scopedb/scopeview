@@ -102,7 +102,6 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
             delta: { value: '95', label: 'vs prev 1h', polarity: 'lower-is-better' },
             sparkline: {
               values: ['180', '210', null, '380', '412'],
-              color: 'var(--color-chart-series-2-line)',
               label: 'Lag trend with gap'
             }
           },
@@ -111,7 +110,11 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
             value: '142',
             display: { divisor: '1', unit: 'ms', decimals: 0 },
             delta: { value: '-18', label: 'vs prev 1h', polarity: 'lower-is-better' },
-            sparkline: { values: ['190', '160', '142'] }
+            sparkline: {
+              values: ['190', '160', '142'],
+              color: 'var(--color-chart-series-3-line)',
+              endpointDot: true
+            }
           },
           {
             label: 'Active Repos',
@@ -202,11 +205,16 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
       direction: 'down',
       deltaGlyph: '▼',
       deltaText: '−18 ms',
-      deltaAriaLabel: '−18 ms vs prev 1h (down, good)'
+      deltaAriaLabel: '−18 ms vs prev 1h (down, good)',
+      circles: 1
     });
-    // Gap splits path into two separate M...L... subpaths and palette token resolves to an rgb() color.
+    // Gap splits path into two separate M...L... subpaths and Ingestion Lag uses series-1-line identity color (not outcome color).
     expect(result.cards[1].pathD?.split(' ')).toHaveLength(2);
     expect(result.cards[1].strokeColor).toMatch(/^rgb\(/);
+    expect(result.cards[1].strokeColor).toBe(result.cards[0].strokeColor);
+    expect(result.cards[1].strokeColor).not.toBe(result.cards[0].deltaColor);
+    expect(result.cards[1].strokeColor).not.toBe(result.cards[1].deltaColor);
+    expect(result.cards[2].strokeColor).not.toBe(result.cards[0].strokeColor);
     // Single point draws a dot, no path; flat delta has no arrow glyph.
     expect(result.cards[3]).toMatchObject({
       outcome: 'neutral',
@@ -242,6 +250,7 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
     }
     expect(contrastRatio(result.cards[0].strokeColor!, result.bg)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(result.cards[1].strokeColor!, result.bg)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(result.cards[2].strokeColor!, result.bg)).toBeGreaterThanOrEqual(4.5);
   }
 });
 
@@ -304,6 +313,17 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
     }
     const stillTwoCards = root.querySelectorAll('.value').length;
 
+    // Outcome colors are rejected for sparklines (must use series identity or -line palette token).
+    let outcomeColorError = '';
+    try {
+      view.update({
+        value: '1',
+        sparkline: { values: ['1'], color: 'var(--color-chart-outcome-bad)' }
+      });
+    } catch (error) {
+      outcomeColorError = String(error);
+    }
+
     // Empty array update renders No data status.
     view.update([]);
     const emptyText = root.querySelector('[role="status"]')?.textContent;
@@ -327,6 +347,7 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
       negativeDeltaText,
       preformattedError,
       invalidError,
+      outcomeColorError,
       stillTwoCards,
       emptyText,
       displayValue,
@@ -340,6 +361,7 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
   expect(result.negativeDeltaText).toBe('▼−999,999.9%');
   expect(result.preformattedError).toContain('numeric string');
   expect(result.invalidError).toContain('palette token');
+  expect(result.outcomeColorError).toContain('palette token');
   expect(result.stillTwoCards).toBe(2);
   expect(result.emptyText).toBe('No data');
   expect(result.displayValue).toBe('1.50 s');

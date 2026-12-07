@@ -197,6 +197,38 @@
       "required": ["time"],
       "additionalProperties": false
     },
+    "sparkline": {
+      "type": "object",
+      "properties": {
+        "values": {
+          "type": "array",
+          "minItems": 0,
+          "maxItems": 500,
+          "items": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/nonemptyText"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^(?:#(?:[\\da-fA-F]{3}|[\\da-fA-F]{4}|[\\da-fA-F]{6}|[\\da-fA-F]{8})|var\\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))-line\\))$"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "endpointDot": {
+          "type": "boolean"
+        }
+      },
+      "required": ["values"],
+      "additionalProperties": false
+    },
     "metricOptions": {
       "type": "object",
       "properties": {
@@ -275,19 +307,26 @@
             "$ref": "#/$defs/text"
           },
           "additionalProperties": {
-            "type": "array",
-            "minItems": 0,
-            "maxItems": 500,
-            "items": {
-              "anyOf": [
-                {
-                  "$ref": "#/$defs/nonemptyText"
-                },
-                {
-                  "type": "null"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/sparkline"
+              },
+              {
+                "type": "array",
+                "minItems": 0,
+                "maxItems": 500,
+                "items": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/nonemptyText"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
-              ]
-            }
+              }
+            ]
           }
         },
         "rowLinks": {

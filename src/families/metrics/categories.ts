@@ -12,6 +12,8 @@ export interface CategoryDatum {
   raw: string | null;
   source: ResultRow;
   color: string;
+  /** High-contrast `-line` identity paint paired with `color` (used by inline row sparklines). */
+  lineColor: string;
 }
 /** Ranked results remain in returned order; no implicit re-aggregation or ranking. */
 function categoryData(compiled: CompiledChart): CategoryDatum[] {
@@ -25,18 +27,22 @@ function categoryData(compiled: CompiledChart): CategoryDatum[] {
     throw new TypeError('A category family requires one category and measure.');
   const c = chartColumn(dataset, category)!,
     v = chartColumn(dataset, metric)!;
-  const paints = new Map(compiled.series.map((series) => [series.name, series.color]));
-  for (const item of compiled.series[0]?.categories ?? []) paints.set(item.name, item.color);
+  const byName = new Map(compiled.series.map((series) => [series.name, series]));
+  for (const item of compiled.series[0]?.categories ?? []) byName.set(item.name, item);
+  const fallback = compiled.series[0];
   return dataset.rows.map((row) => {
     const label = groupSeriesName(row.source[c.columnIndex]),
-      value = row.values[v.columnIndex];
+      value = row.values[v.columnIndex],
+      s = byName.get(label) ?? fallback,
+      color = s?.color ?? 'var(--color-chart-series-1)';
     return {
       key: row.id,
       label,
       value: typeof value === 'number' ? value : null,
       raw: row.source[v.columnIndex],
       source: row.source,
-      color: paints.get(label) ?? compiled.series[0]?.color ?? 'var(--color-chart-series-1)'
+      color,
+      lineColor: s?.lineColor ?? 'var(--color-chart-series-1-line)'
     };
   });
 }

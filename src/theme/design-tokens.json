@@ -1381,6 +1381,33 @@
         "value": "color-mix(in srgb, {semantic.text.primary} 70%, {semantic.surface.base})",
         "css": "--color-chart-annotation"
       }
+    },
+    "sparkline": {
+      "width": {
+        "type": "dimension",
+        "value": "96px",
+        "runtime": "sparklineWidth"
+      },
+      "height": {
+        "type": "dimension",
+        "value": "28px",
+        "runtime": "sparklineHeight"
+      },
+      "strokeWidth": {
+        "type": "dimension",
+        "value": "{foundation.stroke.hover}",
+        "runtime": "sparklineStrokeWidth"
+      },
+      "dotRadius": {
+        "type": "dimension",
+        "value": "2px",
+        "runtime": "sparklineDotRadius"
+      },
+      "gap": {
+        "type": "dimension",
+        "value": "{foundation.space.10}",
+        "runtime": "sparklineGap"
+      }
     }
   }
 }

@@ -31,6 +31,8 @@ Five color roles stay separate: categorical identity (`--color-chart-series-1` t
 
 Severity and KPI outcomes are never conveyed by color alone. Scalar KPI deltas pair explicit `▲`/`▼` direction glyphs (inferred from numeric sign or set via `direction`) with `polarity` (`'higher-is-better' | 'lower-is-better' | 'neutral'`) to derive `--color-chart-outcome-{good,bad,neutral}` and screen-reader context. Timeline annotations default to a neutral context ink (`color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface))`) with regular-weight `--color-text-secondary` labels so routine events never read as warnings.
 
+KPI scalar sparklines and `top-list` inline row sparklines share one sparkline component (`SparklineSpec`), one geometry/token specification (`1.5px` round-capped stroke, `2px` isolated or optional `endpointDot` dots, straight segments breaking at explicit `null` gaps, `[2, 2]` dashed `--color-border` empty baseline, and shared ARIA trend summaries), and always use series identity `-line` paint (`--color-chart-series-1-line` default for scalars, row `-line` identity for top-list) — never KPI outcome good/bad colors.
+
 Brand blue identifies actions, keyboard focus and controlled ranges. Hover, pin/selection, reading lock, keyboard focus and range are independent states. Another source remains hoverable while a source is pinned. Leaving hover restores base paint and keeps persistent state. Local hover/pin takes precedence over passive linked highlights.
 
 Ordinary line/area comparison retains 35% of competing paint; scatter retains 65%. The library's shared values govern those ratios. Light is the default; dark uses paired readable host roles and system mode follows the OS preference. Do not infer theme from background color.

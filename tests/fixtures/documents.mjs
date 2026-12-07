@@ -68,7 +68,15 @@ export function parityCorpus(limits, entityLimits) {
         kind: 'line'
       }
     ],
-    rowSparklines: { requests: ['10', null, '20'] },
+    rowSparklines: {
+      requests: ['10', null, '20'],
+      errors: {
+        values: ['1', '3', null, '2'],
+        color: 'var(--color-chart-series-3-line)',
+        label: 'Error trend',
+        endpointDot: true
+      }
+    },
     rowLinks: { requests: '/dashboard/requests' }
   };
   options.semantics = {

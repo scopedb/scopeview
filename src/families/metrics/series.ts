@@ -58,7 +58,8 @@ function seriesPaint(color: string): Pick<SeriesInfo, 'color' | 'lineColor' | 'l
   const index = (CHART_PALETTE as readonly string[]).indexOf(color);
   return {
     color,
-    lineColor: index < 0 ? color : color.replace(')', '-line)'),
+    lineColor:
+      color.startsWith('var(') && !color.endsWith('-line)') ? `${color.slice(0, -1)}-line)` : color,
     lineType: [4, 6, 7, 8, 9].includes(index) ? 'dashed' : 'solid'
   };
 }

@@ -3,19 +3,16 @@ import { DEFAULT_LOCALE, formatQuantity, resolveLocale } from '../data/number-fo
 import { formatScalarDelta } from '../data/scalar-delta-format.js';
 import type { CompiledChart } from '../families/metrics/document.js';
 import { node } from '../ui/dom.js';
+import { renderSparklineSvg } from '../ui/sparkline.js';
 import { ViewHost, type ChartTheme, type ChartView } from './host.js';
 import styles from '../theme/scalar.css?inline';
 import tokens from '../theme/scalar-tokens.css?inline';
 import { choice, object, text } from '../data/validation.js';
+import { isScalarNumberString, parseSparklineSpec, type SparklineSpec } from '../data/sparkline.js';
 import {
-  buildSparklineGeometry,
   deltaGlyph,
   inferDeltaDirection,
-  isSafeSparklineColor,
-  isScalarNumberString,
   resolveDeltaOutcome,
-  sparklineAriaLabel,
-  validateSparklineValues,
   type ScalarDelta,
   type ScalarDeltaDirection,
   type ScalarDeltaOutcome,
@@ -28,7 +25,8 @@ export type {
   ScalarDeltaDirection,
   ScalarDeltaOutcome,
   ScalarDeltaPolarity,
-  ScalarSparkline
+  ScalarSparkline,
+  SparklineSpec
 };
 
 export interface ScalarValue {
@@ -36,20 +34,9 @@ export interface ScalarValue {
   label?: string;
   display?: Omit<QuantityDisplay, 'field'>;
   delta?: ScalarDelta;
-  sparkline?: ScalarSparkline;
+  sparkline?: SparklineSpec;
 }
 export type ScalarInput = ScalarValue | readonly ScalarValue[];
-
-const SVG_NS = 'http://www.w3.org/2000/svg';
-
-function svgNode<K extends keyof SVGElementTagNameMap>(
-  tag: K,
-  attrs: Record<string, string>
-): SVGElementTagNameMap[K] {
-  const el = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
-  return el;
-}
 
 function parseDisplay(display: unknown, path: string): Omit<QuantityDisplay, 'field'> {
   const format = object(display, path, ['divisor', 'unit', 'decimals']);
@@ -63,7 +50,6 @@ function parseDisplay(display: unknown, path: string): Omit<QuantityDisplay, 'fi
   formatQuantity('0', display as Omit<QuantityDisplay, 'field'>);
   return display as Omit<QuantityDisplay, 'field'>;
 }
-
 function parseValues(input: unknown): readonly ScalarValue[] {
   const values = Array.isArray(input) ? input : [input];
   return values.map((value) => {
@@ -115,24 +101,10 @@ function parseValues(input: unknown): readonly ScalarValue[] {
             })
       };
     }
-    let sparkline: ScalarSparkline | undefined;
-    if (record.sparkline !== undefined) {
-      const s = object(record.sparkline, 'value.sparkline', ['values', 'color', 'label']);
-      const sparkValues = [...validateSparklineValues(s.values)];
-      let color: string | undefined;
-      if (s.color !== undefined) {
-        color = text(s.color, 'value.sparkline.color', true);
-        if (!isSafeSparklineColor(color))
-          throw new TypeError(
-            'A sparkline color must be a hex color or a ScopeView palette token.'
-          );
-      }
-      sparkline = {
-        values: sparkValues,
-        ...(color === undefined ? {} : { color }),
-        ...(s.label === undefined ? {} : { label: text(s.label, 'value.sparkline.label') })
-      };
-    }
+    const sparkline =
+      record.sparkline === undefined
+        ? undefined
+        : parseSparklineSpec(record.sparkline, 'value.sparkline');
     return {
       value: raw as string | null,
       ...(record.label === undefined ? {} : { label: record.label as string }),
@@ -141,57 +113,6 @@ function parseValues(input: unknown): readonly ScalarValue[] {
       ...(sparkline === undefined ? {} : { sparkline })
     };
   });
-}
-
-function renderSparkline(
-  sparkline: ScalarSparkline,
-  display?: Omit<QuantityDisplay, 'field'>,
-  locale = DEFAULT_LOCALE
-) {
-  const geometry = buildSparklineGeometry(sparkline.values);
-  const stroke = sparkline.color ?? 'var(--color-chart-series-1-line)';
-  const svg = svgNode('svg', {
-    class: 'value-sparkline',
-    viewBox: `0 0 ${geometry.width} ${geometry.height}`,
-    role: 'img',
-    'aria-label': sparklineAriaLabel(sparkline, geometry, display, locale)
-  });
-  if (geometry.empty) {
-    svg.dataset.empty = 'true';
-    svg.append(
-      svgNode('line', {
-        class: 'value-sparkline-empty',
-        x1: '2.5',
-        y1: String(geometry.height / 2),
-        x2: String(geometry.width - 2.5),
-        y2: String(geometry.height / 2)
-      })
-    );
-    return svg;
-  }
-  if (geometry.path) {
-    svg.append(
-      svgNode('path', {
-        d: geometry.path,
-        fill: 'none',
-        stroke,
-        'stroke-width': '1.5',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round'
-      })
-    );
-  }
-  for (const dot of geometry.dots) {
-    svg.append(
-      svgNode('circle', {
-        cx: String(dot.x),
-        cy: String(dot.y),
-        r: '2',
-        fill: stroke
-      })
-    );
-  }
-  return svg;
 }
 
 function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
@@ -233,7 +154,7 @@ function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
       if (delta.label) row.append(node('span', 'value-delta-label', delta.label));
       group.append(row);
     }
-    if (sparkline) group.append(renderSparkline(sparkline, display, locale));
+    if (sparkline) group.append(renderSparklineSvg(sparkline, display, locale));
     return group;
   });
 }
