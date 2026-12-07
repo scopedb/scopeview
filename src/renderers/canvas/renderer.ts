@@ -302,6 +302,68 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
             : 1
         );
       }
+      if (this.model!.annotations?.length && this.model!.rect) {
+        const plot = this.model!.rect;
+        const anns = this.model!.annotations;
+        const surface = this.color('var(--color-surface)');
+        const obs: [number, number, number, number, number][] = [];
+        const boxes: [number, number, number, number][] = [];
+        ctx.save();
+        for (let i = 0; i < anns.length; i++) {
+          const a = anns[i];
+          const isLine = a.kind === 'line';
+          const cy = isLine ? plot.y + 4 : a.y;
+          const r = isLine ? 3 : 4;
+          const pad = isLine ? 5 : 7;
+          if (isLine) {
+            ctx.setLineDash([4, 3]);
+            this.line(ctx, a.x, plot.y, a.x, plot.y + plot.height, a.color);
+            ctx.setLineDash([]);
+          }
+          ctx.beginPath();
+          ctx.arc(a.x, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = this.color(a.color);
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = surface;
+          ctx.stroke();
+          obs.push([i, a.x - pad, a.x + pad, cy - pad, cy + pad]);
+        }
+        ctx.font = `600 ${this.#fontSize}px ${this.#fontFamily}`;
+        ctx.textBaseline = 'middle';
+        ctx.lineWidth = 3;
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = surface;
+        const halfH = Math.ceil(this.#fontSize * 0.55) + 1;
+        const hits = (owner: number, l: number, r: number, t: number, b: number) =>
+          boxes.some(([bl, br, bt, bb]) => l < br + 4 && r > bl - 4 && t < bb + 2 && b > bt - 2) ||
+          obs.some(([o, ol, or, ot, ob]) => o !== owner && l < or && r > ol && t < ob && b > ot);
+        for (let i = 0; i < anns.length; i++) {
+          const a = anns[i];
+          if (!a.label) continue;
+          const y = a.kind === 'point' ? Math.max(plot.y + 10, a.y - 10) : plot.y + 10;
+          const t = y - halfH;
+          const b = y + halfH;
+          for (const dir of [1, -1] as const) {
+            const x = a.x + dir * 6;
+            const avail = Math.min(120, dir > 0 ? plot.x + plot.width - x - 2 : x - plot.x - 2);
+            if (avail < 20) continue;
+            const text = fitLabel(a.label, avail, (v) => ctx.measureText(v).width);
+            if (!text) continue;
+            const w = ctx.measureText(text).width;
+            const l = dir > 0 ? x : x - w;
+            const r = dir > 0 ? x + w : x;
+            if (hits(i, l, r, t, b)) continue;
+            ctx.textAlign = dir > 0 ? 'left' : 'right';
+            ctx.strokeText(text, x, y);
+            ctx.fillStyle = this.color(a.color);
+            ctx.fillText(text, x, y);
+            boxes.push([l, r, t, b]);
+            break;
+          }
+        }
+        ctx.restore();
+      }
     });
   }
   private emphasisContext() {

@@ -162,6 +162,41 @@
       ],
       "additionalProperties": false
     },
+    "annotation": {
+      "type": "object",
+      "properties": {
+        "time": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            {
+              "type": "integer",
+              "minimum": -8640000000000000,
+              "maximum": 8640000000000000
+            }
+          ]
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "kind": {
+          "enum": ["line", "point"]
+        },
+        "value": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^(?:#(?:[\\da-fA-F]{3}|[\\da-fA-F]{4}|[\\da-fA-F]{6}|[\\da-fA-F]{8})|var\\(--(?:color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?|color-chart-(?:annotation|warning)|color-text-(?:brand|danger))\\))$"
+        }
+      },
+      "required": ["time"],
+      "additionalProperties": false
+    },
     "metricOptions": {
       "type": "object",
       "properties": {
@@ -221,6 +256,14 @@
         },
         "interactive": {
           "type": "boolean"
+        },
+        "annotations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/annotation"
+          },
+          "minItems": 0,
+          "maxItems": 500
         }
       },
       "additionalProperties": false

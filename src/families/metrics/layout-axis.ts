@@ -2,6 +2,7 @@ import { layoutContext, frame, yTicks, add, type MetricLayout } from './layout-c
 import type { Position, SceneInteraction } from '../../core/scene.js';
 import { compileAxisChartModel, type TimeSample } from './model.js';
 import { formatQuantity } from '../../data/semantics.js';
+import { parseResultTimestamp } from '../../data/time.js';
 import { timeTooltipHeader } from './tooltip.js';
 import { zoneLabel } from '../../data/date-time.js';
 import { linear, numericAxis } from './scale.js';
@@ -271,6 +272,53 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     for (const item of pending)
       addBand(item.start, item.end, item.label, item.omitted, item.contextStart, item.contextEnd);
     if (gapBands.length) model.gaps = gapBands;
+  }
+  const rawAnnotations = temporal ? compiled.document.options?.annotations : undefined;
+  if (rawAnnotations?.length) {
+    const projected: NonNullable<typeof model.annotations> = [];
+    for (let i = 0; i < rawAnnotations.length; i++) {
+      const item = rawAnnotations[i];
+      const time =
+        typeof item.time === 'number' ? item.time : (parseResultTimestamp(item.time) ?? undefined);
+      if (time === undefined || time < domain[0] || time > domain[1]) continue;
+      const ax = x(time);
+      const kind = item.kind ?? 'line';
+      const ay =
+        kind === 'point' && item.value !== undefined
+          ? Math.max(r.y + 4, Math.min(r.y + r.height - 4, y(Number(item.value))))
+          : r.y + 8;
+      const colorPaint = item.color ?? 'var(--color-chart-annotation)';
+      const key = `annotation:${i}`;
+      const label = item.label ?? '';
+      projected.push({
+        key,
+        x: ax,
+        y: ay,
+        kind,
+        time,
+        label,
+        ...(item.description === undefined ? {} : { description: item.description }),
+        color: colorPaint
+      });
+      const header = timeTooltipHeader(xColumn.label, time);
+      model.interactionByKey.set(key, {
+        key,
+        sources: [],
+        anchor: { x: ax, y: ay },
+        points: [],
+        time: { start: time },
+        tooltip: {
+          title: label || header.title,
+          context: label ? header.title : header.context,
+          color: colorPaint,
+          rows: item.description ? [{ label: 'Note', value: item.description }] : []
+        }
+      });
+    }
+    if (projected.length) {
+      projected.sort((a, b) => a.x - b.x);
+      model.annotations = projected;
+    }
   }
   const centerX = (p: number | string) => {
     if (!bucket) return x(p);

@@ -1332,6 +1332,13 @@
         },
         "css": "--color-chart-gap-border"
       }
+    },
+    "annotation": {
+      "color": {
+        "type": "color",
+        "value": "{foundation.color.warningInk}",
+        "css": "--color-chart-annotation"
+      }
     }
   }
 }

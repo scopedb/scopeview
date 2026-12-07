@@ -4,7 +4,12 @@ import { buildSeriesInfo } from './series.js';
 import { validateChartConfig, validateMapping } from './validation.js';
 
 export { parseChartDocument, DOCUMENT_LIMITS } from './parse.js';
-export type { ChartDocument, ChartDocumentInput, ChartOptions } from './parse.js';
+export type {
+  ChartAnnotation,
+  ChartDocument,
+  ChartDocumentInput,
+  ChartOptions
+} from './parse.js';
 export type { CompiledChart } from './compile.js';
 
 /** The DOM-free public boundary for all metric types. */

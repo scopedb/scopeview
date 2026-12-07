@@ -15,6 +15,35 @@ export function nearestInteraction<Source>(
     position.y > r.y + r.height
   )
     return null;
+  if (model.annotations?.length) {
+    const anns = model.annotations;
+    let lo = 0,
+      hi = anns.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (anns[mid].x < position.x) lo = mid + 1;
+      else hi = mid;
+    }
+    let bestAnn: (typeof anns)[number] | null = null;
+    let bestDist = Infinity;
+    for (let i = Math.max(0, lo - 2); i < Math.min(anns.length, lo + 2); i++) {
+      const ann = anns[i];
+      if (ann.kind === 'point') {
+        const d = Math.hypot(position.x - ann.x, position.y - ann.y);
+        if (d <= 9 && d < bestDist) {
+          bestDist = d;
+          bestAnn = ann;
+        }
+      } else {
+        const d = Math.abs(position.x - ann.x);
+        if (d <= 6 && d < bestDist) {
+          bestDist = d;
+          bestAnn = ann;
+        }
+      }
+    }
+    if (bestAnn) return model.interactionByKey.get(bestAnn.key) ?? null;
+  }
   if (model.gaps?.length) {
     const gap = model.gaps.find(
       (band) => position.x >= band.x && position.x <= band.x + band.width

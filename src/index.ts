@@ -8,6 +8,7 @@
 export { compileChart, parseChartDocument, DOCUMENT_LIMITS } from './families/metrics/document.js';
 export { ChartValidationError } from './data/validation.js';
 export type {
+  ChartAnnotation,
   ChartDocument,
   ChartDocumentInput,
   ChartOptions,
@@ -98,6 +99,7 @@ export type { ViewportState, ViewportBounds } from './core/viewport.js';
 export type {
   ChartScene,
   SceneGapBand,
+  SceneAnnotation,
   SceneMark,
   SceneInteraction,
   ChartInteraction,
