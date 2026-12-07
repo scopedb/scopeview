@@ -1349,29 +1349,78 @@
         "runtime": "partialOpacity"
       }
     },
+    "absence": {
+      "gap": {
+        "type": "color",
+        "value": "color-mix(in srgb, {semantic.text.primary} 11%, transparent)",
+        "css": "--color-chart-absence-gap"
+      },
+      "hatch": {
+        "type": "color",
+        "value": "color-mix(in srgb, {semantic.text.primary} 16%, transparent)",
+        "css": "--color-chart-absence-hatch"
+      },
+      "border": {
+        "type": "color",
+        "value": "color-mix(in srgb, {semantic.text.primary} 32%, transparent)",
+        "css": "--color-chart-absence-border"
+      },
+      "partial": {
+        "type": "color",
+        "value": "color-mix(in srgb, {semantic.text.primary} 7%, transparent)",
+        "css": "--color-chart-absence-partial"
+      },
+      "omitted": {
+        "type": "color",
+        "value": "color-mix(in srgb, {semantic.text.primary} 4%, transparent)",
+        "css": "--color-chart-absence-omitted"
+      },
+      "hatchSpacing": {
+        "type": "dimension",
+        "value": "8px",
+        "runtime": "absenceHatchSpacing"
+      }
+    },
+    "dash": {
+      "absence": {
+        "type": "dash",
+        "value": [3, 3],
+        "css": "--scope-chart-dash-absence",
+        "runtime": "dashAbsence"
+      },
+      "context": {
+        "type": "dash",
+        "value": [4, 3],
+        "css": "--scope-chart-dash-context",
+        "runtime": "dashContext"
+      },
+      "series": {
+        "type": "dash",
+        "value": [5, 4],
+        "css": "--scope-chart-dash-series",
+        "runtime": "dashSeries"
+      },
+      "guide": {
+        "type": "dash",
+        "value": [2, 3],
+        "css": "--scope-chart-dash-guide",
+        "runtime": "dashGuide"
+      }
+    },
     "gap": {
       "fill": {
         "type": "color",
-        "value": {
-          "light": "rgba(100, 116, 139, 0.14)",
-          "dark": "rgba(148, 163, 184, 0.16)"
-        },
+        "value": "{component.absence.gap}",
         "css": "--color-chart-gap-fill"
       },
       "omittedFill": {
         "type": "color",
-        "value": {
-          "light": "rgba(100, 116, 139, 0.08)",
-          "dark": "rgba(148, 163, 184, 0.09)"
-        },
+        "value": "{component.absence.omitted}",
         "css": "--color-chart-gap-omitted-fill"
       },
       "border": {
         "type": "color",
-        "value": {
-          "light": "rgba(100, 116, 139, 0.4)",
-          "dark": "rgba(148, 163, 184, 0.44)"
-        },
+        "value": "{component.absence.border}",
         "css": "--color-chart-gap-border"
       }
     },

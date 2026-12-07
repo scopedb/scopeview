@@ -1,6 +1,13 @@
 import { layoutContext, frame, yTicks, add, type MetricLayout } from './layout-common.js';
 import type { Position, SceneInteraction } from '../../core/scene.js';
 import { compileAxisChartModel, type TimeSample } from './model.js';
+import {
+  ABSENCE_GAP,
+  ABSENCE_MISSING,
+  ABSENCE_NULL,
+  ABSENCE_OMITTED,
+  ABSENCE_PARTIAL
+} from '../../data/absence.js';
 import { formatQuantity } from '../../data/semantics.js';
 import { parseResultTimestamp } from '../../data/time.js';
 import { timeTooltipHeader } from './tooltip.js';
@@ -185,7 +192,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       .map((item) => ({
         start: Math.max(item.start, domain[0]),
         end: Math.min(item.end, domain[1]),
-        label: item.label?.length ? item.label : 'No data'
+        label: item.label?.length ? item.label : ABSENCE_GAP
       }))
       .filter((item) => item.start < item.end);
     const gapBands: NonNullable<typeof model.gaps> = [];
@@ -264,7 +271,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
             pending.push({
               start: cursor,
               end: g.start,
-              label: 'Omitted (overlaps gap)',
+              label: ABSENCE_OMITTED,
               omitted: true,
               contextStart: bStart,
               contextEnd: bEnd
@@ -276,7 +283,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
           pending.push({
             start: cursor,
             end: bEnd,
-            label: 'Omitted (overlaps gap)',
+            label: ABSENCE_OMITTED,
             omitted: true,
             contextStart: bStart,
             contextEnd: bEnd
@@ -627,7 +634,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
         ...(temporal && displayType !== 'bar' && !partial
           ? { presentation: 'sample' as const }
           : {}),
-        ...(partial ? { context: `${header().context} · Partial data` } : {}),
+        ...(partial ? { context: `${header().context} · ${ABSENCE_PARTIAL}` } : {}),
         rows: visible.map((series) => {
           const v = values.find((v) => v.row.series === series.name),
             sample = returned.find((s) => s.series === series.name);
@@ -635,7 +642,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
             label: series.name,
             format: 'number',
             value: (() => {
-              if (!v) return sample ? 'NULL' : '—';
+              if (!v) return sample ? ABSENCE_NULL : ABSENCE_MISSING;
               const column = dataset.columns.find((c) => c.label === v.row.metric)!;
               return formatQuantity(
                 v.row.source[column.columnIndex],

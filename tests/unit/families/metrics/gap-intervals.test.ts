@@ -162,7 +162,7 @@ describe('time-series gapIntervals parsing, layout, and hit-testing', () => {
     expect(lineScene.gaps).toHaveLength(3);
     expect(lineScene.gaps!.map((g) => [g.omitted ?? false, g.label])).toEqual([
       [true, 'Omitted (overlaps gap)'],
-      [false, 'No data'],
+      [false, 'Missing data'],
       [true, 'Omitted (overlaps gap)']
     ]);
     const overhangHit = nearestInteraction(lineScene, {

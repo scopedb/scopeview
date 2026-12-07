@@ -2,6 +2,7 @@ import type { CompiledChart } from './document.js';
 import type { LegendColumn } from '../component-options.js';
 import { chartColumn } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
+import { ABSENCE_MISSING, ABSENCE_NULL } from '../../data/absence.js';
 import { formatQuantity, type QuantityDisplay } from '../../data/semantics.js';
 
 /** Source-domain summaries: NULLs are excluded from arithmetic, never converted to zero. */
@@ -46,12 +47,12 @@ export function legendReadings(compiled: CompiledChart, columns: readonly Legend
         ? String(samples.reduce((total, sample) => total + BigInt(sample.raw!), 0n))
         : String(samples.reduce((total, sample) => total + Number(sample.raw), 0));
       const values = columns.map((column) => {
-        if (!returned.length) return '—';
+        if (!returned.length) return ABSENCE_MISSING;
         if (column === 'last') {
           const last = returned.reduce((a, b) => (a.order > b.order ? a : b));
           return formatQuantity(last.raw, last.display, locale);
         }
-        if (!samples.length) return 'NULL';
+        if (!samples.length) return ABSENCE_NULL;
         if (column === 'avg' && integers)
           return formatQuantity(
             sum,
@@ -74,7 +75,7 @@ export function legendReadings(compiled: CompiledChart, columns: readonly Legend
         const raw = column === 'avg' ? String(Number(sum) / samples.length) : sum;
         return integers || Number.isFinite(Number(raw))
           ? formatQuantity(raw, display, locale)
-          : '—';
+          : ABSENCE_MISSING;
       });
       return [series.name, values];
     })

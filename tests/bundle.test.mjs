@@ -42,15 +42,15 @@ const size = (output) =>
 
 for (const [entry, limit] of Object.entries({
   scalar: 6.5,
-  chart: 44,
-  'chart/axis': 38,
+  chart: 45,
+  'chart/axis': 39,
   'chart/scatter': 35,
   'chart/donut': 35,
-  'chart/top-list': 35,
-  'chart/treemap': 34,
+  'chart/top-list': 36,
+  'chart/treemap': 35,
   trace: 25,
-  flame: 24,
-  headless: 51
+  flame: 25,
+  headless: 52
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -234,6 +234,6 @@ test('cross-subpath imports share ChartValidationError identity and theme/host s
   assert.equal(themeApi.resolveTheme({ mode: 'dark' }).mode, 'dark');
 });
 
-test('the shipped standalone script stays within 50 KiB gzip', async () => {
-  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 50 * 1024);
+test('the shipped standalone script stays within 51 KiB gzip', async () => {
+  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 51 * 1024);
 });

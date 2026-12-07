@@ -111,9 +111,9 @@ describe('top-list rowSparklines and rowLinks', () => {
     expect(paths[1].d).not.toContain('NaN');
     expect(paths[1].stroke).toMatch(/-line\)$/);
     expect(paths[2]).toMatchObject({
-      stroke: 'var(--color-border)',
+      stroke: 'var(--color-chart-absence-border)',
       strokeWidth: 1,
-      dash: [2, 2]
+      dash: [3, 3]
     });
     expect(circles).toHaveLength(1);
     expect(circles[0]).toMatchObject({ radius: 2, stroke: 'none' });

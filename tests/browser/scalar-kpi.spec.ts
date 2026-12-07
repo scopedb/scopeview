@@ -225,13 +225,14 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
       circles: 1,
       ariaLabel: 'trend, 1 point, last 42'
     });
-    // Null delta shows em-dash, all-null sparkline marks empty.
+    // Null delta shows em-dash with readable ARIA copy, all-null sparkline marks empty.
     expect(result.cards[4]).toMatchObject({
       number: 'NULL',
       outcome: 'neutral',
       direction: null,
       deltaGlyph: null,
       deltaText: '—',
+      deltaAriaLabel: 'missing no baseline',
       empty: 'true',
       ariaLabel: 'trend, no data'
     });

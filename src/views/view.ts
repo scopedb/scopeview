@@ -1,3 +1,4 @@
+import { ABSENCE_ERROR, ABSENCE_LOADING } from '../data/absence.js';
 import type { ChartInteraction, Position } from '../core/scene.js';
 import type { InspectionContext } from '../core/inspection-context.js';
 import { InspectionNotifications } from '../core/inspection-notifications.js';
@@ -43,6 +44,9 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   #tooltip = node('div', 'tooltip');
   #status = node('div', 'status');
   #statusMessage: string | null = null;
+  #loading = false;
+  #error: string | null = null;
+  #renderError: string | null = null;
   #readingVisible = true;
   #position: Position | null = null;
   #cleanups: (() => void)[] = [];
@@ -119,7 +123,10 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     );
     const decoration = node('div', 'decoration');
     this.#status.hidden = this.#tooltip.hidden = true;
+    this.#loading = options.loading === true;
+    this.#error = options.error ? options.error : null;
     this.root.append(this.canvas, decoration, this.#status, this.#tooltip);
+    this.#syncState();
     this.runtime = new ReadingRuntime(this.canvas, decoration, {
       layout,
       ...input,
@@ -137,14 +144,14 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
         else window.open(target.href, '_blank', 'noopener,noreferrer');
       },
       onRender: () => {
-        if (this.element.dataset.state === 'error') this.#showStatus(this.#statusMessage);
-        if (this.element.dataset.state !== 'ready') this.element.dataset.state = 'ready';
+        this.#renderError = null;
+        this.#syncState();
         this.#reading();
       },
       onError: (error) => {
+        this.#renderError = error instanceof Error && error.message ? error.message : ABSENCE_ERROR;
+        this.#syncState();
         this.#reading();
-        this.#showStatus('Unable to render chart.');
-        this.element.dataset.state = 'error';
         options.onError?.(error);
       }
     });
@@ -215,14 +222,40 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     this.#position = null;
     this.#reading();
   }
+  get loading(): boolean {
+    return this.#loading;
+  }
+  set loading(value: boolean) {
+    const next = Boolean(value);
+    if (this.#loading === next) return;
+    this.#loading = next;
+    this.#syncState();
+  }
+  get error(): string | null {
+    return this.#error ?? this.#renderError;
+  }
+  set error(value: string | null) {
+    const next = value ? String(value) : null;
+    if (this.#error === next && (next !== null || !this.#renderError)) return;
+    this.#error = next;
+    if (!next) this.#renderError = null;
+    this.#syncState();
+  }
   status(message: string | null) {
     this.#statusMessage = message;
-    this.#showStatus(message);
+    this.#syncState();
   }
-  #showStatus(message: string | null) {
+  #syncState() {
+    const err = this.#error ?? this.#renderError;
+    const state = err ? 'error' : this.#loading ? 'loading' : 'ready';
+    const message = err ?? (this.#loading ? ABSENCE_LOADING : this.#statusMessage);
+    const kind = err ? 'error' : this.#loading ? 'loading' : 'empty';
+    this.element.dataset.state = state;
+    this.canvas.setAttribute('aria-busy', String(state === 'loading'));
     this.#status.textContent = message ?? '';
     this.#status.hidden = message === null;
-    this.#status.setAttribute('role', 'status');
+    this.#status.className = message === null ? 'status' : `status ${kind}`;
+    this.#status.setAttribute('role', kind === 'error' ? 'alert' : 'status');
     if (message) this.hideReading();
   }
   changed() {

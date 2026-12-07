@@ -1,3 +1,4 @@
+import { ABSENCE_EMPTY } from '../data/absence.js';
 import { parseViewOptions } from './options.js';
 import type { CompiledChart } from '../families/metrics/document.js';
 import type { MetricLayout } from '../families/metrics/layout-common.js';
@@ -23,13 +24,15 @@ export function createMetric(
   let disposed = false;
   let revision = 0;
   let theme = options.theme ?? 'light';
+  let loading = options.loading === true;
+  let error: string | null = options.error ? options.error : null;
   let rendered = compiled;
   const mount = () => {
     if (renderAggregate && compiled.config.mapping.kind === 'aggregate')
       return renderAggregate(host, compiled, { theme });
     const view = new View(
       host,
-      { ...options, theme },
+      { ...options, theme, loading, error },
       tokens,
       (width, height, measure, hidden) => {
         rendered = compiled;
@@ -51,7 +54,7 @@ export function createMetric(
     const hasTimeGapFrame =
       compiled.axisModel?.kind === 'time-series' &&
       (compiled.axisModel.gapIntervals?.length ?? 0) > 0;
-    view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : 'No data');
+    view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : ABSENCE_EMPTY);
     view.changed();
     return view;
   };
@@ -68,6 +71,20 @@ export function createMetric(
     set theme(value) {
       inner.theme = value;
       theme = inner.theme;
+    },
+    get loading() {
+      return inner instanceof View ? inner.loading : loading;
+    },
+    set loading(value) {
+      loading = Boolean(value);
+      if (inner instanceof View) inner.loading = loading;
+    },
+    get error() {
+      return inner instanceof View ? inner.error : error;
+    },
+    set error(value) {
+      error = value === null || value === '' ? null : String(value);
+      if (inner instanceof View) inner.error = error;
     },
     refresh: () => inner.refresh(),
     dispose() {
@@ -101,7 +118,7 @@ export function createMetric(
         const hasTimeGapFrame =
           compiled.axisModel?.kind === 'time-series' &&
           (compiled.axisModel.gapIntervals?.length ?? 0) > 0;
-        view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : 'No data');
+        view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : ABSENCE_EMPTY);
         if (disposed || current !== revision) return;
         view.changed();
       } else inner.update(compiled);

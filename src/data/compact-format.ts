@@ -1,8 +1,10 @@
+import { ABSENCE_MISSING } from './absence.js';
 import {
   DEFAULT_LOCALE,
   decimalSeparator,
   formatInteger,
   MINUS_SIGN,
+  NON_FINITE_TEXT,
   normalizedLocale,
   numberFormat,
   replaceMinus,
@@ -43,9 +45,10 @@ export function compactFormat(value: number | string | bigint, locale = DEFAULT_
       ? compactFormat(asNumber, loc)
       : formatBigIntScientific(value, loc);
   }
+  if (typeof value === 'string' && NON_FINITE_TEXT.test(value.trim())) return ABSENCE_MISSING;
   const number = Number(value);
-  if (Number.isNaN(number)) return typeof value === 'string' ? value : 'NaN';
-  if (!Number.isFinite(number)) return number < 0 ? `${MINUS_SIGN}\u221e` : '\u221e';
+  if (Number.isNaN(number)) return typeof value === 'string' ? value : ABSENCE_MISSING;
+  if (!Number.isFinite(number)) return ABSENCE_MISSING;
   if (number === 0) return '0';
   const negative = number < 0;
   const absolute = Math.abs(number);
@@ -66,8 +69,7 @@ export function compactFormat(value: number | string | bigint, locale = DEFAULT_
 /** Inspection shows the represented numeric value; compact notation belongs to axes and summaries. */
 export function formatInspectionNumber(value: number, locale = DEFAULT_LOCALE): string {
   const loc = normalizedLocale(locale);
-  if (Number.isNaN(value)) return 'NaN';
-  if (!Number.isFinite(value)) return value < 0 ? `${MINUS_SIGN}\u221e` : '\u221e';
+  if (!Number.isFinite(value)) return ABSENCE_MISSING;
   if (value === 0) return '0';
   return replaceMinus(
     numberFormat(loc, 'insp', { maximumSignificantDigits: 21, useGrouping: true }).format(value)

@@ -1,5 +1,6 @@
 import type { ChartInteraction, ChartScene, MeasureText, PlotRect, SceneMark } from './scene.js';
 import { sparseTicks } from './axes.js';
+import { readableAbsence } from '../data/absence.js';
 
 export interface DataLabel {
   text: string;
@@ -75,7 +76,7 @@ export function inspectionText({ tooltip }: ChartInteraction<unknown>): string {
   return [
     tooltip.context,
     tooltip.title,
-    ...tooltip.rows.map((row) => `${row.label}: ${row.value}`)
+    ...tooltip.rows.map((row) => `${row.label}: ${readableAbsence(row.value)}`)
   ]
     .filter(Boolean)
     .join('; ');

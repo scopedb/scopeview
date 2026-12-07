@@ -66,7 +66,7 @@
   overflow: visible;
 }
 .value-sparkline-empty {
-  stroke: var(--color-border);
+  stroke: var(--color-chart-absence-border);
   stroke-width: 1;
-  stroke-dasharray: 2 2;
+  stroke-dasharray: var(--scope-chart-dash-absence);
 }

@@ -42,10 +42,41 @@
   font-size: var(--scope-chart-font-size-center);
   font-variant-numeric: tabular-nums;
 }
-.center span,
-.status {
+.center span {
   font-size: var(--scope-chart-font-size-caption);
   color: var(--color-text-secondary);
+}
+.status {
+  padding: var(--scope-chart-space-large);
+  text-align: center;
+  font-size: var(--scope-chart-font-size-body);
+  color: var(--color-text-secondary);
+  background: var(--color-surface);
+  z-index: 3;
+  overflow-wrap: anywhere;
+}
+.status.error {
+  color: var(--color-text-danger);
+}
+.status.loading {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-surface-hover),
+    var(--color-surface),
+    var(--color-surface-hover)
+  );
+  background-size: 200% 100%;
+  animation: sweep var(--scope-chart-motion-loading) ease-in-out infinite;
+}
+@keyframes sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status.loading {
+    animation: none;
+  }
 }
 .tooltip {
   position: fixed;

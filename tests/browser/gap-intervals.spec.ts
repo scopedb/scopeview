@@ -73,6 +73,10 @@ test('gapIntervals renders shaded bands, breaks lines across gaps, layers over p
         const gapPx = sampleRgba(gapMidX, sampleY);
         const gapPartialPx = sampleRgba(gapPartialX, sampleY);
         const partialOnlyPx = sampleRgba(partialOnlyX, sampleY);
+        // Scan a short 16px horizontal slice inside the gap band to verify diagonal hatch variance.
+        const hatchColors = new Set<string>();
+        for (let dx = 0; dx < 16; dx++)
+          hatchColors.add(sampleRgba(gapMidX - 8 + dx, sampleY).join(','));
 
         // Hover inside gap band and check tooltip text!
         plotEl.dispatchEvent(
@@ -107,6 +111,7 @@ test('gapIntervals renders shaded bands, breaks lines across gaps, layers over p
           gapPx,
           gapPartialPx,
           partialOnlyPx,
+          hatchColorCount: hatchColors.size,
           gapTooltipHidden,
           gapTooltipTitle,
           gapTooltipRows,
@@ -124,10 +129,11 @@ test('gapIntervals renders shaded bands, breaks lines across gaps, layers over p
       }
     );
 
-    // Gap shading differs visibly from clean plot background AND from partial-only shading.
+    // Gap shading differs visibly from clean plot background AND from partial-only shading, and draws a hatched texture.
     expect(result.gapPx).not.toEqual(result.cleanPx);
     expect(result.partialOnlyPx).not.toEqual(result.cleanPx);
     expect(result.gapPartialPx).not.toEqual(result.partialOnlyPx);
+    expect(result.hatchColorCount).toBeGreaterThanOrEqual(2);
 
     // Hovering inside the gap displays the gap label and zero data rows (never snaps to nearest point).
     expect(result.gapTooltipHidden).toBe(false);

@@ -5,6 +5,14 @@ import {
   type CompiledChart
 } from '../families/metrics/document.js';
 import type { ChartDisplayType } from '../families/metrics/spec.js';
+import {
+  ABSENCE_ARIA_NULL,
+  ABSENCE_EMPTY,
+  ABSENCE_LOADING,
+  ABSENCE_MISSING,
+  ABSENCE_NULL,
+  readableAbsence
+} from '../data/absence.js';
 import { compactFormat } from '../data/format.js';
 import { prepareAggregateValues } from '../families/metrics/prepared.js';
 import { legendReadings } from '../families/metrics/readings.js';
@@ -547,14 +555,8 @@ export class ScopeChartElement extends HTMLElement {
       if (error) {
         this.#status('error', error);
         this.#emit('scope-error', { message: error });
-      } else if (this.loading) this.#status('loading', 'Loading chart…');
-      else
-        this.#status(
-          'empty',
-          compiled
-            ? 'No plottable data. View data to inspect the returned values.'
-            : 'Provide a chart document.'
-        );
+      } else if (this.loading) this.#status('loading', ABSENCE_LOADING);
+      else this.#status('empty', compiled ? ABSENCE_EMPTY : 'Provide a chart document.');
       return;
     }
     try {
@@ -585,7 +587,7 @@ export class ScopeChartElement extends HTMLElement {
         }
       } else {
         if (!this.#plot) {
-          this.#status('loading', 'Loading chart…');
+          this.#status('loading', ABSENCE_LOADING);
           const create = await this.renderer();
           if (revision !== this.#revision || !this.isConnected) return;
           this.#plot = create(
@@ -672,7 +674,10 @@ export class ScopeChartElement extends HTMLElement {
         'aria-label',
         [
           series.name,
-          ...columns.map((column, i) => `${column}: ${readings.get(series.name)?.[i] ?? '—'}`)
+          ...columns.map(
+            (column, i) =>
+              `${column}: ${readableAbsence(readings.get(series.name)?.[i] ?? ABSENCE_MISSING)}`
+          )
         ].join(', ')
       );
       button.style.setProperty(
@@ -938,8 +943,8 @@ export class ScopeChartElement extends HTMLElement {
     for (const values of data.rows.slice(this.#page * 50, (this.#page + 1) * 50)) {
       const row = node('tr');
       for (const value of values) {
-        const cell = node('td', '', value ?? 'NULL');
-        if (value === null) cell.setAttribute('aria-label', 'SQL NULL');
+        const cell = node('td', '', value ?? ABSENCE_NULL);
+        if (value === null) cell.setAttribute('aria-label', ABSENCE_ARIA_NULL);
         else if (value === '') cell.setAttribute('aria-label', 'Empty string');
         row.append(cell);
       }

@@ -13,9 +13,15 @@ import { CanvasSurface } from './surface.js';
 import { SceneInput } from './scene-input.js';
 import { contrastingInk, inspectionFill } from './contrast.js';
 import { fitLabel } from '../../core/labels.js';
+import { ABSENCE_PARTIAL } from '../../data/absence.js';
 import {
+  absenceHatchSpacing as tokenAbsenceHatchSpacing,
   activeSampleRadius as tokenActiveSampleRadius,
   cellHoverLightness as tokenCellHoverLightness,
+  dashAbsence as tokenDashAbsence,
+  dashContext as tokenDashContext,
+  dashGuide as tokenDashGuide,
+  dashSeries as tokenDashSeries,
   donutPinnedWidth as tokenDonutPinnedWidth,
   frameDark as tokenFrameDark,
   frameInner as tokenFrameInner,
@@ -26,7 +32,6 @@ import {
   linePinnedWidth as tokenLinePinnedWidth,
   lineWidth as tokenLineWidth,
   mutedOpacity as tokenMutedOpacity,
-  partialOpacity as tokenPartialOpacity,
   pinnedWidth as tokenPinnedWidth,
   pointHoverGrowth as tokenPointHoverGrowth,
   pointMutedOpacity as tokenPointMutedOpacity,
@@ -424,31 +429,49 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.clipped(ctx, () => {
       if (this.model!.partial) {
         ctx.save();
-        ctx.globalAlpha = tokenPartialOpacity;
-        ctx.fillStyle = this.color('var(--color-text-primary)');
+        ctx.fillStyle = this.color('var(--color-chart-absence-partial)');
         this.rectangle(ctx, this.model!.partial!);
         ctx.restore();
       }
       if (this.model!.gaps?.length) {
         const plot = this.model!.rect;
+        const absenceDash = tokenDashAbsence as number[];
+        const absenceBorder = 'var(--color-chart-absence-border)';
         for (const gap of this.model!.gaps) {
           ctx.save();
           ctx.fillStyle = this.color(
-            gap.omitted ? 'var(--color-chart-gap-omitted-fill)' : 'var(--color-chart-gap-fill)'
+            gap.omitted ? 'var(--color-chart-absence-omitted)' : 'var(--color-chart-absence-gap)'
           );
           this.rectangle(ctx, gap);
-          if (!gap.omitted) {
-            ctx.setLineDash([3, 3]);
+          if (gap.omitted) {
+            if (gap.width > 1 && gap.height > 1) {
+              ctx.setLineDash(absenceDash);
+              ctx.strokeStyle = this.color(absenceBorder);
+              ctx.lineWidth = tokenRuleWidth;
+              ctx.strokeRect(gap.x + 0.5, gap.y + 0.5, gap.width - 1, gap.height - 1);
+            }
+          } else {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(gap.x, gap.y, gap.width, gap.height);
+            ctx.clip();
+            ctx.strokeStyle = this.color('var(--color-chart-absence-hatch)');
+            ctx.lineWidth = tokenRuleWidth;
+            ctx.beginPath();
+            for (
+              let offset = -gap.height;
+              offset < gap.width + gap.height;
+              offset += tokenAbsenceHatchSpacing
+            ) {
+              ctx.moveTo(gap.x + offset, gap.y + gap.height);
+              ctx.lineTo(gap.x + offset + gap.height, gap.y);
+            }
+            ctx.stroke();
+            ctx.restore();
+            ctx.setLineDash(absenceDash);
             if (plot) {
               if (gap.x > plot.x + 0.5)
-                this.line(
-                  ctx,
-                  gap.x,
-                  gap.y,
-                  gap.x,
-                  gap.y + gap.height,
-                  'var(--color-chart-gap-border)'
-                );
+                this.line(ctx, gap.x, gap.y, gap.x, gap.y + gap.height, absenceBorder);
               if (gap.x + gap.width < plot.x + plot.width - 0.5)
                 this.line(
                   ctx,
@@ -456,7 +479,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
                   gap.y,
                   gap.x + gap.width,
                   gap.y + gap.height,
-                  'var(--color-chart-gap-border)'
+                  absenceBorder
                 );
             }
             ctx.setLineDash([]);
@@ -470,6 +493,10 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
               if (text) {
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
+                ctx.lineWidth = 3;
+                ctx.lineJoin = 'round';
+                ctx.strokeStyle = this.color('var(--color-surface)');
+                ctx.strokeText(text, gap.x + gap.width / 2, gap.y + gap.height / 2);
                 ctx.fillStyle = this.color('var(--color-text-secondary)');
                 ctx.fillText(text, gap.x + gap.width / 2, gap.y + gap.height / 2);
               }
@@ -509,7 +536,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           const r = isLine ? 3 : 4;
           const pad = isLine ? 5 : 7;
           if (isLine) {
-            ctx.setLineDash([4, 3]);
+            ctx.setLineDash(tokenDashContext as number[]);
             this.line(ctx, a.x, plot.y, a.x, plot.y + plot.height, a.color);
             ctx.setLineDash([]);
           }
@@ -617,7 +644,10 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         if (mark.stroke && mark.stroke !== 'none') {
           ctx.lineCap = 'round';
           ctx.lineJoin = 'round';
-          ctx.setLineDash((mark.dash as number[] | undefined) ?? (mark.dashed ? [5, 4] : []));
+          ctx.setLineDash(
+            (mark.dash as number[] | undefined) ??
+              (mark.dashed ? (tokenDashSeries as number[]) : [])
+          );
           ctx.stroke(path);
         }
       } else {
@@ -722,7 +752,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         ctx.strokeStyle = this.color(mark.stroke ?? 'var(--color-text-primary)');
         ctx.lineWidth = pinned ? tokenLinePinnedWidth : tokenLineHoverWidth;
         ctx.lineCap = 'round';
-        ctx.setLineDash(mark.dashed ? [5, 4] : []);
+        ctx.setLineDash(mark.dashed ? (tokenDashSeries as number[]) : []);
         ctx.stroke(this.input.path(mark));
         return;
       }
@@ -978,7 +1008,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         if (r && value?.interval) {
           const interval = value.interval;
           if (this.state.inspectionPinned) {
-            ctx.setLineDash([2, 3]);
+            ctx.setLineDash(tokenDashGuide as number[]);
             const guide = 'var(--color-chart-inspection-guide, var(--color-chart-guide))';
             if (!interval.startClipped)
               this.line(ctx, interval.x, r.y, interval.x, r.y + r.height, guide);
@@ -1010,7 +1040,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         ctx.textAlign = 'right';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = this.color('var(--color-text-tertiary)');
-        ctx.fillText('Partial data', r.x + r.width, r.y - 8);
+        ctx.fillText(ABSENCE_PARTIAL, r.x + r.width, r.y - 8);
         ctx.restore();
       }
       if (selected && selected.key !== value?.key)
@@ -1050,7 +1080,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         scene.interactive !== false
       ) {
         this.clipped(ctx, () => {
-          ctx.setLineDash([2, 3]);
+          ctx.setLineDash(tokenDashGuide as number[]);
           const x = r.x + this.state.linkedCursor! * r.width;
           this.line(
             ctx,

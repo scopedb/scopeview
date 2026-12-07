@@ -33,6 +33,8 @@ Synchronous factories return a `ChartView`:
 | --------------- | --------------------------------------------------------------------------- |
 | `update(input)` | Validate and replace data within the mounted family                         |
 | `theme`         | Read or replace a mode shortcut or strict [theme object](styling.md#themes) |
+| `loading`       | Toggle the built-in shimmer loading state (`Loading chart…`)                |
+| `error`         | Display or clear an error alert (`role="alert"`) in `--color-text-danger`   |
 | `refresh()`     | Re-read host tokens and refresh rendering                                   |
 | `dispose()`     | Release the view's DOM, observers and listeners; safe to repeat             |
 
@@ -42,15 +44,17 @@ Keep the input document in application state. A headless view does not expose co
 
 ## Options and readings
 
-| Option                       | Default     | Behavior                                                               |
-| ---------------------------- | ----------- | ---------------------------------------------------------------------- |
-| `theme`                      | `'light'`   | Mode shortcut or theme object; `system` follows the OS preference      |
-| `axes`                       | `'minimal'` | Sparse rulers; use `'full'` or `'none'` when needed                    |
-| `tooltip`                    | `true`      | Show the built-in reading                                              |
-| `onInspect(target, context)` | —           | Receive the transient reading and source context, or two `null` values |
-| `onSelect(target, context)`  | —           | Receive persistent selection and context after enabling interactions   |
-| `onNavigate(href, target, context)` | —    | Intercept click or Enter/Space activation of a row declared in `options.rowLinks` |
-| `onError(error)`             | —           | Receive asynchronous rendering failures                                |
+| Option                              | Default     | Behavior                                                                        |
+| ----------------------------------- | ----------- | ------------------------------------------------------------------------------- |
+| `theme`                             | `'light'`   | Mode shortcut or theme object; `system` follows the OS preference               |
+| `axes`                              | `'minimal'` | Sparse rulers; use `'full'` or `'none'` when needed                             |
+| `tooltip`                           | `true`      | Show the built-in reading                                                       |
+| `loading`                           | `false`     | Mount in the built-in shimmer loading state (`Loading chart…`)                  |
+| `error`                             | `null`      | Mount with an error alert message rendered in `--color-text-danger`             |
+| `onInspect(target, context)`        | —           | Receive the transient reading and source context, or two `null` values          |
+| `onSelect(target, context)`         | —           | Receive persistent selection and context after enabling interactions            |
+| `onNavigate(href, target, context)` | —           | Intercept click or Enter/Space activation of a row declared in `options.rowLinks` |
+| `onError(error)`                    | —           | Receive asynchronous rendering failures                                         |
 
 A target contains `key`, original `sources` and `tooltip` rows. Metric sources are result rows; trace/profile sources are spans/frames. `tooltip: false` keeps inspection callbacks available. Invalid document errors throw at the API call rather than arriving through `onError`.
 

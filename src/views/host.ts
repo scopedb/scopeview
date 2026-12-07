@@ -6,6 +6,8 @@ export interface ChartView {
   update(document: unknown): void;
   refresh(): void;
   theme: ChartTheme;
+  loading?: boolean;
+  error?: string | null;
   dispose(): void;
 }
 /** Report updates may need to download a different metric layout. */
