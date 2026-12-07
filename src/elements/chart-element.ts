@@ -565,6 +565,7 @@ export class ScopeChartElement extends HTMLElement {
         const metrics = this.#el('.metrics');
         metrics.replaceChildren();
         metrics.hidden = false;
+        const locale = compiled.document.options?.locale;
         for (const value of prepareAggregateValues(compiled.dataset, compiled.config.mapping)) {
           const metric = node('div', 'metric');
           const column = compiled.dataset.columns.find((c) => c.id === value.id)!;
@@ -572,9 +573,9 @@ export class ScopeChartElement extends HTMLElement {
           const raw = compiled.document.data.rows[0][column.columnIndex];
           const compact =
               value.value === null || display
-                ? formatQuantity(raw, display)
-                : compactFormat(value.value),
-            exact = formatQuantity(raw, display);
+                ? formatQuantity(raw, display, locale)
+                : compactFormat(value.value, locale),
+            exact = formatQuantity(raw, display, locale);
           metric.append(
             node('div', 'metric-label', value.label),
             node('div', 'metric-value', compact)

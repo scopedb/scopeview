@@ -1,6 +1,13 @@
 import { fail, object, text, TEXT_LIMIT } from '../../data/validation.js';
 export { fail, object, text } from '../../data/validation.js';
-export { formatInteger } from '../../data/integer-format.js';
+import {
+  DEFAULT_LOCALE,
+  decimalSeparator,
+  formatInteger,
+  MINUS_SIGN,
+  resolveLocale
+} from '../../data/number-format.js';
+export { formatInteger };
 import { boolean } from '../../data/validation.js';
 
 export const ENTITY_LIMITS = Object.freeze({
@@ -29,6 +36,7 @@ export interface EntityDocument {
 export interface EntityOptions {
   interactive?: boolean;
   rowHeight?: number;
+  locale?: string;
 }
 export function integer(value: unknown, path: string, signed = false): string {
   const result = text(value, path, true);
@@ -79,10 +87,12 @@ export function documentHeader(input: Record<string, unknown>): EntityDocument {
   if (input.title !== undefined) result.title = text(input.title, 'title');
   if (input.description !== undefined) result.description = text(input.description, 'description');
   if (input.options !== undefined) {
-    const options = object(input.options, 'options', ['interactive', 'rowHeight']);
+    const options = object(input.options, 'options', ['interactive', 'rowHeight', 'locale']);
     result.options = {};
     if (options.interactive !== undefined)
       result.options.interactive = boolean(options.interactive, 'options.interactive');
+    if (options.locale !== undefined)
+      result.options.locale = resolveLocale(options.locale, 'options.locale');
     if (options.rowHeight !== undefined) {
       if (
         !Number.isFinite(options.rowHeight) ||
@@ -175,7 +185,11 @@ export function ratio(value: bigint, total: bigint): number {
   if (!total) return 0;
   return Number(value) / Number(total);
 }
-export function formatNanoseconds(value: bigint, resolution?: bigint): string {
+export function formatNanoseconds(
+  value: bigint,
+  resolution?: bigint,
+  locale = DEFAULT_LOCALE
+): string {
   const magnitude = value < 0n ? -value : value;
   const [divisor, unit] =
     magnitude >= 1_000_000_000n
@@ -188,10 +202,11 @@ export function formatNanoseconds(value: bigint, resolution?: bigint): string {
   const digits =
     resolution !== undefined && resolution < divisor / 1000n ? divisor.toString().length - 1 : 3;
   const scale = 10n ** BigInt(digits);
-  const whole = magnitude / divisor,
+  const whole = formatInteger(magnitude / divisor, locale),
     fraction = (((magnitude % divisor) * scale) / divisor)
       .toString()
       .padStart(digits, '0')
       .replace(/0+$/, '');
-  return `${value < 0n ? '-' : ''}${whole}${fraction ? `.${fraction}` : ''} ${unit}`;
+  const sep = decimalSeparator(locale);
+  return `${value < 0n ? MINUS_SIGN : ''}${whole}${fraction ? `${sep}${fraction}` : ''} ${unit}`;
 }

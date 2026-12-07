@@ -190,7 +190,7 @@ describe('native chart layout contracts', () => {
     }
     expect(value.points).toEqual([]);
     expect(value.anchor.y).toBeLessThan(m.baseline!);
-    expect(value.tooltip.rows.map((row) => row.value)).toEqual(['2', '3', '-4']);
+    expect(value.tooltip.rows.map((row) => row.value)).toEqual(['2', '3', '−4']);
     expect(value.bars?.map((bar) => bar.series)).toEqual(['one', 'two', 'negative']);
     const negative = layout(axis([['a', 'one', '-4']]));
     expect(negative.interactions[0].anchor.y).toBe(negative.baseline);

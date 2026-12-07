@@ -1,11 +1,17 @@
-import { formatQuantity, type QuantityDisplay } from '../data/semantics.js';
+import { formatQuantity, DEFAULT_LOCALE } from '../data/number-format.js';
+import type { QuantityDisplay } from '../data/semantics.js';
 
 export type ScalarDeltaDirection = 'up' | 'down' | 'flat';
 export type ScalarDeltaPolarity = 'higher-is-better' | 'lower-is-better' | 'neutral';
 export type ScalarDeltaOutcome = 'good' | 'bad' | 'neutral';
 
 export interface ScalarDelta {
+  /** Signed numeric string formatted through ScopeView's number grammar, or null. */
   value: string | null;
+  /** 'percent' formats a ratio (e.g. '0.184' -> '+18.4%') at shared share precision; 'number' (default) uses formatQuantity. */
+  format?: 'number' | 'percent';
+  /** Optional display conversion for numeric deltas; defaults to the parent scalar's display. */
+  display?: Omit<QuantityDisplay, 'field'>;
   label?: string;
   direction?: ScalarDeltaDirection;
   polarity?: ScalarDeltaPolarity;
@@ -170,10 +176,11 @@ export function buildSparklineGeometry(
 export function sparklineAriaLabel(
   sparkline: ScalarSparkline,
   geometry: Pick<SparklineGeometry, 'pointCount' | 'lastRaw'>,
-  display?: Omit<QuantityDisplay, 'field'>
+  display?: Omit<QuantityDisplay, 'field'>,
+  locale = DEFAULT_LOCALE
 ): string {
   if (sparkline.label !== undefined && sparkline.label.length > 0) return sparkline.label;
   if (geometry.pointCount === 0 || geometry.lastRaw === null) return 'trend, no data';
   const unit = geometry.pointCount === 1 ? 'point' : 'points';
-  return `trend, ${geometry.pointCount} ${unit}, last ${formatQuantity(geometry.lastRaw, display)}`;
+  return `trend, ${geometry.pointCount} ${unit}, last ${formatQuantity(geometry.lastRaw, display, locale)}`;
 }

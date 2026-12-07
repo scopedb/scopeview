@@ -138,10 +138,12 @@ export function layoutContext(
     return layoutAxisLabels(scene, measure);
   };
   const visible = compiled.series.filter((series) => !hidden.has(series.name));
+  const locale = compiled.document.options?.locale;
   const quantity = (id: string, source: readonly (string | null)[]) =>
     formatQuantity(
       source[dataset.columns.find((c) => c.id === id)!.columnIndex],
-      compiled.displays.get(id)
+      compiled.displays.get(id),
+      locale
     );
   const model: ChartScene = {
     width,

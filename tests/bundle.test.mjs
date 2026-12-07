@@ -41,16 +41,16 @@ const size = (output) =>
   );
 
 for (const [entry, limit] of Object.entries({
-  scalar: 5.6,
+  scalar: 6.5,
   chart: 44,
-  'chart/axis': 37,
-  'chart/scatter': 34,
+  'chart/axis': 38,
+  'chart/scatter': 35,
   'chart/donut': 34,
   'chart/top-list': 34,
   'chart/treemap': 34,
-  trace: 24,
-  flame: 23,
-  headless: 50
+  trace: 25,
+  flame: 24,
+  headless: 51
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(

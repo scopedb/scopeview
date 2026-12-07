@@ -87,14 +87,19 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
           {
             label: 'Publishes / h',
             value: '1234',
-            delta: { value: '+18.4%', label: 'vs prev 1h', polarity: 'higher-is-better' },
+            delta: {
+              value: '0.184',
+              format: 'percent',
+              label: 'vs prev 1h',
+              polarity: 'higher-is-better'
+            },
             sparkline: { values: trend14 }
           },
           {
             label: 'Ingestion Lag',
             value: '412',
             display: { divisor: '1', unit: 'ms', decimals: 0 },
-            delta: { value: '+95 ms', label: 'vs prev 1h', polarity: 'lower-is-better' },
+            delta: { value: '95', label: 'vs prev 1h', polarity: 'lower-is-better' },
             sparkline: {
               values: ['180', '210', null, '380', '412'],
               color: 'var(--color-chart-series-2-line)',
@@ -105,13 +110,13 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
             label: 'P99 Latency',
             value: '142',
             display: { divisor: '1', unit: 'ms', decimals: 0 },
-            delta: { value: '-18 ms', label: 'vs prev 1h', polarity: 'lower-is-better' },
+            delta: { value: '-18', label: 'vs prev 1h', polarity: 'lower-is-better' },
             sparkline: { values: ['190', '160', '142'] }
           },
           {
             label: 'Active Repos',
             value: '8420',
-            delta: { value: '0.0%', label: 'unchanged' },
+            delta: { value: '0', format: 'percent', label: 'unchanged' },
             sparkline: { values: ['42'] }
           },
           {
@@ -196,8 +201,8 @@ test('composite KPI cards render delta outcomes with ▲/▼ glyphs, accessible 
       outcome: 'good',
       direction: 'down',
       deltaGlyph: '▼',
-      deltaText: '-18 ms',
-      deltaAriaLabel: '-18 ms vs prev 1h (down, good)'
+      deltaText: '−18 ms',
+      deltaAriaLabel: '−18 ms vs prev 1h (down, good)'
     });
     // Gap splits path into two separate M...L... subpaths and palette token resolves to an rgb() color.
     expect(result.cards[1].pathD?.split(' ')).toHaveLength(2);
@@ -257,7 +262,8 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
           'VeryLongUnbrokenMetricIdentifier_ForMobileWrappingVerification_超过三十个字的超长指标标题测试',
         value: '-9007199254740993',
         delta: {
-          value: '-999,999.99%',
+          value: '-9999.999',
+          format: 'percent',
           label: 'compared_to_previous_30_day_rolling_baseline_window',
           polarity: 'higher-is-better'
         },
@@ -275,6 +281,16 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
       document.documentElement.scrollWidth > document.documentElement.clientWidth ||
       scalarHost.scrollWidth > scalarHost.clientWidth + 1;
     const isolatedCircles = root.querySelectorAll('.value')[1].querySelectorAll('circle').length;
+    const negativeValueText = root.querySelector('.value-number')?.textContent;
+    const negativeDeltaText = root.querySelector('.value-delta-value')?.textContent;
+
+    // Preformatted delta strings must be rejected so all numeric values go through the library formatter.
+    let preformattedError = '';
+    try {
+      view.update({ value: '1', delta: { value: '-8%' } });
+    } catch (error) {
+      preformattedError = String(error);
+    }
 
     // Invalid update preserves previous rendered content atomically.
     let invalidError = '';
@@ -307,6 +323,9 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
     return {
       overflow,
       isolatedCircles,
+      negativeValueText,
+      negativeDeltaText,
+      preformattedError,
       invalidError,
       stillTwoCards,
       emptyText,
@@ -317,6 +336,9 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
 
   expect(result.overflow).toBe(false);
   expect(result.isolatedCircles).toBe(2);
+  expect(result.negativeValueText).toBe('−9,007,199,254,740,993');
+  expect(result.negativeDeltaText).toBe('▼−999,999.9%');
+  expect(result.preformattedError).toContain('numeric string');
   expect(result.invalidError).toContain('palette token');
   expect(result.stillTwoCards).toBe(2);
   expect(result.emptyText).toBe('No data');

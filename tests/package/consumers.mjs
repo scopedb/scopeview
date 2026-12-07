@@ -164,7 +164,7 @@ const kpi = createScalar(
     label: 'P99 Latency',
     value: '1420',
     display: { divisor: '1000', decimals: 2, unit: 's' },
-    delta: { value: '-8%', polarity: 'lower-is-better' },
+    delta: { value: '-0.08', format: 'percent', polarity: 'lower-is-better' },
     sparkline: { values: ['1800', '1650', null, '1420'] }
   },
   { theme: 'light' }
@@ -226,10 +226,10 @@ window.__consumer = { kpi, axis, instanceofChecks };
     (sum, item) => sum + gzipSync(item.type === 'chunk' ? item.code : item.source).byteLength,
     0
   );
-  // Single-chart axis + scalar + theme + interactions combined in a real Vite app stays <= 42 KiB gzip.
+  // Single-chart axis + scalar + theme + interactions combined in a real Vite app stays <= 44 KiB gzip.
   assert.ok(
-    viteGzipBytes <= 42 * 1024,
-    `Vite multi-subpath consumer gzip size ${viteGzipBytes} exceeds 42 KiB`
+    viteGzipBytes <= 44 * 1024,
+    `Vite multi-subpath consumer gzip size ${viteGzipBytes} exceeds 44 KiB`
   );
 
   const viteServer = await startStaticServer(resolve(viteDir, 'dist'));

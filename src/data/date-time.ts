@@ -48,7 +48,7 @@ export function formatDateTime(value: Instant, timeZone = localTimeZone()): stri
   );
 }
 export function formatTimeRange(start: Instant, end: Instant, timeZone = localTimeZone()): string {
-  return `${formatDateTime(start, timeZone)} → ${formatDateTime(end, timeZone)}`;
+  return `${formatDateTime(start, timeZone)} – ${formatDateTime(end, timeZone)}`;
 }
 export function zoneLabel(value: Instant = Date.now(), timeZone = localTimeZone()): string {
   let formatter = zoneCache.get(timeZone);

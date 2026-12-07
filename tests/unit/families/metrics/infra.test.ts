@@ -355,7 +355,7 @@ describe('category families', () => {
     ]);
     expect(model.interactions.map((item) => item.tooltip.rows[0].value)).toEqual([
       '3',
-      '-4',
+      '−4',
       '0',
       'NULL'
     ]);

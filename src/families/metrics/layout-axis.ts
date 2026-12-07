@@ -132,10 +132,11 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     }
     return { series, points: pts };
   });
+  const locale = compiled.document.options?.locale;
   const emptyGapOnly = extents.length === 0 && declaredGaps.length > 0;
   const yAxis = emptyGapOnly
     ? { domain: [0, 1] as [number, number], ticks: [] as number[], labels: [] as string[] }
-    : numericAxis(extents, height < 240 ? 3 : 5, displayType !== 'line');
+    : numericAxis(extents, height < 240 ? 3 : 5, displayType !== 'line', locale);
   if (report && yAxis.labels.length) {
     const units = new Set(mapping.y.map((id) => compiled.displays.get(id)?.unit));
     const unit = units.size === 1 ? units.values().next().value : undefined;
@@ -501,7 +502,8 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
         const metric = dataset.columns.find((c) => c.label === p.row.metric)!;
         const text = formatQuantity(
           p.row.source[metric.columnIndex],
-          compiled.displays.get(metric.id)
+          compiled.displays.get(metric.id),
+          locale
         );
         labels.push({
           text,
@@ -516,7 +518,11 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       const last = points.at(-1)!;
       const metric = dataset.columns.find((c) => c.label === last.row.metric)!;
       labels.push({
-        text: formatQuantity(last.row.source[metric.columnIndex], compiled.displays.get(metric.id)),
+        text: formatQuantity(
+          last.row.source[metric.columnIndex],
+          compiled.displays.get(metric.id),
+          locale
+        ),
         x: centerX(last.position) + 8,
         y: y(last.top),
         series: series.name,
@@ -633,7 +639,8 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
               const column = dataset.columns.find((c) => c.label === v.row.metric)!;
               return formatQuantity(
                 v.row.source[column.columnIndex],
-                compiled.displays.get(column.id)
+                compiled.displays.get(column.id),
+                locale
               );
             })(),
             color: v?.point.color ?? color(series, position, displayType === 'line')
@@ -656,7 +663,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
                   const sum = raw.every((v) => /^[+-]?\d+$/.test(v))
                     ? String(raw.reduce((sum, v) => sum + BigInt(v), 0n))
                     : String(values.reduce((sum, v) => sum + v.row.y, 0));
-                  return formatQuantity(sum, compiled.displays.get(mapping.y[0]));
+                  return formatQuantity(sum, compiled.displays.get(mapping.y[0]), locale);
                 })()
               }
             }

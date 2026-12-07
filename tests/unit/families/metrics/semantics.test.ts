@@ -636,10 +636,10 @@ describe('chart inspection formatting', () => {
   it('preserves large and small represented values without compact rounding', () => {
     expect(formatInspectionNumber(1234567.89123)).toBe('1,234,567.89123');
     expect(formatInspectionNumber(0.000000001)).toBe('0.000000001');
-    expect(formatInspectionNumber(-12345.678901)).toBe('-12,345.678901');
+    expect(formatInspectionNumber(-12345.678901)).toBe('−12,345.678901');
     expect(formatInspectionNumber(0)).toBe('0');
-    expect(compactFormat(0.000000001)).toBe('1.00e-9');
-    expect(compactFormat(-0.000000001)).toBe('-1.00e-9');
+    expect(compactFormat(0.000000001)).toBe('1.00e−9');
+    expect(compactFormat(-0.000000001)).toBe('−1.00e−9');
     expect(compactFormat(0)).toBe('0');
   });
 });

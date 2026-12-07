@@ -1,7 +1,8 @@
 import { layoutContext, add, type MetricLayout } from './layout-common.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { compactFormat, formatInspectionNumber } from '../../data/compact-format.js';
+import { formatQuantity, formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
+import type { ResultRow } from '../../data/result.js';
 import { chartColumn, chartColumnLabel } from './dataset.js';
-import { compactFormat, formatInspectionNumber } from '../../data/format.js';
 import { prepareDistributionData } from './prepared.js';
 import { ringSectorPath } from './radial-geometry.js';
 import {
@@ -37,6 +38,28 @@ export const layoutDonut: MetricLayout = (
   const total = rows.reduce((sum, row) => sum + row.value, 0);
   if (!Number.isFinite(total))
     throw new Error('The distribution total exceeds finite number precision.');
+  const column = chartColumn(dataset, mapping.value)!;
+  const display = compiled.displays.get(mapping.value);
+  const locale = compiled.document.options?.locale;
+  const formatTotal = (sources: readonly ResultRow[], fallback: number): string => {
+    if (!sources.length)
+      return display ? formatQuantity('0', display, locale) : compactFormat(0, locale);
+    const raw = sources.map((source) => source[column.columnIndex]);
+    if (raw.length === 1) return formatQuantity(raw[0], display, locale);
+    if (raw.every((value) => value !== null && /^[+-]?\d+$/.test(value.trim())))
+      return formatQuantity(
+        String(raw.reduce((sum, value) => sum + BigInt(value!.trim()), 0n)),
+        display,
+        locale
+      );
+    return display
+      ? formatQuantity(
+          String(fallback),
+          { divisor: '1', decimals: display.decimals, unit: display.unit },
+          locale
+        )
+      : formatInspectionNumber(fallback, locale);
+  };
   const radius = showLabels
       ? Math.min(height * 0.35, width * 0.28)
       : Math.min(width, height) * 0.41,
@@ -92,21 +115,9 @@ export const layoutDonut: MetricLayout = (
           {
             label: chartColumnLabel(dataset, mapping.value),
             format: 'number',
-            value: (() => {
-              const column = chartColumn(dataset, mapping.value)!,
-                display = compiled.displays.get(mapping.value);
-              const raw = row.sources.map((source) => source[column.columnIndex]);
-              if (raw.every((value) => value !== null && /^[+-]?\d+$/.test(value)))
-                return formatQuantity(
-                  String(raw.reduce((sum, value) => sum + BigInt(value!), 0n)),
-                  display
-                );
-              return display
-                ? `${row.value.toFixed(display.decimals ?? 2)}${display.unit ? ` ${display.unit}` : ''}`
-                : formatInspectionNumber(row.value);
-            })()
+            value: formatTotal(row.sources, row.value)
           },
-          { label: 'Share', value: `${(fraction * 100).toFixed(1)}%`, format: 'number' }
+          { label: 'Share', value: formatShare(fraction, SHARE_DECIMALS, locale), format: 'number' }
         ]
       })
     );
@@ -125,6 +136,10 @@ export const layoutDonut: MetricLayout = (
     }
     angle = end;
   }
-  model.center = { value: compactFormat(total), label: chartColumnLabel(dataset, mapping.value) };
+  const allSources = rows.flatMap((row) => row.sources);
+  model.center = {
+    value: display ? formatTotal(allSources, total) : compactFormat(total, locale),
+    label: chartColumnLabel(dataset, mapping.value)
+  };
   return finish(model);
 };

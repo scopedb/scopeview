@@ -14,9 +14,10 @@ Theme, host size and headless factory options are separate: see [styling](stylin
 
 These fields are accepted by all three document families. Interaction settings apply to plots; HTML numeric values have no plot input.
 
-| Option        | Accepted values and default                           | Behavior                                                                                                           |
-| ------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `interactive` | Boolean; defaults to `true`, except metric sparklines | Enables inspection and navigation input. `false` disables those actions; raw data access is controlled separately. |
+| Option        | Accepted values and default                           | Behavior                                                                                                                                                  |
+| ------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `interactive` | Boolean; defaults to `true`, except metric sparklines | Enables inspection and navigation input. `false` disables those actions; raw data access is controlled separately.                                        |
+| `locale`      | Optional BCP 47 locale tag; defaults to `'en-US'`     | Applies one deterministic number-formatting locale across axes, tooltips, legends, donut centers, shares and scalar values instead of host OS defaults.   |
 
 ## Component UI
 

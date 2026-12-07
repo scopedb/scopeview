@@ -1,4 +1,5 @@
-import { compactFormat, formatInspectionNumber } from '../../data/format.js';
+import { compactFormat, formatInspectionNumber } from '../../data/compact-format.js';
+import { DEFAULT_LOCALE } from '../../data/number-format.js';
 
 export type Domain = readonly [number, number];
 export interface NumericAxis {
@@ -31,7 +32,12 @@ export function linear(domain: Domain, range: Domain): (value: number) => number
 }
 
 /** Linear axes only. Round tick positions, never the observations or inspection values. */
-export function numericAxis(values: readonly number[], count: number, zero = false): NumericAxis {
+export function numericAxis(
+  values: readonly number[],
+  count: number,
+  zero = false,
+  locale = DEFAULT_LOCALE
+): NumericAxis {
   let [min, max] = extent(values);
   if (zero) {
     min = Math.min(0, min);
@@ -67,11 +73,9 @@ export function numericAxis(values: readonly number[], count: number, zero = fal
     if (value >= min && value !== ticks.at(-1)) ticks.push(value === 0 ? 0 : value);
   }
   if (ticks.length < 2) ticks.splice(0, ticks.length, min, max);
-  const labels = ticks.map((value) =>
-    Math.abs(value) >= 1e12 ? value.toExponential(2) : compactFormat(value)
-  );
+  const labels = ticks.map((value) => compactFormat(value, locale));
   if (new Set(labels).size !== labels.length) {
-    for (let i = 0; i < ticks.length; i++) labels[i] = formatInspectionNumber(ticks[i]);
+    for (let i = 0; i < ticks.length; i++) labels[i] = formatInspectionNumber(ticks[i], locale);
   }
   return { domain: [min, max], ticks, labels };
 }
