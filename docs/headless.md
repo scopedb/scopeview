@@ -145,7 +145,7 @@ const value = createScalar(document.querySelector<HTMLElement>('#chart')!, [
   {
     label: 'Requests',
     value: '9007199254740993',
-    delta: { value: '+12.4%', label: 'vs prev 1h', polarity: 'higher-is-better' },
+    delta: { value: '0.124', format: 'percent', label: 'vs prev 1h', polarity: 'higher-is-better' },
     sparkline: { values: ['820', '910', null, '1080', '1234'] }
   },
   { label: 'Errors', value: '0' },
@@ -156,16 +156,16 @@ value.update({
   label: 'Elapsed',
   value: '1500',
   display: { divisor: '1000', unit: 's', decimals: 2 },
-  delta: { value: '-18 ms', label: 'vs prev 1h', polarity: 'lower-is-better' }
+  delta: { value: '-18', display: { divisor: '1', unit: 'ms', decimals: 0 }, label: 'vs prev 1h', polarity: 'lower-is-better' }
 });
 ```
 
-`ScalarInput` is one `ScalarValue` or an array. Values are numeric strings or `null`, with optional `label`, `display`, `delta` and `sparkline`. Zero shows `0`, missing values show `NULL`, and an empty array shows “No data”. Only `theme` is accepted as a factory option. The result uses the same lifecycle and ignores plot height.
+`ScalarInput` is one `ScalarValue` or an array. Values are numeric strings or `null`, with optional `label`, `display`, `delta` and `sparkline`. Zero shows `0`, missing values show `NULL`, and an empty array shows “No data”. Factory options accept `theme` and an optional BCP 47 `locale` (default `'en-US'`). The result uses the same lifecycle and ignores plot height.
 
-| Optional field | Shape                                                                                                                                      | Behavior                                                                                                                                                                                                                                                                             |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `delta`        | `{ value: string \| null; label?: string; direction?: 'up' \| 'down' \| 'flat'; polarity?: 'higher-is-better' \| 'lower-is-better' \| 'neutral' }` | Displays a period-over-period change below the primary value with explicit `▲` / `▼` direction glyphs (never color alone). `null` renders `—`. `direction` is inferred from numeric sign when omitted; `polarity` defaults to `'neutral'` and derives `--color-chart-outcome-{good,bad,neutral}` colors. |
-| `sparkline`    | `{ values: readonly (string \| null)[]; color?: string; label?: string }`                                                                  | Renders an inline SVG trend line without Canvas. Straight segments break at `null` gaps, isolated samples draw 2px dots, and `color` accepts a hex value or ScopeView `-line` palette token (such as `var(--color-chart-series-2-line)`). `<svg role="img">` uses `label` or an automatic summary such as `trend, 14 points, last 1,234`. |
+| Optional field | Shape                                                                                                                                                                                | Behavior                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `delta`        | `{ value: string \| null; format?: 'number' \| 'percent'; display?: Omit<QuantityDisplay, 'field'>; label?: string; direction?: 'up' \| 'down' \| 'flat'; polarity?: 'higher-is-better' \| 'lower-is-better' \| 'neutral' }` | Displays a period-over-period numeric change below the primary value, formatted through ScopeView's number grammar (real U+2212 `−` minus, locale grouping, and 1-decimal percentage shares when `format: 'percent'`) with explicit `▲` / `▼` direction glyphs (never color alone). Numeric deltas inherit the parent `display` unless `delta.display` overrides it. `null` renders `—`. `direction` is inferred from numeric sign when omitted; `polarity` defaults to `'neutral'` and derives `--color-chart-outcome-{good,bad,neutral}` colors. |
+| `sparkline`    | `{ values: readonly (string \| null)[]; color?: string; label?: string }`                                                                                                            | Renders an inline SVG trend line without Canvas. Straight segments break at `null` gaps, isolated samples draw 2px dots, and `color` accepts a hex value or ScopeView `-line` palette token (such as `var(--color-chart-series-2-line)`). `<svg role="img">` uses `label` or an automatic summary such as `trend, 14 points, last 1,234`.                                                                        |
 
 The `/scalar` entry excludes Canvas and the metric compiler. Aggregate documents rendered through `/chart` or `/report` also use HTML but still validate their field mappings.
 

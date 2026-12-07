@@ -24,13 +24,18 @@ export const layoutScatter: MetricLayout = (compiled, hidden, width, height, mea
   const maximum = extent(rows.map((row) => row.size ?? 0))[1];
   const maxRadius = width < 480 ? 14 : 20;
   const inset = mapping.size ? maxRadius : 5;
+  const locale = compiled.document.options?.locale;
   const xAxis = numericAxis(
     rows.map((r) => r.x),
-    width < 480 ? 3 : 5
+    width < 480 ? 3 : 5,
+    false,
+    locale
   );
   const yAxis = numericAxis(
     rows.map((r) => r.y),
-    height < 240 ? 3 : 5
+    height < 240 ? 3 : 5,
+    false,
+    locale
   );
   const showTitles = !miniature && !compact;
   const r = frame(width, height, yAxis, showTitles, measure, inset, miniature, showTitles, compact);

@@ -26,6 +26,7 @@ const coreBaseModules = [
   'src/data/semantics.ts',
   'src/data/validation.ts',
   'src/data/integer-format.ts',
+  'src/data/number-format.ts',
   'src/theme/config.ts',
   'src/theme/visual-tokens.ts'
 ];
@@ -174,7 +175,7 @@ let fontCSS = '';
 for (const weight of [400, 600]) {
   const filename = `inter-latin-${weight}-normal.woff2`;
   await copyFile(`${fontRoot}/files/${filename}`, `dist/fonts/${filename}`);
-  fontCSS += `@font-face{font-family:Inter;font-style:normal;font-weight:${weight};font-display:swap;src:url('./fonts/${filename}') format('woff2')}\n`;
+  fontCSS += `@font-face{font-family:Inter;font-style:normal;font-weight:${weight};font-display:swap;font-feature-settings:'tnum';src:url('./fonts/${filename}') format('woff2')}\n`;
 }
 await writeFile('dist/fonts.css', fontCSS);
 await copyFile(`${fontRoot}/LICENSE`, 'dist/fonts/LICENSE');

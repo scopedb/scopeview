@@ -57,7 +57,7 @@ export const layoutTreemap: MetricLayout = (
   const { model } = layoutContext(compiled, hidden, width, height, measure, axes);
   const baseSize = measure.fontSize ?? tokenLabelSize;
   const fontScale = baseSize / tokenLabelSize;
-  const { items, staticView, display, bounds, makeInteraction } = categoryContext(
+  const { items, staticView, display, locale, bounds, makeInteraction } = categoryContext(
     compiled,
     model,
     hidden
@@ -107,7 +107,7 @@ export const layoutTreemap: MetricLayout = (
           kind: 'text',
           x: r.x + 8,
           y: r.y + 12 + size * 1.5,
-          text: fitted(formatQuantity(item.raw, display)),
+          text: fitted(formatQuantity(item.raw, display, locale)),
           fontSize: size,
           fontWeight: 600,
           key: item.key,

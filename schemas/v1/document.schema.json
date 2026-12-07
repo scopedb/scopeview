@@ -257,6 +257,9 @@
         "interactive": {
           "type": "boolean"
         },
+        "locale": {
+          "$ref": "#/$defs/nonemptyText"
+        },
         "annotations": {
           "type": "array",
           "items": {
@@ -307,6 +310,9 @@
       "properties": {
         "interactive": {
           "type": "boolean"
+        },
+        "locale": {
+          "$ref": "#/$defs/nonemptyText"
         },
         "rowHeight": {
           "type": "number",

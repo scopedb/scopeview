@@ -8,7 +8,7 @@ import type {
 import type { ViewportState } from '../../core/viewport.js';
 import { fitLabel, layoutAxisLabels } from '../../core/labels.js';
 import { sparseTicks } from '../../core/axes.js';
-import { compactFormat } from '../../data/format.js';
+import { compactFormat } from '../../data/compact-format.js';
 import {
   entityLabelInset as tokenEntityLabelInset,
   entityLabelInsetY as tokenEntityLabelInsetY,
@@ -279,12 +279,7 @@ export function layoutHierarchy<Source extends Entity>(
     const position = x(ratio(value, view.domainSize));
     const label =
       axes === 'minimal' && view.kind === 'profile'
-        ? value >= 1_000_000_000_000n
-          ? new Intl.NumberFormat('en-US', {
-              notation: 'scientific',
-              maximumSignificantDigits: 3
-            }).format(value)
-          : compactFormat(String(value))
+        ? compactFormat(value, view.document.options?.locale)
         : view.formatValue(value, resolution);
     if (position < rect.x - 1e-6 || position > rect.x + rect.width + 1e-6 || labels.has(label))
       continue;

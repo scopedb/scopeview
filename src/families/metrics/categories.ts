@@ -1,6 +1,6 @@
 import type { CompiledChart } from './document.js';
 import type { ChartScene, SceneInteraction } from '../../core/scene.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { formatQuantity, formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
 import { chartColumn } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
 import type { ResultRow } from '../../data/result.js';
@@ -54,6 +54,7 @@ export function categoryContext(
   if (!metric) throw new TypeError('A category layout requires one measure.');
   const column = chartColumn(dataset, metric)!;
   const display = compiled.displays.get(metric);
+  const locale = compiled.document.options?.locale;
   const items = categoryData(compiled).filter((item) => !hidden.has(item.label));
   const staticView = compiled.document.options?.presentation === 'sparkline';
   const ranked = config.displayType !== 'treemap';
@@ -78,7 +79,7 @@ export function categoryContext(
       rows: [
         {
           label: column.label,
-          value: formatQuantity(item.raw, display),
+          value: formatQuantity(item.raw, display, locale),
           color: item.color,
           format: 'number'
         },
@@ -89,7 +90,11 @@ export function categoryContext(
                 value:
                   item.value === null
                     ? 'NULL'
-                    : `${(maximum > 0 ? (item.value / maximum / scaledTotal) * 100 : 0).toFixed(1)}%`,
+                    : formatShare(
+                        maximum > 0 ? item.value / maximum / scaledTotal : 0,
+                        SHARE_DECIMALS,
+                        locale
+                      ),
                 format: 'number' as const
               }
             ]
@@ -97,5 +102,5 @@ export function categoryContext(
       ]
     }
   });
-  return { items, staticView, display, bounds, makeInteraction };
+  return { items, staticView, display, locale, bounds, makeInteraction };
 }

@@ -167,7 +167,7 @@ describe('family emphasis and exact reading contracts', () => {
     const scene = layoutChart(compileChart(document), new Set(), 640, 260, measure),
       value = scene.interactions[1],
       negative = value.points.find((point) => point.series === 'info')!;
-    expect(value.tooltip.rows.map((row) => row.value)).toEqual(['-27', 'NULL', '1']);
+    expect(value.tooltip.rows.map((row) => row.value)).toEqual(['−27', 'NULL', '1']);
     expect(value.points.some((point) => point.series === 'warning')).toBe(false);
     expect(negative.y).toBeGreaterThan(negative.baseY!);
     expect(

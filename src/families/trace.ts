@@ -230,6 +230,7 @@ export function createTraceView(
     values.push(issue);
     issuesById.set(issue.id, values);
   }
+  const locale = compiled.document.options?.locale;
   const items: HierarchyItem<TraceSpan>[] = sources.map((source) => {
     const timing = compiled.timings.get(source.id)!,
       color =
@@ -275,19 +276,23 @@ export function createTraceView(
           context: source.service,
           color,
           previewRows: [
-            { label: 'Duration', value: formatNanoseconds(timing.duration, 1n), format: 'number' },
+            {
+              label: 'Duration',
+              value: formatNanoseconds(timing.duration, 1n, locale),
+              format: 'number'
+            },
             ...annotations.filter((row) => row.label !== 'Status' || row.value === 'error')
           ],
           rows: [
             {
               label: 'Duration',
               format: 'number',
-              value: `${formatNanoseconds(timing.duration)} (${formatInteger(timing.duration)} ns)`
+              value: `${formatNanoseconds(timing.duration, undefined, locale)} (${formatInteger(timing.duration, locale)} ns)`
             },
             {
               label: 'Uncovered time (supplied children)',
               format: 'number',
-              value: `${formatInteger(timing.uncoveredDuration)} ns`
+              value: `${formatInteger(timing.uncoveredDuration, locale)} ns`
             },
             { label: 'Start (ns)', value: source.startTimeNs, format: 'code' },
             { label: 'End (ns)', value: source.endTimeNs, format: 'code' },
@@ -305,7 +310,7 @@ export function createTraceView(
     rowCount,
     issues: compiled.issues,
     domainSize: compiled.durationNs,
-    formatValue: formatNanoseconds,
+    formatValue: (value, resolution) => formatNanoseconds(value, resolution, locale),
     axisTitle: 'Elapsed time from earliest supplied span'
   });
 }

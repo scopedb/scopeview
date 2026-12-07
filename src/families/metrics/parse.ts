@@ -17,6 +17,7 @@ import {
   type ResultSemantics,
   type TimeGapInterval
 } from '../../data/semantics.js';
+import { resolveLocale } from '../../data/number-format.js';
 
 import { parseResultTimestamp } from '../../data/time.js';
 /**
@@ -73,6 +74,7 @@ export interface ChartOptions<F = ChartFieldRef> {
   annotations?: readonly ChartAnnotation[];
   rowSparklines?: Record<string, readonly (string | null)[]>;
   rowLinks?: Record<string, string>;
+  locale?: string;
 }
 
 const SYNTHETIC_ORIGIN = 'https://scopeview.invalid';
@@ -273,11 +275,14 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'stack',
       'annotations',
       'rowSparklines',
-      'rowLinks'
+      'rowLinks',
+      'locale'
     ]);
     result.options = {};
     if (options.interactive !== undefined)
       result.options.interactive = boolean(options.interactive, 'options.interactive');
+    if (options.locale !== undefined)
+      result.options.locale = resolveLocale(options.locale, 'options.locale');
     if (options.colorStrategy !== undefined)
       result.options.colorStrategy = choice(
         options.colorStrategy,

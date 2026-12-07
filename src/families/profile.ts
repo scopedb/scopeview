@@ -20,6 +20,8 @@ import {
   entityColor,
   type HierarchyView
 } from './hierarchy/layout.js';
+import { formatShareBigInt } from '../data/compact-format.js';
+import { SHARE_DECIMALS } from '../data/number-format.js';
 import type { ChartScene, InspectionRow, MeasureText } from '../core/scene.js';
 import type { ViewportState } from '../core/viewport.js';
 
@@ -116,28 +118,28 @@ export function createProfileView(
   compiled: CompiledProfile,
   collapsed: ReadonlySet<string> = new Set()
 ): ProfileView {
+  const locale = compiled.document.options?.locale;
   let rowCount = 0;
   const items = visibleSources(compiled.hierarchy, collapsed).map((source) => {
     const weight = compiled.weights.get(source.id)!,
       row = compiled.hierarchy.depth.get(source.id)!,
       color = entityColor(source.name);
     rowCount = Math.max(rowCount, row + 1);
-    const percent = compiled.totalWeight ? (weight.total * 10000n) / compiled.totalWeight : 0n;
     const rows: InspectionRow[] = [
       {
         label: 'Self weight',
         format: 'number',
-        value: `${formatInteger(weight.self)} ${compiled.document.unit}`
+        value: `${formatInteger(weight.self, locale)} ${compiled.document.unit}`
       },
       {
         label: 'Total weight',
         format: 'number',
-        value: `${formatInteger(weight.total)} ${compiled.document.unit}`
+        value: `${formatInteger(weight.total, locale)} ${compiled.document.unit}`
       },
       {
         label: 'Share of supplied profile',
         format: 'number',
-        value: `${percent / 100n}.${(percent % 100n).toString().padStart(2, '0')}%`
+        value: formatShareBigInt(weight.total, compiled.totalWeight, SHARE_DECIMALS, locale)
       },
       ...(source.parentId && !compiled.hierarchy.byId.has(source.parentId)
         ? [{ label: 'Relationships', value: 'Missing parent', tone: 'warning' as const }]
@@ -172,7 +174,7 @@ export function createProfileView(
     rowCount,
     issues: compiled.hierarchy.issues,
     domainSize: compiled.totalWeight,
-    formatValue: formatInteger,
+    formatValue: (value) => formatInteger(value, locale),
     axisTitle: `Cumulative weight (${compiled.document.unit})`
   });
 }

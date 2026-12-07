@@ -7,6 +7,7 @@ import { formatQuantity, type QuantityDisplay } from '../../data/semantics.js';
 /** Source-domain summaries: NULLs are excluded from arithmetic, never converted to zero. */
 export function legendReadings(compiled: CompiledChart, columns: readonly LegendColumn[]) {
   const { dataset, config } = compiled;
+  const locale = compiled.document.options?.locale;
   if (!columns.length) return new Map<string, string[]>();
   const groups = new Map<
     string,
@@ -48,15 +49,19 @@ export function legendReadings(compiled: CompiledChart, columns: readonly Legend
         if (!returned.length) return '—';
         if (column === 'last') {
           const last = returned.reduce((a, b) => (a.order > b.order ? a : b));
-          return formatQuantity(last.raw, last.display);
+          return formatQuantity(last.raw, last.display, locale);
         }
         if (!samples.length) return 'NULL';
         if (column === 'avg' && integers)
-          return formatQuantity(sum, {
-            divisor: String(BigInt(display?.divisor ?? '1') * BigInt(samples.length)),
-            decimals: display?.decimals ?? 2,
-            unit: display?.unit
-          });
+          return formatQuantity(
+            sum,
+            {
+              divisor: String(BigInt(display?.divisor ?? '1') * BigInt(samples.length)),
+              decimals: display?.decimals ?? 2,
+              unit: display?.unit
+            },
+            locale
+          );
         if (column === 'min' || column === 'max') {
           const selected = samples.reduce((a, b) => {
             const smaller = integers
@@ -64,10 +69,12 @@ export function legendReadings(compiled: CompiledChart, columns: readonly Legend
               : Number(a.raw) < Number(b.raw);
             return (column === 'min' ? smaller : !smaller) ? a : b;
           });
-          return formatQuantity(selected.raw, selected.display);
+          return formatQuantity(selected.raw, selected.display, locale);
         }
         const raw = column === 'avg' ? String(Number(sum) / samples.length) : sum;
-        return integers || Number.isFinite(Number(raw)) ? formatQuantity(raw, display) : '—';
+        return integers || Number.isFinite(Number(raw))
+          ? formatQuantity(raw, display, locale)
+          : '—';
       });
       return [series.name, values];
     })

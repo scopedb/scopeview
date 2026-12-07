@@ -86,7 +86,7 @@ export const layoutTopList: MetricLayout = (
   axes = 'full'
 ) => {
   const { model } = layoutContext(compiled, hidden, width, height, measure, axes);
-  const { items, staticView, display, bounds, makeInteraction } = categoryContext(
+  const { items, staticView, display, locale, bounds, makeInteraction } = categoryContext(
     compiled,
     model,
     hidden
@@ -107,7 +107,7 @@ export const layoutTopList: MetricLayout = (
     ? 0
     : Math.min(
         width * 0.28,
-        Math.max(50, ...items.map((item) => measure(formatQuantity(item.raw, display))))
+        Math.max(50, ...items.map((item) => measure(formatQuantity(item.raw, display, locale))))
       );
   const sparkWidth = hasSparklines ? Math.min(68, Math.max(44, width * 0.15)) : 0;
   const sparkGap = hasSparklines ? 10 : 0;
@@ -174,7 +174,7 @@ export const layoutTopList: MetricLayout = (
         kind: 'text',
         x: width - 8,
         y: middle,
-        text: fitLabel(formatQuantity(item.raw, display), valueWidth, measure),
+        text: fitLabel(formatQuantity(item.raw, display, locale), valueWidth, measure),
         align: 'end',
         fill: 'var(--color-text-primary)'
       });

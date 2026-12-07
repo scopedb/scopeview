@@ -36,6 +36,7 @@ import {
   positionInspection,
   dockInspection
 } from '../ui/inspection.js';
+import { formatInteger } from '../data/number-format.js';
 import { node } from '../ui/dom.js';
 import {
   upgradeProperties,
@@ -689,7 +690,7 @@ export class HierarchyElement<
       this.kind === 'trace'
         ? ((compiled.document as EntityDocument & { coverage?: string }).coverage ?? 'unknown')
         : null;
-    summary.textContent = `${compiled.hierarchy.sources.length.toLocaleString('en-US')} nodes${coverage ? ` · ${coverage} trace coverage` : ''}${view.issues.length ? ` · ${view.issues.length} relationship warning${view.issues.length === 1 ? '' : 's'}` : ''}`;
+    summary.textContent = `${formatInteger(BigInt(compiled.hierarchy.sources.length), compiled.document.options?.locale)} nodes${coverage ? ` · ${coverage} trace coverage` : ''}${view.issues.length ? ` · ${view.issues.length} relationship warning${view.issues.length === 1 ? '' : 's'}` : ''}`;
     this.#status('ready', null);
     if (compiled !== this.#compiled || !this.isConnected) return;
     this.#showInspection(null, false, this.#stateReason);

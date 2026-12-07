@@ -40,6 +40,7 @@
 }
 .center strong {
   font-size: var(--scope-chart-font-size-center);
+  font-variant-numeric: tabular-nums;
 }
 .center span,
 .status {
