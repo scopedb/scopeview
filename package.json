@@ -79,6 +79,10 @@
       "types": "./dist/chart-treemap.d.ts",
       "import": "./dist/chart-treemap.js"
     },
+    "./chart/heatmap": {
+      "types": "./dist/chart-heatmap.d.ts",
+      "import": "./dist/chart-heatmap.js"
+    },
     "./trace": {
       "types": "./dist/trace.d.ts",
       "import": "./dist/trace.js"

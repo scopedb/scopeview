@@ -121,7 +121,7 @@ export async function createPackedConsumer(label = 'acceptance') {
     for (const file of inventory) {
       assert.match(
         file,
-        /^(?:package\.json|README\.md|CHANGELOG\.md|LICENSE|dist\/(?:(?:[^/]+\/)*[^/]+\.d\.ts|[^/]+\.(?:js|css)|LICENSE|fonts\/(?:LICENSE|[^/]+\.woff2)|theme\/design-tokens\.json)|node\/[^/]+\.(?:mjs|d\.mts)|schemas\/v1\/document\.schema\.json|examples\/documents\/(?:line|area|bar|horizontal-bar|scatter|pie|top-list|treemap|big-number|trace|profile)\.json)$/
+        /^(?:package\.json|README\.md|CHANGELOG\.md|LICENSE|dist\/(?:(?:[^/]+\/)*[^/]+\.d\.ts|[^/]+\.(?:js|css)|LICENSE|fonts\/(?:LICENSE|[^/]+\.woff2)|theme\/design-tokens\.json)|node\/[^/]+\.(?:mjs|d\.mts)|schemas\/v1\/document\.schema\.json|examples\/documents\/(?:line|area|bar|horizontal-bar|scatter|pie|top-list|treemap|heatmap|big-number|trace|profile)\.json)$/
       );
     }
     await writeFile(resolve(consumer, 'package.json'), '{"private":true,"type":"module"}\n');

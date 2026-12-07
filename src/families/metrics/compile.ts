@@ -50,6 +50,8 @@ export function compileMetric(
       'options.orientation',
       'Horizontal frequency bars require one categorical axis and one measure.'
     );
+  if (document.options?.midpoint !== undefined && document.options?.colorScale === 'sequential')
+    fail('options.midpoint', 'Midpoint requires a diverging color scale.');
   const validation = validate(dataset, config);
   if (!validation.valid) fail('spec', validation.error ?? 'Invalid mapping.');
   let timeSource: TimeSeriesSource | undefined;

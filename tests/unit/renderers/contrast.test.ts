@@ -11,6 +11,15 @@ describe('Canvas label contrast', () => {
     expect(contrastingInk('rgba(0, 0, 0, 0.1)', 'rgb(255, 255, 255)', 'red')).toBe('#000000');
     expect(contrastingInk('rgba(255, 255, 255, 0.1)', 'rgb(0, 0, 0)', 'red')).toBe('#ffffff');
   });
+  it('parses CSS Color 4 color(srgb ...) values produced by color-mix(in srgb, ...)', () => {
+    expect(contrastingInk('color(srgb 0.055 0.431 0.388)', 'rgb(255, 255, 255)', 'red')).toBe(
+      '#ffffff'
+    );
+    expect(contrastingInk('color(srgb 0.22 0.749 0.659)', 'rgb(26, 32, 41)', 'red')).toBe(
+      '#000000'
+    );
+    expect(contrastingInk('color(srgb 0 0 0 / 0.1)', 'rgb(255, 255, 255)', 'red')).toBe('#000000');
+  });
   it('retains the supplied ink for paints outside resolved sRGB', () => {
     expect(contrastingInk('color(display-p3 1 0 0)', 'rgb(255, 255, 255)', 'purple')).toBe(
       'purple'

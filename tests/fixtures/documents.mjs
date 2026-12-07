@@ -9,6 +9,7 @@ export const exampleNames = [
   'pie',
   'top-list',
   'treemap',
+  'heatmap',
   'big-number',
   'trace',
   'profile'
@@ -118,7 +119,30 @@ export function parityCorpus(limits, entityLimits) {
       ['repeated field references', repeated],
       ['options/semantics', options],
       ['options/semantics with gapIntervals', optionsWithGaps],
-      ['astral boundary', astral]
+      ['astral boundary', astral],
+      [
+        'heatmap sequential without sampleSize',
+        {
+          version: 1,
+          data: {
+            fields: [
+              { name: 'region', data_type: 'string' },
+              { name: 'service', data_type: 'string' },
+              { name: 'p99', data_type: 'number' }
+            ],
+            rows: [
+              ['us-east', 'api', '12.4'],
+              ['eu-west', 'api', '0'],
+              ['us-east', 'worker', null]
+            ]
+          },
+          spec: {
+            visualization: 'heatmap',
+            encoding: { x: 'region', y: 'service', value: 'p99' }
+          },
+          options: { colorScale: 'sequential', labels: 'auto' }
+        }
+      ]
     ].map(([name, document]) => ({ name, document }))
   );
   const structural = [];
@@ -143,6 +167,19 @@ export function parityCorpus(limits, entityLimits) {
   add('missing data', { version: 1, spec: clone().spec });
   add('invalid title', { ...clone(), title: 4 });
   add('invalid option', { ...clone(), options: { interactive: 'yes' } });
+  add('invalid heatmap colorScale', { ...clone('heatmap'), options: { colorScale: 'rainbow' } });
+  add('negative heatmap lowSampleThreshold', {
+    ...clone('heatmap'),
+    options: { lowSampleThreshold: -5 }
+  });
+  add('non-numeric heatmap midpoint', { ...clone('heatmap'), options: { midpoint: '50' } });
+  add('heatmap encoding extra field', {
+    ...clone('heatmap'),
+    spec: {
+      ...clone('heatmap').spec,
+      encoding: { ...clone('heatmap').spec.encoding, extra: 'winrate' }
+    }
+  });
   add('extra properties', extra);
   for (const data_type of [
     'int64',
@@ -309,6 +346,21 @@ export function parityCorpus(limits, entityLimits) {
   const eligibility = clone('bar');
   eligibility.spec.encoding.x = 'requests';
   sem('encoding eligibility', eligibility);
+  const heatmapSameAxes = clone('heatmap');
+  heatmapSameAxes.spec.encoding.y = 'bracket';
+  sem('heatmap same x and y columns', heatmapSameAxes);
+  const heatmapNumericX = clone('heatmap');
+  heatmapNumericX.spec.encoding.x = 'winrate';
+  sem('heatmap numeric x axis', heatmapNumericX);
+  const heatmapSeqMidpoint = clone('heatmap');
+  heatmapSeqMidpoint.options.colorScale = 'sequential';
+  sem('heatmap midpoint with sequential scale', heatmapSeqMidpoint);
+  const heatmapDupCell = clone('heatmap');
+  heatmapDupCell.data.rows.push(['Herald', 'Abaddon', '52.0', '100']);
+  sem('heatmap duplicate cell', heatmapDupCell);
+  const heatmapNegSample = clone('heatmap');
+  heatmapNegSample.data.rows[0][3] = '-3';
+  sem('heatmap negative sampleSize', heatmapNegSample);
   const duplicate = clone('trace');
   duplicate.spans[1].id = duplicate.spans[0].id;
   sem('duplicate identities', duplicate);

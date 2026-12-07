@@ -14,7 +14,8 @@ export type ChartDisplayType =
   | 'pie'
   | 'big-number'
   | 'top-list'
-  | 'treemap';
+  | 'treemap'
+  | 'heatmap';
 
 export interface AxisMapping {
   kind: 'axis';
@@ -42,7 +43,20 @@ export interface AggregateMapping {
   values: ResultColumnId[];
 }
 
-export type ChartMapping = AxisMapping | ScatterMapping | DistributionMapping | AggregateMapping;
+export interface HeatmapMapping {
+  kind: 'heatmap';
+  x: ResultColumnId;
+  y: ResultColumnId;
+  value: ResultColumnId;
+  sampleSize?: ResultColumnId;
+}
+
+export type ChartMapping =
+  | AxisMapping
+  | ScatterMapping
+  | DistributionMapping
+  | AggregateMapping
+  | HeatmapMapping;
 
 /**
  * Resolved chart configuration for one result snapshot. Positional column IDs
@@ -78,11 +92,19 @@ export interface AggregateEncoding<F = ChartFieldRef> {
   values: F[];
 }
 
+export interface HeatmapEncoding<F = ChartFieldRef> {
+  x: F;
+  y: F;
+  value: F;
+  sampleSize?: F;
+}
+
 export type ChartEncoding<F = ChartFieldRef> =
   | AxisEncoding<F>
   | ScatterEncoding<F>
   | DistributionEncoding<F>
-  | AggregateEncoding<F>;
+  | AggregateEncoding<F>
+  | HeatmapEncoding<F>;
 
 /**
  * Renderer-neutral persistence boundary. Dashboard panel metadata such as the
@@ -92,7 +114,8 @@ export type ChartSpec<F = ChartFieldRef> =
   | { visualization: ChartType; encoding: AxisEncoding<F> }
   | { visualization: 'scatter'; encoding: ScatterEncoding<F> }
   | { visualization: 'pie' | 'top-list' | 'treemap'; encoding: DistributionEncoding<F> }
-  | { visualization: 'big-number'; encoding: AggregateEncoding<F> };
+  | { visualization: 'big-number'; encoding: AggregateEncoding<F> }
+  | { visualization: 'heatmap'; encoding: HeatmapEncoding<F> };
 
 /** Authoring fields may be unique names; the visualization selects their roles. */
 export type ChartSpecInput<F = ChartFieldInput> = ChartSpec<F>;
@@ -149,7 +172,7 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
   object(config, 'config', ['displayType', 'mapping', 'stack']);
   choice(
     config.displayType,
-    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap'],
+    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap', 'heatmap'],
     'config.displayType'
   );
   if (config.stack !== undefined) boolean(config.stack, 'config.stack');
@@ -158,12 +181,13 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
     axis: ['kind', 'x', 'y', 'groupBy'],
     scatter: ['kind', 'x', 'y', 'size', 'color'],
     distribution: ['kind', 'category', 'value'],
-    aggregate: ['kind', 'values']
+    aggregate: ['kind', 'values'],
+    heatmap: ['kind', 'x', 'y', 'value', 'sampleSize']
   };
   object(mapping, 'config.mapping');
   const kind = choice(
     mapping.kind,
-    ['axis', 'scatter', 'distribution', 'aggregate'],
+    ['axis', 'scatter', 'distribution', 'aggregate', 'heatmap'],
     'config.mapping.kind'
   );
   object(mapping, 'config.mapping', roles[kind]);
@@ -193,6 +217,14 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
     case 'aggregate':
       encoding = {
         values: mapping.values.map((id) => fieldRef(dataset, id))
+      };
+      break;
+    case 'heatmap':
+      encoding = {
+        x: fieldRef(dataset, mapping.x),
+        y: fieldRef(dataset, mapping.y),
+        value: fieldRef(dataset, mapping.value),
+        sampleSize: mapping.sampleSize ? fieldRef(dataset, mapping.sampleSize) : undefined
       };
       break;
   }
@@ -247,6 +279,17 @@ export function resolveChartSpec(dataset: ChartSpecDataset, spec: ChartSpec): Ch
     case 'big-number':
       mapping = { kind: 'aggregate', values: spec.encoding.values.map(resolve) };
       break;
+    case 'heatmap': {
+      const { encoding } = spec;
+      mapping = {
+        kind: 'heatmap',
+        x: resolve(encoding.x),
+        y: resolve(encoding.y),
+        value: resolve(encoding.value),
+        sampleSize: optional(encoding.sampleSize)
+      };
+      break;
+    }
   }
   return missing ? missingField(missing) : { config: { displayType: spec.visualization, mapping } };
 }

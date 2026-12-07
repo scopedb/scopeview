@@ -1,9 +1,26 @@
 /** Resolved sRGB paint, composited onto the host surface for readable Canvas ink. */
 function channels(color: string): number[] | null {
   const rgb = /^rgba?\(([^)]+)\)$/.exec(color);
-  if (!rgb) return null;
-  const values = rgb[1].split(/[\s,/]+/).map(Number);
-  return values.length >= 3 && values.every(Number.isFinite) ? values : null;
+  if (rgb) {
+    const values = rgb[1].split(/[\s,/]+/).map(Number);
+    return values.length >= 3 && values.every(Number.isFinite) ? values : null;
+  }
+  const srgb = /^color\(srgb\s+([^)]+)\)$/.exec(color);
+  if (srgb) {
+    const values = srgb[1]
+      .trim()
+      .split(/[\s/]+/)
+      .map(Number);
+    if (values.length >= 3 && values.every(Number.isFinite)) {
+      return [
+        values[0] * 255,
+        values[1] * 255,
+        values[2] * 255,
+        ...(values.length >= 4 ? [values[3]] : [])
+      ];
+    }
+  }
+  return null;
 }
 const luminance = (color: number[]) => {
   const [r, g, b] = color.map((value) => linear(value / 255));

@@ -109,11 +109,40 @@
       "required": ["values"],
       "additionalProperties": false
     },
+    "heatmapEncoding": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/field"
+        },
+        "y": {
+          "$ref": "#/$defs/field"
+        },
+        "value": {
+          "$ref": "#/$defs/field"
+        },
+        "sampleSize": {
+          "$ref": "#/$defs/field"
+        }
+      },
+      "required": ["x", "y", "value"],
+      "additionalProperties": false
+    },
     "spec": {
       "type": "object",
       "properties": {
         "visualization": {
-          "enum": ["line", "area", "bar", "scatter", "pie", "big-number", "top-list", "treemap"]
+          "enum": [
+            "line",
+            "area",
+            "bar",
+            "scatter",
+            "pie",
+            "big-number",
+            "top-list",
+            "treemap",
+            "heatmap"
+          ]
         },
         "encoding": {}
       },
@@ -156,6 +185,16 @@
             },
             "encoding": {
               "$ref": "#/$defs/aggregateEncoding"
+            }
+          }
+        },
+        {
+          "properties": {
+            "visualization": {
+              "const": "heatmap"
+            },
+            "encoding": {
+              "$ref": "#/$defs/heatmapEncoding"
             }
           }
         }
@@ -234,6 +273,16 @@
       "properties": {
         "colorStrategy": {
           "enum": ["auto", "consistent", "ranked", "semantic"]
+        },
+        "colorScale": {
+          "enum": ["sequential", "diverging"]
+        },
+        "midpoint": {
+          "type": "number"
+        },
+        "lowSampleThreshold": {
+          "type": "number",
+          "minimum": 0
         },
         "presentation": {
           "enum": ["full", "sparkline"]

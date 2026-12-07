@@ -10,6 +10,7 @@ export const exampleNames = Object.freeze([
   'pie',
   'top-list',
   'treemap',
+  'heatmap',
   'big-number',
   'trace',
   'profile'

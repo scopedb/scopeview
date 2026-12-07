@@ -657,7 +657,8 @@ export class ScopeChartElement extends HTMLElement {
       compiled.document.options?.presentation === 'sparkline' ||
       compiled.document.options?.interactive === false ||
       compiled.series.length < (columns.length ? 1 : 2) ||
-      compiled.config.mapping.kind === 'aggregate';
+      compiled.config.mapping.kind === 'aggregate' ||
+      compiled.config.mapping.kind === 'heatmap';
     const readings = compiled ? legendReadings(compiled, columns) : new Map<string, string[]>();
     if (columns.length) {
       const header = node('div', 'legend-head');
@@ -871,18 +872,26 @@ export class ScopeChartElement extends HTMLElement {
     if (!this.#session.active || this.#el('.tooltip').hidden) return;
     const tooltip = this.#el('.tooltip');
     if (tooltip.classList.contains('docked')) return;
-    const anchor = position ?? this.#plot?.anchor(this.#session.active!) ?? { x: 0, y: 0 };
+    const active = this.#session.active;
+    const anchor = position ?? this.#plot?.anchor(active) ?? { x: 0, y: 0 };
     const canvas = this.#el('.canvas').getBoundingClientRect();
-    const rect = this.#plot?.model?.rect;
+    const model = this.#plot?.model;
+    const rect = model?.rect;
+    const avoid =
+      rect && (this.#session.pinned || this.#session.tooltipLocked)
+        ? rect
+        : model?.emphasis === 'matrix'
+          ? model.interactionByKey.get(active.key)?.hitRect
+          : undefined;
     positionInspection(
       tooltip,
       { x: canvas.left + anchor.x, y: canvas.top + anchor.y },
-      rect && (this.#session.pinned || this.#session.tooltipLocked)
+      avoid
         ? {
-            x: canvas.left + rect.x,
-            y: canvas.top + rect.y,
-            width: rect.width,
-            height: rect.height
+            x: canvas.left + avoid.x,
+            y: canvas.top + avoid.y,
+            width: avoid.width,
+            height: avoid.height
           }
         : undefined
     );

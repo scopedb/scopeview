@@ -142,7 +142,7 @@ await build({
           groups: [
             {
               name: 'report-shared',
-              test: /\/src\/(?!report\.|families\/metrics\/layout-(?:axis|scatter|donut|top-list|treemap)\.)/,
+              test: /\/src\/(?!report\.|families\/metrics\/layout-(?:axis|scatter|donut|top-list|treemap|heatmap)\.)/,
               priority: 20
             }
           ]

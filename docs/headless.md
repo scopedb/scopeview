@@ -21,7 +21,7 @@ Every path below is relative to `@scopedb/scopeview`.
 
 Start with `/chart` for metrics. Changing a vertical bar to horizontal or switching another metric layout uses the same view and import. `/report` loads layouts as needed.
 
-For bundle optimization with a fixed set of layouts, use `/chart/axis` (line, area, vertical bar), `/chart/scatter`, `/chart/donut` (`pie`), `/chart/top-list` (top lists and horizontal bars) or `/chart/treemap`. These narrower entries reject unsupported layouts on mount and update.
+For bundle optimization with a fixed set of layouts, use `/chart/axis` (line, area, vertical bar), `/chart/scatter`, `/chart/donut` (`pie`), `/chart/top-list` (top lists and horizontal bars), `/chart/treemap` or `/chart/heatmap`. These narrower entries reject unsupported layouts on mount and update.
 
 All factories take `(host, input, options?)`. Imports can be resolved without a browser; call the factories only after a real `HTMLElement` exists.
 
