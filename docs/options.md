@@ -72,14 +72,14 @@ These fields belong to metric documents, in addition to the shared options.
 
 Each `options.annotations` entry accepts:
 
-| Field | Type | Behavior |
-| --- | --- | --- |
-| `time` | ISO timestamp string or safe epoch ms integer | Required event timestamp; entries outside the visible time domain are omitted. |
-| `label` | Optional string | Short label drawn beside the marker and used as the hover tooltip heading. |
-| `description` | Optional string | Hover explanation shown in the tooltip body. |
-| `kind` | `'line'` or `'point'`; default `'line'` | Draws a vertical dashed rule or a circular point marker. |
-| `value` | Optional finite numeric string | Y-axis anchor for `kind: 'point'`; omitted places the marker near the top of the plot. |
-| `color` | Optional hex color or ScopeDB palette token | Overrides the default high-contrast `--color-chart-annotation` token. |
+| Field         | Type                                         | Behavior                                                                                                          |
+| ------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `time`        | ISO timestamp string or safe epoch ms integer | Required event timestamp; entries outside the visible time domain are omitted.                                    |
+| `label`       | Optional string                              | Short regular-weight label drawn beside the marker in `--color-text-secondary` and used as the hover tooltip heading. |
+| `description` | Optional string                              | Hover explanation shown in the tooltip body.                                                                      |
+| `kind`        | `'line'` or `'point'`; default `'line'`      | Draws a vertical dashed rule or a circular point marker.                                                          |
+| `value`       | Optional finite numeric string               | Y-axis anchor for `kind: 'point'`; omitted places the marker near the top of the plot.                            |
+| `color`       | Optional hex color or ScopeView palette token | Overrides the default neutral `--color-chart-annotation` token using the same palette allowlist as `options.colors`. |
 
 ```ts
 const options: ChartOptions<string> = {

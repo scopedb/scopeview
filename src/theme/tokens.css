@@ -6,7 +6,7 @@
   --color-text-secondary: light-dark(rgba(0, 0, 0, 0.6), #b6c0ce);
   --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.55), #929cab);
   --color-text-brand: light-dark(#0876dd, #77b4f1);
-  --color-text-danger: light-dark(#b91c1c, #fa8796);
+  --color-text-danger: var(--color-chart-semantic-error-line);
   --color-surface: light-dark(#ffffff, #1a2029);
   --color-surface-hover: light-dark(rgba(0, 0, 0, 0.045), #2a3441);
   --color-surface-pressed: light-dark(rgba(0, 0, 0, 0.075), #374252);
@@ -38,8 +38,8 @@
   --color-chart-series-9-line: light-dark(#a95023, #f7966a);
   --color-chart-series-10: light-dark(#7880de, #7f88e6);
   --color-chart-series-10-line: light-dark(#5c61bc, #a1abff);
-  --color-chart-semantic-info: light-dark(#418be6, #4993ee);
-  --color-chart-semantic-info-line: light-dark(#206cc4, #7cb6ff);
+  --color-chart-semantic-info: light-dark(#0d8ec4, #28a6dc);
+  --color-chart-semantic-info-line: light-dark(#066e9b, #63c8f2);
   --color-chart-semantic-success: light-dark(#3aa273, #42a878);
   --color-chart-semantic-success-line: light-dark(#048254, #66ca98);
   --color-chart-semantic-warning: light-dark(#f2bd24, #f5c438);
@@ -54,6 +54,9 @@
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
   --color-chart-semantic-unknown: light-dark(#808992, #868f98);
   --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
+  --color-chart-outcome-good: light-dark(#137d4a, #56c98e);
+  --color-chart-outcome-bad: light-dark(#b83b24, #f28872);
+  --color-chart-outcome-neutral: var(--color-text-secondary);
   --scope-chart-space-micro: 2px;
   --scope-chart-space-small: 4px;
   --scope-chart-space-inline: 6px;
@@ -108,5 +111,5 @@
   --color-chart-gap-fill: light-dark(rgba(100, 116, 139, 0.14), rgba(148, 163, 184, 0.16));
   --color-chart-gap-omitted-fill: light-dark(rgba(100, 116, 139, 0.08), rgba(148, 163, 184, 0.09));
   --color-chart-gap-border: light-dark(rgba(100, 116, 139, 0.4), rgba(148, 163, 184, 0.44));
-  --color-chart-annotation: light-dark(#946200, #e4bd66);
+  --color-chart-annotation: color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface));
 }

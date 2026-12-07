@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildSparklineGeometry,
+  deltaGlyph,
+  inferDeltaDirection,
   isSafeSparklineColor,
+  resolveDeltaOutcome,
   sparklineAriaLabel,
   validateSparklineValues
 } from '../../../src/views/scalar-sparkline.js';
@@ -128,5 +131,36 @@ describe('scalar sparkline geometry and accessibility', () => {
     expect(isSafeSparklineColor('red')).toBe(false);
     expect(isSafeSparklineColor('url(https://example.com/a.svg)')).toBe(false);
     expect(isSafeSparklineColor('var(--color-text-primary)')).toBe(false);
+  });
+
+  it('infers delta direction from signed and numeric strings and pairs non-color glyphs with polarity outcomes', () => {
+    expect(inferDeltaDirection('+18.4%')).toBe('up');
+    expect(inferDeltaDirection('+95 ms')).toBe('up');
+    expect(inferDeltaDirection('12.5%')).toBe('up');
+    expect(inferDeltaDirection('-18 ms')).toBe('down');
+    expect(inferDeltaDirection('−18 ms')).toBe('down');
+    expect(inferDeltaDirection('-999,999.99%')).toBe('down');
+    expect(inferDeltaDirection('0')).toBe('flat');
+    expect(inferDeltaDirection('0.0%')).toBe('flat');
+    expect(inferDeltaDirection('+0.0%')).toBe('flat');
+    expect(inferDeltaDirection('-0 ms')).toBe('flat');
+    expect(inferDeltaDirection('unchanged')).toBe('flat');
+    expect(inferDeltaDirection(null)).toBeNull();
+
+    expect(deltaGlyph('up')).toBe('▲');
+    expect(deltaGlyph('down')).toBe('▼');
+    expect(deltaGlyph('flat')).toBe('');
+    expect(deltaGlyph(null)).toBe('');
+
+    expect(resolveDeltaOutcome('up', 'higher-is-better')).toBe('good');
+    expect(resolveDeltaOutcome('down', 'higher-is-better')).toBe('bad');
+    expect(resolveDeltaOutcome('flat', 'higher-is-better')).toBe('neutral');
+    expect(resolveDeltaOutcome('up', 'lower-is-better')).toBe('bad');
+    expect(resolveDeltaOutcome('down', 'lower-is-better')).toBe('good');
+    expect(resolveDeltaOutcome('flat', 'lower-is-better')).toBe('neutral');
+    expect(resolveDeltaOutcome('up', 'neutral')).toBe('neutral');
+    expect(resolveDeltaOutcome('down', 'neutral')).toBe('neutral');
+    expect(resolveDeltaOutcome('up')).toBe('neutral');
+    expect(resolveDeltaOutcome(null, 'higher-is-better')).toBe('neutral');
   });
 });

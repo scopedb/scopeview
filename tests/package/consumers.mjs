@@ -164,7 +164,7 @@ const kpi = createScalar(
     label: 'P99 Latency',
     value: '1420',
     display: { divisor: '1000', decimals: 2, unit: 's' },
-    delta: { value: '-8%', tone: 'positive' },
+    delta: { value: '-8%', polarity: 'lower-is-better' },
     sparkline: { values: ['1800', '1650', null, '1420'] }
   },
   { theme: 'light' }

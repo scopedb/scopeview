@@ -48,8 +48,18 @@ export interface ChartAnnotation {
   kind?: 'line' | 'point';
   /** Optional finite numeric string y-value for point markers. */
   value?: string;
-  /** Optional hex color or ScopeDB palette/annotation token. */
+  /** Optional hex color or ScopeView palette token. */
   color?: string;
+}
+
+/** Shared allowlist for JSON chart color overrides and annotation colors. */
+function isSafeChartColor(paint: string): boolean {
+  const hex = /^#[\da-f]{3,8}$/i.test(paint) && [4, 5, 7, 9].includes(paint.length);
+  const token =
+    /^var\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?\)$/.test(
+      paint
+    );
+  return hex || token;
 }
 export interface ChartOptions<F = ChartFieldRef> {
   interactive?: boolean;
@@ -322,13 +332,8 @@ export function parseChartDocument(value: unknown): ChartDocument {
           string(name, 'options.colors');
           const paint = string(value, `options.colors.${name}`);
           // JSON paints are colors, never URLs or arbitrary CSS fragments.
-          const hex = /^#[\da-f]{3,8}$/i.test(paint) && [4, 5, 7, 9].includes(paint.length);
-          const token =
-            /^var\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?\)$/.test(
-              paint
-            );
-          if (!hex && !token)
-            fail(`options.colors.${name}`, 'Expected a hex color or a ScopeDB palette token.');
+          if (!isSafeChartColor(paint))
+            fail(`options.colors.${name}`, 'Expected a hex color or a ScopeView palette token.');
           return [name, paint];
         })
       );
@@ -361,13 +366,8 @@ export function parseChartDocument(value: unknown): ChartDocument {
         let color: string | undefined;
         if (a.color !== undefined) {
           color = string(a.color, `${path}.color`, true);
-          const hex = /^#[\da-f]{3,8}$/i.test(color) && [4, 5, 7, 9].includes(color.length);
-          const token =
-            /^var\(--(?:color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?|color-chart-(?:annotation|warning)|color-text-(?:brand|danger))\)$/.test(
-              color
-            );
-          if (!hex && !token)
-            fail(`${path}.color`, 'Expected a hex color or a ScopeDB palette token.');
+          if (!isSafeChartColor(color))
+            fail(`${path}.color`, 'Expected a hex color or a ScopeView palette token.');
         }
         return {
           time,

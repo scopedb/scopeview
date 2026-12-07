@@ -1,6 +1,9 @@
 export {
   createScalar,
   type ScalarDelta,
+  type ScalarDeltaDirection,
+  type ScalarDeltaOutcome,
+  type ScalarDeltaPolarity,
   type ScalarInput,
   type ScalarSparkline,
   type ScalarValue

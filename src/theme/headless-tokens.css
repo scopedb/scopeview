@@ -6,7 +6,7 @@
   --color-text-secondary: light-dark(rgba(0, 0, 0, 0.6), #b6c0ce);
   --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.55), #929cab);
   --color-text-brand: light-dark(#0876dd, #77b4f1);
-  --color-text-danger: light-dark(#b91c1c, #fa8796);
+  --color-text-danger: var(--color-chart-semantic-error-line);
   --color-surface: light-dark(#ffffff, #1a2029);
   --color-surface-hover: light-dark(rgba(0, 0, 0, 0.045), #2a3441);
   --color-surface-pressed: light-dark(rgba(0, 0, 0, 0.075), #374252);
@@ -23,6 +23,7 @@
   --color-chart-series-9: light-dark(#cf7347, #d87a4f);
   --color-chart-series-10: light-dark(#7880de, #7f88e6);
   --color-chart-semantic-error: light-dark(#dd5652, #e45d58);
+  --color-chart-semantic-error-line: light-dark(#bc3737, #ff8d85);
   --scope-chart-space-micro: 2px;
   --scope-chart-space-inline: 6px;
   --scope-chart-space-control: 8px;

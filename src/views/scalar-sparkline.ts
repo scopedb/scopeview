@@ -1,9 +1,14 @@
 import { formatQuantity, type QuantityDisplay } from '../data/semantics.js';
 
+export type ScalarDeltaDirection = 'up' | 'down' | 'flat';
+export type ScalarDeltaPolarity = 'higher-is-better' | 'lower-is-better' | 'neutral';
+export type ScalarDeltaOutcome = 'good' | 'bad' | 'neutral';
+
 export interface ScalarDelta {
   value: string | null;
   label?: string;
-  tone?: 'positive' | 'negative' | 'neutral';
+  direction?: ScalarDeltaDirection;
+  polarity?: ScalarDeltaPolarity;
 }
 
 export interface ScalarSparkline {
@@ -24,9 +29,37 @@ export interface SparklineGeometry {
 
 const MAX_SPARKLINE_POINTS = 10_000;
 const NUMBER_TEXT = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const DELTA_SIGN_RE = /^\s*([+\-\u2212])?\s*((?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)/i;
 const HEX_COLOR = /^#[\da-f]{3,8}$/i;
 const PALETTE_TOKEN =
   /^var\(--color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))-line\)$/;
+
+/** Infer delta direction from a formatted numeric delta string (handles ASCII '-' and Unicode '−'). */
+export function inferDeltaDirection(value: string | null): ScalarDeltaDirection | null {
+  if (value === null) return null;
+  const match = DELTA_SIGN_RE.exec(value);
+  if (!match) return 'flat';
+  const magnitude = Number(match[2].replaceAll(',', ''));
+  return !Number.isFinite(magnitude) || magnitude === 0
+    ? 'flat'
+    : match[1] === '-' || match[1] === '\u2212'
+      ? 'down'
+      : 'up';
+}
+
+/** Derive semantic outcome (good / bad / neutral) from delta direction and polarity. */
+export function resolveDeltaOutcome(
+  direction: ScalarDeltaDirection | null,
+  polarity: ScalarDeltaPolarity = 'neutral'
+): ScalarDeltaOutcome {
+  if (!direction || direction === 'flat' || polarity === 'neutral') return 'neutral';
+  return (direction === 'up') === (polarity === 'higher-is-better') ? 'good' : 'bad';
+}
+
+/** Explicit non-color direction glyph paired with delta values. */
+export function deltaGlyph(direction: ScalarDeltaDirection | null): string {
+  return direction === 'up' ? '▲' : direction === 'down' ? '▼' : '';
+}
 
 export function isScalarNumberString(value: unknown, requireFinite = false): value is string {
   return (
