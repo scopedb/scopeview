@@ -1,6 +1,6 @@
 import { compileChart, type CompiledChart } from '../families/metrics/document.js';
-import { metricLayoutKind } from '../families/metrics/layout-kind.js';
-import type { MetricLayout } from '../families/metrics/layout-common.js';
+import { metricLayoutKind, type MetricLayoutKind } from '../families/metrics/layout-kind.js';
+import { layoutEmpty, type MetricLayout } from '../families/metrics/layout-common.js';
 import type { ResultRow } from '../data/result.js';
 import type { MetricInspectionContext } from '../core/inspection-context.js';
 import { createMetric } from './metric.js';
@@ -8,31 +8,31 @@ import { aggregateView } from './scalar.js';
 import type { ViewOptions } from './view.js';
 import type { ReportView } from './host.js';
 
-async function loadLayout(compiled: CompiledChart): Promise<MetricLayout> {
-  switch (metricLayoutKind(compiled)) {
-    case 'axis':
-      return (await import('../families/metrics/layout-axis.js')).layoutAxis;
-    case 'scatter':
-      return (await import('../families/metrics/layout-scatter.js')).layoutScatter;
-    case 'donut':
-      return (await import('../families/metrics/layout-donut.js')).layoutDonut;
-    case 'top-list':
-      return (await import('../families/metrics/layout-top-list.js')).layoutTopList;
-    case 'treemap':
-      return (await import('../families/metrics/layout-treemap.js')).layoutTreemap;
-    case 'aggregate':
-      return (await import('../families/metrics/layout-common.js')).layoutEmpty;
-  }
+export type MetricLayoutLoader = (
+  kind: Exclude<MetricLayoutKind, 'aggregate'>
+) => Promise<MetricLayout>;
+
+async function resolveLayout(
+  compiled: CompiledChart,
+  loadLayout: MetricLayoutLoader,
+  preloaded?: { kind: Exclude<MetricLayoutKind, 'aggregate'>; layout: MetricLayout }
+): Promise<MetricLayout> {
+  const kind = metricLayoutKind(compiled);
+  if (kind === 'aggregate') return layoutEmpty;
+  if (preloaded && preloaded.kind === kind) return preloaded.layout;
+  return loadLayout(kind);
 }
 
 export async function createReportChart(
   host: HTMLElement,
   document: unknown,
+  loadLayout: MetricLayoutLoader,
   options: ViewOptions<ResultRow, MetricInspectionContext> = {},
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  preloaded?: { kind: Exclude<MetricLayoutKind, 'aggregate'>; layout: MetricLayout }
 ): Promise<ReportView> {
   const compiled = compileChart(document);
-  const layout = await loadLayout(compiled);
+  const layout = await resolveLayout(compiled, loadLayout, preloaded);
   signal?.throwIfAborted();
   const { view, replace } = createMetric(
     host,
@@ -51,7 +51,7 @@ export async function createReportChart(
       // Validate and snapshot before yielding; a failed update leaves the current figure intact.
       const next = compileChart(document);
       const current = ++revision;
-      const layout = await loadLayout(next);
+      const layout = await resolveLayout(next, loadLayout);
       if (disposed) throw new DOMException('This chart has been disposed.', 'AbortError');
       // An older download must not overwrite a newer document.
       if (current !== revision) return;

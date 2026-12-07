@@ -14,6 +14,7 @@ All significant changes to ScopeView are documented in this file.
 ### Improvements
 
 - Fixed-type chart entries omit the HTML renderer used for aggregate values, reducing the JavaScript loaded by chart-only consumers.
+- Flatten `@scopedb/scopeview/report` dynamic loading from a chained waterfall into one parallel hop (at most 8 dynamic split chunks, zero nested dynamic imports) and consolidate direct `dist/` ESM subpath bundles so every public ESM subpath fetches at most 3 static files without a bundler.
 - Expand automatic `colorStrategy: 'auto'` semantic palette matching to recognize OpenTelemetry, HTTP, and gRPC status/severity fields (`severity_text`, `http.response.status_code`, `rpc.grpc.status_code` numeric and named codes, `INFO1..4`–`FATAL1..4`, `STATUS_CODE_*`, `1xx`–`5xx`), infer semantic palettes on non-standard fields via cohort consensus while falling back to categorical colors when observed values are non-semantic, and preserve explicit `colors` overrides across categorical axes.
 - Order grouped semantic axis series calmly outward from zero (`TRACE → DEBUG → success/2xx → INFO/3xx → WARN/4xx → ERROR/5xx → FATAL`, with unknown/NULL last while keeping explicit color overrides in semantic order) and refine `--color-chart-semantic-warning` to bright gold (`#f2bd24` light / `#f5c438` dark, line `#c58b06` / `#f8d05a`).
 

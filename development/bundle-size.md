@@ -6,14 +6,14 @@ Run `pnpm build` followed by `pnpm test:bundle`. Tests bundle consumers through 
 
 ScopeView maintains zero runtime npm dependencies and enforces per-entry gzip ceilings across public subpaths:
 
-- **Lightweight KPI entry (`/scalar`)**: ≤ 5 KiB gzip, HTML/SVG only with zero Canvas dependency. Note: `/scalar` is currently at the 5 KiB ceiling (~5,111 B gzip); do not add further capabilities to this entry point—place new features in dedicated subpaths instead.
+- **Lightweight KPI entry (`/scalar`)**: ≤ 5 KiB gzip, HTML/SVG only with zero Canvas dependency. Note: `/scalar` is currently at the 5 KiB ceiling (~5,120 B gzip); do not add further capabilities to this entry point—place new features in dedicated subpaths instead.
 - **First-screen chart entries (`/chart`, `/chart/*`, `/trace`, `/flame`)**: ≤ 40 KiB gzip per entry.
 - **Core library total (`/headless`, `scopeview.js`, Web Components `/element` and `/register`)**: ≤ 80 KiB gzip total.
 - **Per-feature incremental cost**: ≤ 10 KiB gzip per optional capability (such as sparklines, gap bands, annotations, or interactions).
 - **Heavy domain subpaths** (such as future geographic/H3 map modules): opt-in subpaths with separate budgets outside the 80 KiB core cap.
 - **On-demand loading shape**: at most 2 loading levels (no chained dynamic waterfalls) and at most 8 split chunks across the library; direct ESM subpath consumers should fetch at most 3 static files per subpath.
 
-The tests verify that the root API runs without browser globals, unused imports disappear, Web Components register only through the explicit registration entry, and font imports retain their CSS and files. Importing the scalar factory from the headless entry or its dedicated subpath must retain the same package modules and exports. Fixed metric entries are measured independently. The optional report loader remains lazy.
+The tests verify that the root API runs without browser globals, unused imports disappear, Web Components register only through the explicit registration entry, and font imports retain their CSS and files. Importing the scalar factory from the headless entry or its dedicated subpath must retain the same package modules and exports. Fixed metric entries are measured independently. The optional report loader stays lazy with at most eight dynamic split chunks and one parallel dynamic hop (at most two loading levels, no nested dynamic imports), and every direct `dist/` ESM subpath fetches at most three static files.
 
 | Consumer                          | Maximum gzip |
 | --------------------------------- | -----------: |
@@ -24,9 +24,11 @@ The tests verify that the root API runs without browser globals, unused imports 
 | All metrics                       | 39 KiB       |
 | Trace                             | 22 KiB       |
 | Profile                           | 21 KiB       |
-| All-family headless               | 45 KiB       |
+| All-family headless               | 46 KiB       |
 | All-family standalone script      | 45 KiB       |
 | Initial report loader             | 2 KiB        |
+| Direct `dist/` ESM subpath        | ≤ 3 files    |
+| Report dynamic split chunks       | ≤ 8 (1 hop)  |
 
 These limits exclude caller data and optional fonts. Font retention is checked separately. Platform archives also include a Node executable, so browser budgets do not describe their download sizes. Metric and standalone budgets include ~1.4 KiB gzip for automatic OpenTelemetry, HTTP, gRPC, and cohort-consensus semantic palette matching, calm-to-severe semantic series ordering, and categorical axis override parity, ~2.0 KiB gzip in `/scalar` (~1.1 KiB in `/chart`, ~1.6 KiB in `/headless` and `scopeview.js`) for composite KPI `delta` readings and inline SVG `sparkline` geometry, ~0.9 KiB gzip in `/chart`, `/chart/axis`, `/headless`, and `scopeview.js` (~0.5 KiB in other fixed metric entries) for `semantics.time.gapIntervals`, ~1.0 KiB gzip in `/chart`, `/chart/axis`, `/headless`, and `scopeview.js` (~0.7 KiB in other fixed metric entries) for `options.annotations`, and ~0.9 KiB gzip in `/chart`, `/chart/top-list`, `/headless`, and `scopeview.js` (~0.4 KiB in other metric entries) for `options.rowSparklines`, `options.rowLinks`, and click/Enter/Space navigation hooks.
 

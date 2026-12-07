@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { after, test } from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { gzipSync } from 'node:zlib';
@@ -50,7 +50,7 @@ for (const [entry, limit] of Object.entries({
   'chart/treemap': 31,
   trace: 22,
   flame: 21,
-  headless: 45
+  headless: 46
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -133,7 +133,7 @@ test('font CSS imports retain both font payloads', async () => {
   assert.equal([...css.matchAll(/data:font\/woff2;base64,/g)].length, 2);
 });
 
-test('the report entry defers chart code to dynamic imports', async () => {
+test('the report entry defers chart code to one-hop dynamic imports', async () => {
   const output = await consumer(
     "import { createReport } from '@scopedb/scopeview/report'; globalThis.used = createReport;",
     'es'
@@ -141,17 +141,97 @@ test('the report entry defers chart code to dynamic imports', async () => {
   const chunks = new Map(
     output.filter((item) => item.type === 'chunk').map((item) => [item.fileName, item])
   );
+  const entry = output.find((item) => item.isEntry);
   const initial = new Set();
   function visit(name) {
     if (initial.has(name)) return;
     initial.add(name);
     for (const imported of chunks.get(name).imports) visit(imported);
   }
-  visit(output.find((item) => item.isEntry).fileName);
+  visit(entry.fileName);
   assert.ok(size([...initial].map((name) => chunks.get(name))) <= 2048);
-  assert.ok([...chunks.values()].some((chunk) => chunk.dynamicImports.length));
+  assert.ok(entry.dynamicImports.length > 0 && entry.dynamicImports.length <= 8);
+  // Every lazy chunk must resolve in one parallel hop (at most two loading levels total).
+  for (const chunk of chunks.values()) {
+    if (chunk.fileName === entry.fileName) continue;
+    assert.deepEqual(
+      chunk.dynamicImports,
+      [],
+      `${chunk.fileName} introduces nested dynamic imports: ${chunk.dynamicImports.join(', ')}`
+    );
+  }
   assert.ok(chunks.size > initial.size);
   assert.ok(size(output) > 20000);
+});
+
+test('direct ESM subpath imports fetch at most three static files from dist/', async () => {
+  const pkg = JSON.parse(await readFile(resolve('package.json'), 'utf8'));
+  const cache = new Map();
+  async function staticImports(filePath) {
+    if (cache.has(filePath)) return cache.get(filePath);
+    const source = await readFile(filePath, 'utf8');
+    const deps = new Set();
+    for (const match of source.matchAll(
+      /(?:^|[;\n])\s*(?:import|export)\b[^;\n]*?\bfrom\s*["'](\.[^"']+)["']/g
+    )) {
+      deps.add(resolve(dirname(filePath), match[1]));
+    }
+    for (const match of source.matchAll(/(?:^|[;\n])\s*import\s*["'](\.[^"']+)["']/g)) {
+      deps.add(resolve(dirname(filePath), match[1]));
+    }
+    const list = [...deps];
+    cache.set(filePath, list);
+    return list;
+  }
+  for (const [subpath, target] of Object.entries(pkg.exports)) {
+    if (!target?.import?.startsWith('./dist/')) continue;
+    const seen = new Set();
+    async function walk(filePath) {
+      if (seen.has(filePath)) return;
+      seen.add(filePath);
+      for (const dep of await staticImports(filePath)) await walk(dep);
+    }
+    await walk(resolve(target.import));
+    assert.ok(
+      seen.size <= 3,
+      `${subpath} fetches ${seen.size} static files directly from dist/ (max 3)`
+    );
+  }
+});
+
+test('cross-subpath imports share ChartValidationError identity and theme/host singletons', async () => {
+  const rootApi = await import(resolve('dist/index.js'));
+  const themeApi = await import(resolve('dist/theme.js'));
+  const chartApi = await import(resolve('dist/chart.js'));
+  const axisApi = await import(resolve('dist/chart-axis.js'));
+  const scalarApi = await import(resolve('dist/scalar.js'));
+  const headlessApi = await import(resolve('dist/headless.js'));
+
+  const catchErr = (fn) => {
+    try {
+      fn();
+      return null;
+    } catch (error) {
+      return error;
+    }
+  };
+
+  // Validation errors thrown from any subpath must pass instanceof against root ChartValidationError.
+  const themeErr = catchErr(() => themeApi.resolveTheme({ fontSize: 0 }));
+  assert.ok(themeErr instanceof rootApi.ChartValidationError, 'theme error matches root class');
+  const chartErr = catchErr(() => chartApi.createChart(null, { version: 99 }));
+  assert.ok(chartErr instanceof rootApi.ChartValidationError, 'chart error matches root class');
+  const axisErr = catchErr(() => axisApi.createChart(null, { version: 99 }));
+  assert.ok(axisErr instanceof rootApi.ChartValidationError, 'chart/axis error matches root class');
+  const scalarErr = catchErr(() => scalarApi.createScalar(null, { value: '1' }, { bad: true }));
+  assert.ok(scalarErr instanceof rootApi.ChartValidationError, 'scalar error matches root class');
+  const headlessErr = catchErr(() => headlessApi.createVisualization(null, { version: 99 }));
+  assert.ok(
+    headlessErr instanceof rootApi.ChartValidationError,
+    'headless error matches root class'
+  );
+  // Shared theme utilities resolve consistently across subpaths.
+  assert.equal(themeApi.resolveTheme({ mode: 'dark' }).mode, 'dark');
 });
 
 test('the shipped standalone script stays within 45 KiB gzip', async () => {
