@@ -88,10 +88,6 @@
         "type": "number",
         "value": 400
       },
-      "medium": {
-        "type": "number",
-        "value": 500
-      },
       "strong": {
         "type": "number",
         "value": 600
@@ -468,15 +464,15 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#808992",
-            "dark": "#868f98"
+            "light": "#917f6d",
+            "dark": "#a08e7c"
           }
         },
         "line": {
           "type": "color",
           "value": {
-            "light": "#666e78",
-            "dark": "#aab4be"
+            "light": "#6c5c4c",
+            "dark": "#c4b3a1"
           }
         }
       }
@@ -868,6 +864,11 @@
         "value": "{foundation.space.16}",
         "css": "--scope-chart-space-section"
       },
+      "header": {
+        "type": "dimension",
+        "value": "{foundation.space.18}",
+        "css": "--scope-chart-space-header"
+      },
       "large": {
         "type": "dimension",
         "value": "{foundation.space.24}",
@@ -925,6 +926,22 @@
         "type": "number",
         "value": 1,
         "css": "--scope-chart-font-scale"
+      },
+      "icon": {
+        "type": "dimension",
+        "value": "17px",
+        "css": "--scope-chart-font-size-icon",
+        "scale": true
+      },
+      "weightRegular": {
+        "type": "number",
+        "value": "{foundation.weight.regular}",
+        "css": "--scope-chart-font-weight-regular"
+      },
+      "weightStrong": {
+        "type": "number",
+        "value": "{foundation.weight.strong}",
+        "css": "--scope-chart-font-weight-strong"
       }
     },
     "axis": {
@@ -1106,7 +1123,7 @@
       },
       "shadow": {
         "type": "shadow",
-        "value": "0 4px 16px rgb(0 0 0 / 8%), 0 1px 3px rgb(0 0 0 / 5%)",
+        "value": "0 4px 16px light-dark(rgb(0 0 0 / 8%), rgb(0 0 0 / 42%)), 0 1px 3px light-dark(rgb(0 0 0 / 5%), rgb(0 0 0 / 28%))",
         "css": "--shadow-tooltip"
       },
       "minWidth": {
@@ -1299,6 +1316,19 @@
         "type": "dimension",
         "value": "{foundation.stroke.hairline}",
         "runtime": "donutPinnedWidth"
+      },
+      "leaderStroke": {
+        "type": "color",
+        "value": {
+          "light": "#18181b",
+          "dark": "#cbd5e1"
+        },
+        "css": "--color-chart-leader"
+      },
+      "leaderWidth": {
+        "type": "dimension",
+        "value": "0.75px",
+        "runtime": "donutLeaderWidth"
       }
     },
     "bar": {

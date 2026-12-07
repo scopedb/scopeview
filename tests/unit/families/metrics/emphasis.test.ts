@@ -42,7 +42,8 @@ describe('family emphasis and exact reading contracts', () => {
   });
   it('discloses composition shares against visible totals without repeating them in resting labels', () => {
     const donut = sceneFor('donut');
-    expect(donut.interactions[0].tooltip.context).toBe('Share of visible total');
+    expect(donut.interactions[0].tooltip.title).toBe('info');
+    expect(donut.interactions[0].tooltip.context).toBe('status · Share of visible total');
     expect(donut.labels?.every((mark) => mark.kind !== 'text' || !mark.text.includes('%'))).toBe(
       true
     );

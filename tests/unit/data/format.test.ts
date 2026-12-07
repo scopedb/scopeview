@@ -288,8 +288,8 @@ describe('cross-family number grammar integration', () => {
       })
     );
 
-    const donutShareA = donutScene.interactions.find((i) => i.tooltip.title?.endsWith(': a'))!
-      .tooltip.rows[1].value;
+    const donutShareA = donutScene.interactions.find((i) => i.tooltip.title === 'a')!.tooltip
+      .rows[1].value;
     const treemapShareA = treemapScene.interactions.find((i) => i.tooltip.title === 'a')!.tooltip
       .rows[1].value;
     const profileShareA = profileView.byId.get('a')!.interaction.tooltip.rows[2].value;

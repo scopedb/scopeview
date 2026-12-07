@@ -173,7 +173,10 @@ export async function generateTokens({ check = false } = {}) {
     .map((match) => `var(${match[1]})`)
     .join('\n');
   const scalarSources = `${scalarStyles}\n${scalarPalette}`;
-  const headlessStyles = await readFile(resolve(root, 'src/theme/headless.css'), 'utf8');
+  const headlessStyles =
+    (await readFile(resolve(root, 'src/theme/headless.css'), 'utf8')) +
+    '\n' +
+    (await readFile(resolve(root, 'src/theme/tooltip.css'), 'utf8'));
   const code = await sourceText(resolve(root, 'src'));
   const entityCode = (
     await Promise.all([

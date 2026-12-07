@@ -22,7 +22,7 @@
   --color-chart-semantic-critical-line: light-dark(#93293b, #ff91a8);
   --color-chart-semantic-debug-line: light-dark(#5c6f84, #a0b5cc);
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
-  --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
+  --color-chart-semantic-unknown-line: light-dark(#6c5c4c, #c4b3a1);
   --color-chart-outcome-good: light-dark(#137d4a, #56c98e);
   --color-chart-outcome-bad: light-dark(#b83b24, #f28872);
   --color-chart-outcome-neutral: var(--color-text-secondary);
@@ -34,6 +34,7 @@
   --scope-chart-font-size-caption: calc(11px * var(--scope-chart-font-scale));
   --scope-chart-font-size-metric: calc(28px * var(--scope-chart-font-scale));
   --scope-chart-font-scale: 1;
+  --scope-chart-font-weight-strong: 600;
   --color-chart-absence-border: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
   --scope-chart-dash-absence: 3 3;
 }

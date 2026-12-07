@@ -22,8 +22,9 @@
   --color-chart-semantic-debug-line: light-dark(#5c6f84, #a0b5cc);
   --color-chart-semantic-trace: light-dark(#8493a3, #9facba);
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
-  --color-chart-semantic-unknown: light-dark(#808992, #868f98);
-  --color-chart-semantic-unknown-line: light-dark(#666e78, #aab4be);
+  --color-chart-semantic-unknown: light-dark(#917f6d, #a08e7c);
+  --color-chart-semantic-unknown-line: light-dark(#6c5c4c, #c4b3a1);
+  --color-chart-leader: light-dark(#18181b, #cbd5e1);
   --color-chart-annotation: color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface));
   --color-chart-heatmap-seq-low: light-dark(#dfeefc, #1c314b);
   --color-chart-heatmap-seq-mid: light-dark(#6ba7e8, #2f6bb0);

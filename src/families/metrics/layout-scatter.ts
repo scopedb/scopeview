@@ -72,9 +72,8 @@ export const layoutScatter: MetricLayout = (compiled, hidden, width, height, mea
       key
     });
     add(model, { key, anchor, points: [], sources: [row.source] }, () => ({
-      title: mapping.color
-        ? `${chartColumnLabel(dataset, mapping.color)}: ${row.series}`
-        : undefined,
+      title: mapping.color ? row.series : undefined,
+      context: mapping.color ? chartColumnLabel(dataset, mapping.color) : undefined,
       color: mapping.color ? fill : undefined,
       rows: [
         {

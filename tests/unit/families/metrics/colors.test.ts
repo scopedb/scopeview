@@ -598,5 +598,28 @@ describe('chart color strategies', () => {
     );
     expect(lineTokenOverride[0].color).toBe(CHART_PALETTE[1]);
     expect(lineTokenOverride[1].color).toBe('var(--color-chart-series-1-line)');
+
+    // 8-slice donut under default strategy (colorStrategy omitted) produces 8 pairwise-distinct colors.
+    const services = [
+      'query-engine',
+      'ingest-worker',
+      'compactor',
+      'auth-proxy',
+      'scheduler',
+      'gc-sweep',
+      'wal-flush',
+      'meta-sync'
+    ];
+    const counts = ['428', '192', '84', '36', '26', '18', '14', '11'];
+    const eightSlice = buildSeriesInfo(dataset('service', services, counts), distribution);
+    expect(eightSlice).toHaveLength(8);
+    expect(new Set(eightSlice.map((item) => item.color)).size).toBe(8);
+    const eightSliceReversed = buildSeriesInfo(
+      dataset('service', [...services].reverse(), [...counts].reverse()),
+      distribution
+    );
+    expect(Object.fromEntries(eightSliceReversed.map((item) => [item.name, item.color]))).toEqual(
+      Object.fromEntries(eightSlice.map((item) => [item.name, item.color]))
+    );
   });
 });

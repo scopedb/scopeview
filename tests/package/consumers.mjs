@@ -226,10 +226,10 @@ window.__consumer = { kpi, axis, instanceofChecks };
     (sum, item) => sum + gzipSync(item.type === 'chunk' ? item.code : item.source).byteLength,
     0
   );
-  // Single-chart axis + scalar + theme + interactions combined in a real Vite app stays <= 46 KiB gzip.
+  // Single-chart axis + scalar + theme + interactions combined in a real Vite app stays <= 47 KiB gzip.
   assert.ok(
-    viteGzipBytes <= 46 * 1024,
-    `Vite multi-subpath consumer gzip size ${viteGzipBytes} exceeds 46 KiB`
+    viteGzipBytes <= 47 * 1024,
+    `Vite multi-subpath consumer gzip size ${viteGzipBytes} exceeds 47 KiB`
   );
 
   const viteServer = await startStaticServer(resolve(viteDir, 'dist'));

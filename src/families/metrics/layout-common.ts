@@ -114,7 +114,7 @@ export function layoutContext(
       delete scene.baseline;
       if (miniature) scene.yTicks = [];
     }
-    if (showLabels)
+    if (showLabels && !scene.labels)
       scene.labels = layoutDataLabels(
         labels,
         { x: 4, y: 4, width: width - 8, height: height - 8 },

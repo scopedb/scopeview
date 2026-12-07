@@ -40,6 +40,7 @@ export const cellHoverLightness = 0.04;
 export const donutHoverExpansion = 4;
 export const donutHoverExpansionRatio = 0.04;
 export const donutPinnedWidth = 1;
+export const donutLeaderWidth = 0.75;
 export const barHoverLightnessLight = 0.075;
 export const barHoverLightnessDark = 0.08;
 export const pointFillOpacity = 1;
@@ -99,6 +100,7 @@ export const CHART_TOKENS = {
   donutHoverExpansion,
   donutHoverExpansionRatio,
   donutPinnedWidth,
+  donutLeaderWidth,
   barHoverLightnessLight,
   barHoverLightnessDark,
   pointFillOpacity,

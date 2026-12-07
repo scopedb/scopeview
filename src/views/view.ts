@@ -8,6 +8,7 @@ import { node } from '../ui/dom.js';
 import { hideInspection, positionInspection } from '../ui/inspection-floating.js';
 import { renderPreview } from '../ui/inspection-preview.js';
 import styles from '../theme/headless.css?inline';
+import tooltipStyles from '../theme/tooltip.css?inline';
 import baseTokens from '../theme/headless-tokens.css?inline';
 import {
   defineTheme,
@@ -90,7 +91,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     } = {}
   ) {
     const allTokens = baseTokens + tokens;
-    super(host, styles, allTokens, options.theme, true);
+    super(host, tooltipStyles + styles, allTokens, options.theme, true);
     this.#host = host;
     this.#tokenNames = parseTokenNames(allTokens);
     this.theme = options.theme ?? 'light';

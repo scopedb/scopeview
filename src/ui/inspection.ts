@@ -90,14 +90,7 @@ export function renderInspection<Source>(
     title.title = [value.tooltip.title, value.tooltip.context].filter(Boolean).join(' · ');
     heading.append(title);
   }
-  if (pinned || options.locked)
-    heading.append(
-      node(
-        'span',
-        'tooltip-badge',
-        options.locked ? 'Locked' : options.onLock ? 'Selected' : 'Pinned'
-      )
-    );
+  if (pinned || options.locked) heading.append(node('span', 'tooltip-badge', 'Pinned'));
   if (heading.childNodes.length) content.append(heading);
   if (value.tooltip.context) {
     const context = node('p', 'tooltip-context', value.tooltip.context);

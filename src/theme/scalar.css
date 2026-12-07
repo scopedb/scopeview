@@ -17,11 +17,14 @@
 }
 .value-label {
   color: var(--color-text-secondary);
-  font-size: var(--scope-chart-font-size-caption);
+  font-size: var(--scope-chart-font-size-control);
   overflow-wrap: break-word;
 }
 .value-number {
   font-size: var(--scope-chart-font-size-metric);
+  font-weight: var(--scope-chart-font-weight-strong);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -41,7 +44,7 @@
   align-items: baseline;
   gap: var(--scope-chart-space-micro);
   color: var(--color-chart-outcome-neutral);
-  font-weight: 600;
+  font-weight: var(--scope-chart-font-weight-strong);
   overflow-wrap: break-word;
 }
 .value-delta-glyph {

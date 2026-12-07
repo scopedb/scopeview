@@ -51,9 +51,7 @@ for (const { tag, state } of [
       (node as ScopeChartElement | ScopeTraceElement | ScopeFlameElement).loading = false;
     });
     await expect(chart).toHaveAttribute('data-state', 'ready');
-    await expect(chart.locator('.tooltip-badge')).toHaveText(
-      tag === 'scope-chart' ? 'Selected' : 'Pinned'
-    );
+    await expect(chart.locator('.tooltip-badge')).toHaveText('Pinned');
     expect(
       await chart.evaluate((node) => {
         const chart = node as ScopeChartElement | ScopeTraceElement | ScopeFlameElement;
