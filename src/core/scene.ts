@@ -80,6 +80,8 @@ export interface InspectionRow {
 export interface ChartInteraction<Source = ResultRow> {
   key: string;
   sources: readonly Source[];
+  /** Optional validated row-level navigation target (http(s) URL or site-relative path). */
+  href?: string;
   tooltip: {
     /** Compact temporal sample reading; selection/lock restores the full context. */
     presentation?: 'sample';

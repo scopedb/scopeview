@@ -81,10 +81,19 @@ export interface ScopeChartReadyDetail {
 export interface ScopeVisibilityChangeDetail {
   hidden: string[];
 }
+export interface ScopeNavigateDetail {
+  kind: 'metric';
+  key: string;
+  href: string;
+  rowIndices: number[];
+  rows: (string | null)[][];
+  context: MetricInspectionContext | null;
+}
 export interface ScopeChartEventDetails extends ScopeCommonEventDetails {
   'scope-ready': ScopeChartReadyDetail;
   'scope-inspect': ScopeInspectionDetail;
   'scope-select': ScopeInspectionDetail;
+  'scope-navigate': ScopeNavigateDetail;
   'scope-visibility-change': ScopeVisibilityChangeDetail;
 }
 export type ScopeChartEventMap = ScopeEventMap<ScopeChartEventDetails>;
@@ -747,6 +756,8 @@ export class ScopeChartElement extends HTMLElement {
     neighbors?: readonly ChartInteraction[]
   ) {
     const previousKey = this.#session.active?.key;
+    const activatedHref = pin ? value?.href : undefined;
+    const activatedTarget = pin ? value : null;
     if (!this.#session.inspect(value?.key ?? null, pin, keyboard, series)) return;
     this.#readingNeighbors = keyboard ? [] : (neighbors?.map((target) => target.key) ?? []);
     if (pin || keyboard)
@@ -769,6 +780,26 @@ export class ScopeChartElement extends HTMLElement {
       this.#showInspection(position, keyboard, position !== null || previousKey !== value.key);
     this.#reportInspection(batch, true);
     this.#stateChanged();
+    if (activatedHref && activatedTarget) {
+      const compiled = this.#renderedCompiled;
+      const event = new CustomEvent<ScopeNavigateDetail>('scope-navigate', {
+        detail: {
+          kind: 'metric',
+          key: activatedTarget.key,
+          href: activatedHref,
+          rowIndices: sourceRowIndices(compiled, activatedTarget.sources),
+          rows: activatedTarget.sources.map((row) => [...row]),
+          context: compiled ? metricInspectionContext(compiled, activatedTarget, null) : null
+        },
+        bubbles: true,
+        composed: true,
+        cancelable: true
+      });
+      if (this.dispatchEvent(event)) {
+        if (activatedHref.startsWith('/')) window.location.assign(activatedHref);
+        else window.open(activatedHref, '_blank', 'noopener,noreferrer');
+      }
+    }
   }
   #showInspection(position: Position | null, keyboard = false, place = true) {
     const value = this.#session.active;

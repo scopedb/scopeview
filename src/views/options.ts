@@ -9,6 +9,7 @@ export interface ViewOptions<Source, Context extends InspectionContext = Inspect
   tooltip?: boolean;
   onInspect?(target: ChartInteraction<Source> | null, context: Context | null): void;
   onSelect?(target: ChartInteraction<Source> | null, context: Context | null): void;
+  onNavigate?(href: string, target: ChartInteraction<Source>, context: Context | null): void;
   onError?(error: unknown): void;
 }
 
@@ -21,13 +22,14 @@ export function parseViewOptions<Source, Context extends InspectionContext>(
     'tooltip',
     'onInspect',
     'onSelect',
+    'onNavigate',
     'onError'
   ]);
   const theme =
     input.theme === undefined ? undefined : defineTheme(input.theme as ChartTheme, 'options.theme');
   if (input.axes !== undefined) choice(input.axes, ['full', 'minimal', 'none'], 'options.axes');
   if (input.tooltip !== undefined) boolean(input.tooltip, 'options.tooltip');
-  for (const name of ['onInspect', 'onSelect', 'onError'])
+  for (const name of ['onInspect', 'onSelect', 'onNavigate', 'onError'])
     if (input[name] !== undefined && typeof input[name] !== 'function')
       fail(`options.${name}`, 'Expected a callback.');
   return { ...input, theme } as ViewOptions<Source, Context>;

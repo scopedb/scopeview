@@ -61,6 +61,8 @@ export interface ChartOptions<F = ChartFieldRef> {
   colors?: Record<string, string>;
   stack?: boolean;
   annotations?: readonly ChartAnnotation[];
+  rowSparklines?: Record<string, readonly (string | null)[]>;
+  rowLinks?: Record<string, string>;
 }
 
 export const DOCUMENT_LIMITS = Object.freeze({
@@ -218,7 +220,9 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'values',
       'colors',
       'stack',
-      'annotations'
+      'annotations',
+      'rowSparklines',
+      'rowLinks'
     ]);
     result.options = {};
     if (options.interactive !== undefined)
@@ -337,6 +341,45 @@ export function parseChartDocument(value: unknown): ChartDocument {
           ...(color === undefined ? {} : { color })
         };
       });
+    }
+    if (options.rowSparklines !== undefined) {
+      const sparklines = object(options.rowSparklines, 'options.rowSparklines');
+      if (Object.keys(sparklines).length > DOCUMENT_LIMITS.rows)
+        fail('options.rowSparklines', 'Too many row sparklines.');
+      result.options.rowSparklines = Object.fromEntries(
+        Object.entries(sparklines).map(([name, list]) => {
+          string(name, 'options.rowSparklines');
+          const path = `options.rowSparklines.${name}`;
+          if (!Array.isArray(list) || list.length > 500)
+            fail(path, 'Expected an array of at most 500 sparkline values.');
+          return [
+            name,
+            list.map((cell, i) => {
+              if (cell === null) return null;
+              const cellPath = `${path}[${i}]`;
+              const val = string(cell, cellPath, true);
+              if (!val.trim() || !Number.isFinite(Number(val)))
+                fail(cellPath, 'Expected a finite numeric string or null.');
+              return val;
+            })
+          ];
+        })
+      );
+    }
+    if (options.rowLinks !== undefined) {
+      const links = object(options.rowLinks, 'options.rowLinks');
+      if (Object.keys(links).length > DOCUMENT_LIMITS.rows)
+        fail('options.rowLinks', 'Too many row links.');
+      result.options.rowLinks = Object.fromEntries(
+        Object.entries(links).map(([name, value]) => {
+          string(name, 'options.rowLinks');
+          const path = `options.rowLinks.${name}`;
+          const href = string(value, path, true);
+          if (!/^(?:https?:\/\/[^\s"'<>]+|\/(?![/\s])[^\s"'<>]*)$/.test(href))
+            fail(path, 'Expected an http(s) URL or a site-relative path starting with /.');
+          return [name, href];
+        })
+      );
     }
   }
   if (doc.semantics !== undefined) {

@@ -20,6 +20,7 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
         this.focus(this.session.active);
         this.announce();
         options.onInspect?.(this.session.active, position, this.session.pinned, series);
+        if (pin && target?.href) options.onActivate?.(target);
       },
       options
     );
@@ -66,7 +67,10 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
       event.preventDefault();
       const target = this.session.active ?? this.session.next('Home');
       this.session.inspect(target?.key ?? null, this.selectable, true);
-      if (target) this.options.onNavigate?.(target);
+      if (target) {
+        this.options.onNavigate?.(target);
+        if (target.href) this.options.onActivate?.(target);
+      }
     } else if (event.key === 'Escape') {
       event.preventDefault();
       this.session.clearInspection();

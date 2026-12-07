@@ -264,6 +264,40 @@
           },
           "minItems": 0,
           "maxItems": 500
+        },
+        "rowSparklines": {
+          "type": "object",
+          "maxProperties": 10000,
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 0,
+            "maxItems": 500,
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/nonemptyText"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          }
+        },
+        "rowLinks": {
+          "type": "object",
+          "maxProperties": 10000,
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 4096,
+            "pattern": "^(?:https?://[^\\s\"'<>]+|/(?![/\\s])[^\\s\"'<>]*)$"
+          }
         }
       },
       "additionalProperties": false

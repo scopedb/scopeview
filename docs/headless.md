@@ -49,6 +49,7 @@ Keep the input document in application state. A headless view does not expose co
 | `tooltip`                    | `true`      | Show the built-in reading                                              |
 | `onInspect(target, context)` | —           | Receive the transient reading and source context, or two `null` values |
 | `onSelect(target, context)`  | —           | Receive persistent selection and context after enabling interactions   |
+| `onNavigate(href, target, context)` | —    | Intercept click or Enter/Space activation of a row declared in `options.rowLinks` |
 | `onError(error)`             | —           | Receive asynchronous rendering failures                                |
 
 A target contains `key`, original `sources` and `tooltip` rows. Metric sources are result rows; trace/profile sources are spans/frames. `tooltip: false` keeps inspection callbacks available. Invalid document errors throw at the API call rather than arriving through `onError`.
