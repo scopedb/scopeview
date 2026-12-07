@@ -217,20 +217,26 @@ export function distributionCompatibility(
 
 function validateAxisData(dataset: ChartDataset, mapping: AxisMapping): ValidationResult {
   const xColumn = chartColumn(dataset, mapping.x);
-  const seen = new Set<string>();
+  const isTemporal = xColumn?.kind === 'temporal';
+  const xIndex = xColumn?.columnIndex ?? -1;
+  const seenBySeries = new Map<string, Set<string | number>>();
   for (const row of prepareAxisData(dataset, mapping).rows) {
     // Source text keeps sub-millisecond precision that Date truncates.
-    const raw = xColumn?.kind === 'temporal' ? row.source[xColumn.columnIndex] : null;
+    const raw = isTemporal ? row.source[xIndex] : null;
     const x = raw ?? axisPositionKey(row.x);
-    const key = JSON.stringify([x, row.series]);
-    if (seen.has(key)) {
+    let seen = seenBySeries.get(row.series);
+    if (!seen) {
+      seen = new Set();
+      seenBySeries.set(row.series, seen);
+    }
+    if (seen.has(x)) {
       return {
         valid: false,
         error:
           'This result has repeated X values within a series. Aggregate the rows or choose a different X field.'
       };
     }
-    seen.add(key);
+    seen.add(x);
   }
   return { valid: true };
 }

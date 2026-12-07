@@ -4,6 +4,8 @@ export class CanvasSurface {
   readonly context: CanvasRenderingContext2D;
   private width = 1;
   private height = 1;
+  scaleX = 1;
+  scaleY = 1;
 
   constructor(name: string) {
     this.canvas.dataset.layer = name;
@@ -20,6 +22,8 @@ export class CanvasSurface {
     // Changing dimensions destroys context state and may reallocate its backing store.
     if (this.canvas.width !== pixelsWide) this.canvas.width = pixelsWide;
     if (this.canvas.height !== pixelsHigh) this.canvas.height = pixelsHigh;
+    this.scaleX = this.canvas.width / this.width;
+    this.scaleY = this.canvas.height / this.height;
   }
   paint(font: string, draw: (context: CanvasRenderingContext2D) => void) {
     const ctx = this.context;
@@ -27,7 +31,7 @@ export class CanvasSurface {
     // Dimension assignment gives older Canvas implementations the same clean frame.
     if (typeof ctx.reset === 'function') ctx.reset();
     else this.canvas.width = this.canvas.width;
-    ctx.setTransform(this.canvas.width / this.width, 0, 0, this.canvas.height / this.height, 0, 0);
+    ctx.setTransform(this.scaleX, 0, 0, this.scaleY, 0, 0);
     ctx.font = font;
     ctx.lineJoin = 'round';
     ctx.save();

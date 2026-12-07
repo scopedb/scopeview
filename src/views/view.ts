@@ -82,7 +82,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       },
       onRender: () => {
         if (this.element.dataset.state === 'error') this.#showStatus(this.#statusMessage);
-        this.element.dataset.state = 'ready';
+        if (this.element.dataset.state !== 'ready') this.element.dataset.state = 'ready';
         this.#reading();
       },
       onError: (error) => {
@@ -111,9 +111,10 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       'scroll',
       () => {
         if (this.runtime.session.keyboardInspection) this.#reading();
-        else this.hideReading();
+        else if (this.#readingVisible && (this.#position !== null || !this.#tooltip.hidden))
+          this.hideReading();
       },
-      { capture: true, signal: this.signal }
+      { capture: true, passive: true, signal: this.signal }
     );
   }
   #reading() {

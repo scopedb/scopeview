@@ -1,8 +1,16 @@
 /** UI presentation only. Never use these labels as query literals or raw result values. */
 type Instant = Date | number | string;
 const cache = new Map<string, Intl.DateTimeFormat>();
+const zoneCache = new Map<string, Intl.DateTimeFormat>();
+let cachedLocalZone: string | undefined;
+let cachedLocalOffset: number | undefined;
 export function localTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const offset = new Date().getTimezoneOffset();
+  if (cachedLocalZone === undefined || cachedLocalOffset !== offset) {
+    cachedLocalZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    cachedLocalOffset = offset;
+  }
+  return cachedLocalZone;
 }
 export function formatLocalTime(
   value: Instant,
@@ -16,13 +24,13 @@ export function formatLocalTime(
     if (cache.size >= 64) cache.clear();
     cache.set(key, formatter);
   }
-  return formatter.format(new Date(value));
+  return formatter.format(typeof value === 'number' ? value : new Date(value));
 }
 export function formatDate(value: Instant, timeZone = localTimeZone()): string {
   return formatLocalTime(value, { month: 'short', day: 'numeric', year: 'numeric' }, timeZone);
 }
 export function formatDateTime(value: Instant, timeZone = localTimeZone()): string {
-  const date = new Date(value);
+  const date = value instanceof Date ? value : new Date(value);
   return formatLocalTime(
     date,
     {
@@ -43,7 +51,13 @@ export function formatTimeRange(start: Instant, end: Instant, timeZone = localTi
   return `${formatDateTime(start, timeZone)} → ${formatDateTime(end, timeZone)}`;
 }
 export function zoneLabel(value: Instant = Date.now(), timeZone = localTimeZone()): string {
-  return new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' })
-    .formatToParts(new Date(value))
+  let formatter = zoneCache.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'short' });
+    if (zoneCache.size >= 32) zoneCache.clear();
+    zoneCache.set(timeZone, formatter);
+  }
+  return formatter
+    .formatToParts(typeof value === 'number' ? value : new Date(value))
     .find((part) => part.type === 'timeZoneName')!.value;
 }

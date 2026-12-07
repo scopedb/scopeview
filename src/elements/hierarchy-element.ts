@@ -41,6 +41,7 @@ import {
   upgradeProperties,
   documentMutated,
   ElementTheme,
+  themeAttribute,
   watchColorScheme,
   type ScopeTheme
 } from './lifecycle.js';
@@ -480,7 +481,9 @@ export class HierarchyElement<
     ]);
     this.#events = new AbortController();
     const signal = this.#events.signal;
-    watchColorScheme(() => this.refresh(), signal);
+    watchColorScheme(() => {
+      if (themeAttribute(this) === 'system') this.refresh();
+    }, signal);
     const bind = (selector: string, callback: () => void) =>
       this.#el(selector).addEventListener('click', callback, { signal });
     for (const [action, selector] of Object.entries(hierarchyControls))
@@ -554,8 +557,8 @@ export class HierarchyElement<
     this.#clearInspection();
     this.#dispose();
   }
-  attributeChangedCallback(name: string) {
-    if (!this.isConnected) return;
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
+    if (!this.isConnected || oldValue === newValue) return;
     if (name === 'loading' || name === 'error') this.#schedule();
     else this.refresh();
   }
@@ -657,7 +660,8 @@ export class HierarchyElement<
         onRender: () => this.#rendered()
       });
       this.#runtime.linkedHighlight = this.#linkedHighlight;
-    } else this.#runtime.refresh();
+    } else if (this.#pendingPin !== undefined) this.#runtime.paint();
+    else this.#runtime.refresh();
   }
   #rendered() {
     const scene = this.scene,

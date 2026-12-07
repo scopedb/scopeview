@@ -38,16 +38,23 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
       this.session.selected?.key ?? null
     );
   }
-  protected draw(scene: ChartScene<Source>) {
-    this.painter.render(scene, {
-      inspectionKey: this.session.active?.key ?? null,
-      inspectionPinned: this.session.pinned,
-      inspectionSeries: this.session.series,
-      selectedKey: this.session.selected?.key ?? null,
-      range: null
-    });
-    if (scene.interactive === false) this.canvas.removeAttribute('tabindex');
-    else this.canvas.tabIndex = 0;
+  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration) {
+    this.painter.render(
+      scene,
+      {
+        inspectionKey: this.session.active?.key ?? null,
+        inspectionPinned: this.session.pinned,
+        inspectionSeries: this.session.series,
+        selectedKey: this.session.selected?.key ?? null,
+        range: null
+      },
+      style
+    );
+    if (scene.interactive === false) {
+      if (this.canvas.hasAttribute('tabindex')) this.canvas.removeAttribute('tabindex');
+    } else if (this.canvas.tabIndex !== 0) {
+      this.canvas.tabIndex = 0;
+    }
     this.announce();
   }
   protected keyboard(event: KeyboardEvent) {

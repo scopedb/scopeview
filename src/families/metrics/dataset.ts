@@ -87,14 +87,39 @@ export function buildChartDataset(resultSet: ResultSet): ChartDataset {
     }
   );
 
-  const rows = resultSet.rows.map(
-    (source, sourceIndex): ChartSourceRow => ({
+  const columnCount = columns.length;
+  const columnKinds = columns.map((c) => c.kind);
+  const columnIndices = columns.map((c) => c.columnIndex);
+  let lastTsRaw = '';
+  let lastTsDate: Date | null = null;
+  const rowCount = resultSet.rows.length;
+  const rows: ChartSourceRow[] = new Array(rowCount);
+  for (let sourceIndex = 0; sourceIndex < rowCount; sourceIndex++) {
+    const source = resultSet.rows[sourceIndex];
+    const values: (ChartValue | null)[] = new Array(columnCount);
+    for (let j = 0; j < columnCount; j++) {
+      const raw = source[columnIndices[j]];
+      const kind = columnKinds[j];
+      if (kind === 'temporal') {
+        if (raw === null || raw === undefined) values[j] = null;
+        else if (raw === lastTsRaw) values[j] = lastTsDate;
+        else {
+          const parsed = parseResultTimestamp(raw);
+          lastTsRaw = raw;
+          lastTsDate = parsed === null ? null : new Date(parsed);
+          values[j] = lastTsDate;
+        }
+      } else {
+        values[j] = parseChartValue(raw, kind);
+      }
+    }
+    rows[sourceIndex] = {
       id: `result-row-${sourceIndex}`,
       sourceIndex,
       source,
-      values: columns.map((column) => parseChartValue(source[column.columnIndex], column.kind))
-    })
-  );
+      values
+    };
+  }
 
   const dataset = { columns, rows };
   chartDatasetCache.set(resultSet, dataset);

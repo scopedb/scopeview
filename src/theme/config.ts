@@ -68,6 +68,22 @@ export function defineTheme(value: ChartTheme, path = 'theme'): ChartTheme {
 export const themeMode = (theme: ChartTheme): ThemeMode =>
   typeof theme === 'string' ? theme : (theme.mode ?? 'light');
 
+/** Structural equality for normalized themes returned by defineTheme(). */
+export function sameTheme(a: ChartTheme, b: ChartTheme): boolean {
+  if (a === b) return true;
+  if (typeof a === 'string' || typeof b === 'string') return false;
+  if (a.mode !== b.mode || a.fontFamily !== b.fontFamily || a.fontSize !== b.fontSize) return false;
+  if (a.palette?.length !== b.palette?.length) return false;
+  if (a.palette && b.palette) {
+    for (let i = 0; i < a.palette.length; i++) if (a.palette[i] !== b.palette[i]) return false;
+  }
+  return (
+    a.colors?.surface === b.colors?.surface &&
+    a.colors?.text === b.colors?.text &&
+    a.colors?.mutedText === b.colors?.mutedText
+  );
+}
+
 /** Only validated theme fields become CSS; semantic status paints stay independent. */
 export function themeProperties(theme: ChartTheme): Record<string, string> {
   if (typeof theme === 'string') return {};

@@ -1,4 +1,10 @@
-import { defineTheme, themeMode, themeProperties, type ChartTheme } from '../theme/config.js';
+import {
+  defineTheme,
+  sameTheme,
+  themeMode,
+  themeProperties,
+  type ChartTheme
+} from '../theme/config.js';
 import { node } from '../ui/dom.js';
 export type { ChartTheme, ThemeConfig, ThemeMode } from '../theme/config.js';
 export interface ChartView {
@@ -13,6 +19,18 @@ export interface ReportView extends ChartView {
   update(document: unknown): Promise<void>;
 }
 
+const tokenListCache = new Map<string, readonly string[]>();
+function parseTokenNames(tokens: string): readonly string[] {
+  let names = tokenListCache.get(tokens);
+  if (!names) {
+    const seen = new Set<string>();
+    for (const match of tokens.matchAll(/(--[\w-]+)\s*:/g)) seen.add(match[1]);
+    names = [...seen];
+    tokenListCache.set(tokens, names);
+  }
+  return names;
+}
+
 /** Shared token inheritance and owned DOM, without a Canvas or interaction dependency. */
 export class ViewHost {
   readonly element = node('div', 'scopeview-view');
@@ -21,8 +39,9 @@ export class ViewHost {
   disposed = false;
   repaint = () => {};
   #theme: ChartTheme = 'light';
-  #tokens: string[];
-  #overrides: Record<string, string> = {};
+  #themeInitialized = false;
+  #tokens: readonly string[];
+  #applied = new Map<string, string>();
 
   constructor(
     private host: HTMLElement,
@@ -31,18 +50,25 @@ export class ViewHost {
     theme: ChartTheme = 'light'
   ) {
     this.root.append(node('style', '', tokens + styles));
-    this.#tokens = [...tokens.matchAll(/(--[\w-]+)\s*:/g)].map((match) => match[1]);
+    this.#tokens = parseTokenNames(tokens);
     this.theme = theme;
     host.append(this.element);
-    window
-      .matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', () => this.refresh(), { signal: this.events.signal });
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener(
+      'change',
+      () => {
+        if (themeMode(this.#theme) === 'system') this.refresh();
+      },
+      { signal: this.events.signal }
+    );
   }
   get theme() {
     return this.#theme;
   }
   set theme(value: ChartTheme) {
-    this.#theme = defineTheme(value);
+    const next = defineTheme(value);
+    if (this.#themeInitialized && sameTheme(this.#theme, next)) return;
+    this.#themeInitialized = true;
+    this.#theme = next;
     const mode = themeMode(this.#theme);
     this.element.style.colorScheme = mode === 'system' ? 'light dark' : mode;
     this.element.dataset.theme = mode;
@@ -50,18 +76,25 @@ export class ViewHost {
   }
   refresh() {
     if (this.disposed) return;
-    for (const name of Object.keys(this.#overrides)) this.element.style.removeProperty(name);
     const computed = getComputedStyle(this.host);
     const ownSize = typeof this.#theme !== 'string' && this.#theme.fontSize !== undefined;
-    for (const name of this.#tokens) {
-      const value = ownSize && name.includes('font-size') ? '' : computed.getPropertyValue(name);
-      if (value) this.element.style.setProperty(name, value);
-      else this.element.style.removeProperty(name);
+    const next = new Map<string, string>();
+    for (let i = 0; i < this.#tokens.length; i++) {
+      const name = this.#tokens[i];
+      if (ownSize && name.includes('font-size')) continue;
+      const value = computed.getPropertyValue(name);
+      if (value) next.set(name, value);
     }
     // Explicit fields override copied host tokens. Replacing a theme restores inheritance.
-    this.#overrides = themeProperties(this.#theme);
-    for (const [name, value] of Object.entries(this.#overrides))
-      this.element.style.setProperty(name, value);
+    const overrides = themeProperties(this.#theme);
+    for (const [name, value] of Object.entries(overrides)) next.set(name, value);
+    for (const name of this.#applied.keys()) {
+      if (!next.has(name)) this.element.style.removeProperty(name);
+    }
+    for (const [name, value] of next) {
+      if (this.#applied.get(name) !== value) this.element.style.setProperty(name, value);
+    }
+    this.#applied = next;
     this.repaint();
   }
   assertActive() {
@@ -69,6 +102,7 @@ export class ViewHost {
   }
   dispose() {
     this.disposed = true;
+    this.#applied.clear();
     this.events.abort();
     this.element.remove();
   }
