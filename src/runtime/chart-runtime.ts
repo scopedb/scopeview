@@ -155,7 +155,12 @@ export class ChartRuntime<Source = ResultRow>
   get diagnostics() {
     return this.painter.diagnostics;
   }
-  render(scene: ChartScene<Source>, state?: PaintState, style?: CSSStyleDeclaration) {
+  render(
+    scene: ChartScene<Source>,
+    state?: PaintState,
+    style?: CSSStyleDeclaration,
+    deferPixels = false
+  ) {
     const external = this.options.inspection;
     this.painter.render(
       scene,
@@ -169,7 +174,8 @@ export class ChartRuntime<Source = ResultRow>
         linkedCursor: this.#linkedHighlight?.cursor,
         range: this.range.displayed
       },
-      style
+      style,
+      deferPixels
     );
   }
   #pointerHoverKey() {
@@ -206,8 +212,8 @@ export class ChartRuntime<Source = ResultRow>
     this.options.layout = layout;
     this.refresh();
   }
-  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration) {
-    this.render(scene, undefined, style);
+  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration, deferPixels = false) {
+    this.render(scene, undefined, style, deferPixels);
     if (this.#handles.parentNode !== this.canvas) this.canvas.append(this.#handles);
     if (!this.options.inspection) this.focus(this.session.active);
     if (this.options.keyboard !== false) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineTheme } from '../../../src/theme/config.js';
+import { defineTheme, sameTheme } from '../../../src/theme/config.js';
 import { resolveTheme } from '../../../src/theme.js';
 
 describe('host themes', () => {
@@ -29,6 +29,30 @@ describe('host themes', () => {
     input.colors.text = '#def';
     expect(snapshot).toEqual({ palette: ['#123'], colors: { text: '#456' } });
     expect(Object.isFrozen(snapshot)).toBe(true);
+  });
+
+  it('compares themes via mode and emitted CSS properties', () => {
+    expect(sameTheme(defineTheme('light'), defineTheme({ mode: 'light' }))).toBe(true);
+    expect(sameTheme(defineTheme('light'), defineTheme('dark'))).toBe(false);
+    expect(
+      sameTheme(
+        defineTheme({ mode: 'dark', palette: ['#123'], colors: { text: '#fff' } }),
+        defineTheme({ mode: 'dark', palette: ['#123'], colors: { text: '#fff' } })
+      )
+    ).toBe(true);
+    expect(
+      sameTheme(
+        defineTheme({ mode: 'dark', palette: ['#123', '#123'] }),
+        defineTheme({ mode: 'dark', palette: ['#123'] })
+      )
+    ).toBe(true);
+    expect(
+      sameTheme(
+        defineTheme({ mode: 'dark', colors: { text: '#fff' } }),
+        defineTheme({ mode: 'dark', colors: { text: '#eee' } })
+      )
+    ).toBe(false);
+    expect(sameTheme(defineTheme({ fontSize: 14 }), defineTheme({ fontSize: 16 }))).toBe(false);
   });
 
   it.each([

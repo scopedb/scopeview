@@ -67,7 +67,12 @@ export class ElementTheme {
     if (this.host.getAttribute('theme') !== mode) this.host.setAttribute('theme', mode);
   }
 }
-/** Canvas ink is resolved at paint time, so repaint when the system scheme changes. */
-export function watchColorScheme(repaint: () => void, signal: AbortSignal) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', repaint, { signal });
+/** Canvas ink is resolved at paint time, so repaint when the system scheme or forced colors change. */
+export function watchColorScheme(repaint: (forced: boolean) => void, signal: AbortSignal) {
+  window
+    .matchMedia('(prefers-color-scheme: dark)')
+    .addEventListener('change', () => repaint(false), { signal });
+  window
+    .matchMedia('(forced-colors: active)')
+    .addEventListener('change', () => repaint(true), { signal });
 }

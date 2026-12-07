@@ -12,6 +12,7 @@ import { canvasFont } from '../renderers/canvas/typography.js';
 import type { SceneLayout } from './types.js';
 
 let sharedMeasureContext: CanvasRenderingContext2D | null = null;
+let sharedMeasureFont = '';
 function measureContext(): CanvasRenderingContext2D {
   if (!sharedMeasureContext) {
     const canvas = document.createElement('canvas');
@@ -21,6 +22,14 @@ function measureContext(): CanvasRenderingContext2D {
     sharedMeasureContext = context;
   }
   return sharedMeasureContext;
+}
+
+function reportUncaught(error: unknown) {
+  if (typeof reportError === 'function') reportError(error);
+  else
+    queueMicrotask(() => {
+      throw error;
+    });
 }
 
 interface LifecycleOptions<Source> {
@@ -55,8 +64,12 @@ function flushScheduled() {
   const measurements = new Map<RuntimeLifecycle<unknown>, FrameMeasurement>();
   for (let i = 0; i < batch.length; i++) {
     const runtime = batch[i];
-    const m = runtime._measureForFrame();
-    if (m) measurements.set(runtime, m);
+    try {
+      const m = runtime._measureForFrame();
+      if (m) measurements.set(runtime, m);
+    } catch (error) {
+      reportUncaught(error);
+    }
   }
 
   // Phase 2: Paint within a cooperative frame budget so multi-chart updates avoid >50ms long tasks.
@@ -73,7 +86,11 @@ function flushScheduled() {
     }
     const m = measurements.get(runtime);
     if (m && !runtime._isDisposed) {
-      runtime._flushPaint(m);
+      try {
+        runtime._flushPaint(m);
+      } catch (error) {
+        reportUncaught(error);
+      }
       painted++;
     }
   }
@@ -114,7 +131,7 @@ export abstract class RuntimeLifecycle<Source> {
   // Cleared measurements leave layout pending, including while the host is hidden.
   #measurement: { width: number; height: number; font: string } | null = null;
   #visible = true;
-  #deferredReason: PaintInvalidation | null = null;
+  #pixelsDirty = false;
   #lastAriaLabel: string | null = null;
 
   constructor(
@@ -124,6 +141,7 @@ export abstract class RuntimeLifecycle<Source> {
     protected options: LifecycleOptions<Source>
   ) {
     this.painter = new CanvasRenderer(canvas, decoration, inspect);
+    this.painter.onBeforeExport = () => this.#flushForOutput();
     const signal = this.signal;
     this.#resize = new ResizeObserver(() => {
       const { width, height } = canvas.getBoundingClientRect();
@@ -138,11 +156,20 @@ export abstract class RuntimeLifecycle<Source> {
       'resize',
       () => {
         const { width, height } = canvas.getBoundingClientRect();
-        if (width !== this.#measurement?.width || height !== this.#measurement?.height)
+        if (width !== this.#measurement?.width || height !== this.#measurement?.height) {
           this.#invalidate();
+          return;
+        }
+        const style = getComputedStyle(canvas);
+        if (canvasFont(canvas, style) !== this.#measurement?.font) {
+          this.#invalidate();
+          return;
+        }
+        if (this.painter.hasColorChange(style)) this.#invalidate('paint');
       },
       { signal }
     );
+    window.addEventListener('beforeprint', () => this.#flushForOutput(), { signal });
     this.#watchDensity();
     document.fonts?.addEventListener(
       'loadingdone',
@@ -153,10 +180,18 @@ export abstract class RuntimeLifecycle<Source> {
       { signal }
     );
   }
-  protected abstract draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration): void;
+  protected abstract draw(
+    scene: ChartScene<Source>,
+    style?: CSSStyleDeclaration,
+    deferPixels?: boolean
+  ): void;
   protected abstract release(): void;
   protected abstract keyboard(event: KeyboardEvent): void;
 
+  /** Check whether any previously resolved color or scheme changed under the current CSS state. */
+  hasColorChange(): boolean {
+    return this.painter.hasColorChange();
+  }
   /** @internal */
   get _isDisposed() {
     return this.signal.aborted;
@@ -168,28 +203,27 @@ export abstract class RuntimeLifecycle<Source> {
     if (!visible) {
       if (
         this.painter.model !== null &&
+        this.#measurement !== null &&
         scheduled.delete(this as unknown as RuntimeLifecycle<unknown>)
       ) {
-        this.#deferredReason =
-          this.#measurement === null ? 'layout' : (this.#deferredReason ?? 'paint');
+        this.#pixelsDirty = true;
       }
       return;
     }
-    if (this.#deferredReason !== null) {
-      const reason = this.#deferredReason;
-      this.#deferredReason = null;
+    if (this.#pixelsDirty) {
+      this.#pixelsDirty = false;
+      const reason: PaintInvalidation = this.#measurement === null ? 'layout' : 'paint';
       if (this.options.invalidate) this.options.invalidate(reason);
       else this.refresh(reason);
     }
   }
   /** @internal */
   _measureForFrame(): FrameMeasurement | null {
-    if (
-      this.signal.aborted ||
-      !this.options.layout ||
-      (!this.#visible && this.painter.model !== null)
-    )
+    if (this.signal.aborted || !this.options.layout) return null;
+    if (!this.#visible && this.painter.model !== null && this.#measurement !== null) {
+      this.#pixelsDirty = true;
       return null;
+    }
     const { width, height } = this.canvas.getBoundingClientRect();
     if (width <= 0 || height <= 0) return null;
     return { width, height, style: getComputedStyle(this.canvas) };
@@ -197,9 +231,11 @@ export abstract class RuntimeLifecycle<Source> {
   /** @internal */
   _flushPaint(measurement: FrameMeasurement) {
     try {
-      this.paint(this.options.layout, 'paint', measurement);
+      const deferPixels = !this.#visible && this.painter.model !== null;
+      this.paint(this.options.layout, 'paint', measurement, deferPixels);
     } catch (error) {
       this.#measurement = null;
+      this.#pixelsDirty = false;
       this.painter.model = null;
       this.session.setModel(null);
       this.canvas.replaceChildren();
@@ -207,6 +243,14 @@ export abstract class RuntimeLifecycle<Source> {
       this.#lastAriaLabel = 'Chart rendering failed.';
       this.options.onError?.(error);
     }
+  }
+  #flushForOutput() {
+    if (this.signal.aborted || !this.options.layout) return;
+    const pending = scheduled.delete(this as unknown as RuntimeLifecycle<unknown>);
+    if (!pending && !this.#pixelsDirty) return;
+    const reason: PaintInvalidation = this.#measurement === null ? 'layout' : 'paint';
+    this.#pixelsDirty = false;
+    this.paint(this.options.layout, reason, undefined, false);
   }
 
   #watchDensity() {
@@ -221,9 +265,8 @@ export abstract class RuntimeLifecycle<Source> {
   }
   #invalidate(reason: PaintInvalidation = 'layout') {
     if (reason === 'layout') this.#measurement = null;
-    if (!this.#visible && this.painter.model !== null) {
-      this.#deferredReason =
-        this.#deferredReason === 'layout' || reason === 'layout' ? 'layout' : 'paint';
+    if (reason === 'paint' && !this.#visible && this.painter.model !== null && this.#measurement) {
+      this.#pixelsDirty = true;
       return;
     }
     if (this.options.invalidate) this.options.invalidate(reason);
@@ -233,9 +276,8 @@ export abstract class RuntimeLifecycle<Source> {
   refresh(reason: PaintInvalidation = 'layout') {
     if (this.signal.aborted) return;
     if (reason === 'layout') this.#measurement = null;
-    if (!this.#visible && this.painter.model !== null) {
-      this.#deferredReason =
-        this.#deferredReason === 'layout' || reason === 'layout' ? 'layout' : 'paint';
+    if (reason === 'paint' && !this.#visible && this.painter.model !== null && this.#measurement) {
+      this.#pixelsDirty = true;
       return;
     }
     scheduled.add(this as unknown as RuntimeLifecycle<unknown>);
@@ -245,7 +287,8 @@ export abstract class RuntimeLifecycle<Source> {
   paint(
     layout = this.options.layout,
     reason: PaintInvalidation = 'layout',
-    preMeasured?: FrameMeasurement
+    preMeasured?: FrameMeasurement,
+    deferPixels = false
   ) {
     if (this.signal.aborted || !layout) return;
     this.options.layout = layout;
@@ -263,14 +306,20 @@ export abstract class RuntimeLifecycle<Source> {
       font !== this.#measurement?.font
     ) {
       const context = measureContext();
-      context.font = font;
-      const measure: MeasureText = (text) => context.measureText(text).width;
+      const measure: MeasureText = (text) => {
+        if (sharedMeasureFont !== font) {
+          context.font = font;
+          sharedMeasureFont = font;
+        }
+        return context.measureText(text).width;
+      };
       measure.fontSize = parseFloat(font);
       scene = layout(width, height, measure, this.session.hidden);
       this.#measurement = { width, height, font };
     }
     this.session.setModel(scene.navigation ?? scene);
-    this.draw(scene, style);
+    this.draw(scene, style, deferPixels);
+    this.#pixelsDirty = deferPixels;
     this.options.onRender?.(scene);
   }
   anchor(target: ChartInteraction<Source>) {

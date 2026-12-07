@@ -56,7 +56,26 @@ export class ViewHost {
     window.matchMedia('(prefers-color-scheme: dark)').addEventListener(
       'change',
       () => {
-        if (themeMode(this.#theme) === 'system') this.refresh();
+        if (this.disposed) return;
+        const changed = this.#syncTokens();
+        if (changed || themeMode(this.#theme) === 'system') this.repaint();
+      },
+      { signal: this.events.signal }
+    );
+    window.matchMedia('(forced-colors: active)').addEventListener(
+      'change',
+      () => {
+        if (this.disposed) return;
+        this.#syncTokens();
+        this.repaint();
+      },
+      { signal: this.events.signal }
+    );
+    window.addEventListener(
+      'resize',
+      () => {
+        if (this.disposed) return;
+        if (this.#syncTokens()) this.repaint();
       },
       { signal: this.events.signal }
     );
@@ -74,8 +93,7 @@ export class ViewHost {
     this.element.dataset.theme = mode;
     this.refresh();
   }
-  refresh() {
-    if (this.disposed) return;
+  #syncTokens(): boolean {
     const computed = getComputedStyle(this.host);
     const ownSize = typeof this.#theme !== 'string' && this.#theme.fontSize !== undefined;
     const next = new Map<string, string>();
@@ -88,13 +106,25 @@ export class ViewHost {
     // Explicit fields override copied host tokens. Replacing a theme restores inheritance.
     const overrides = themeProperties(this.#theme);
     for (const [name, value] of Object.entries(overrides)) next.set(name, value);
+    let changed = next.size !== this.#applied.size;
     for (const name of this.#applied.keys()) {
-      if (!next.has(name)) this.element.style.removeProperty(name);
+      if (!next.has(name)) {
+        this.element.style.removeProperty(name);
+        changed = true;
+      }
     }
     for (const [name, value] of next) {
-      if (this.#applied.get(name) !== value) this.element.style.setProperty(name, value);
+      if (this.#applied.get(name) !== value) {
+        this.element.style.setProperty(name, value);
+        changed = true;
+      }
     }
     this.#applied = next;
+    return changed;
+  }
+  refresh() {
+    if (this.disposed) return;
+    this.#syncTokens();
     this.repaint();
   }
   assertActive() {

@@ -481,8 +481,9 @@ export class HierarchyElement<
     ]);
     this.#events = new AbortController();
     const signal = this.#events.signal;
-    watchColorScheme(() => {
-      if (themeAttribute(this) === 'system') this.refresh();
+    watchColorScheme((forced) => {
+      if (forced || themeAttribute(this) === 'system' || this.#runtime?.hasColorChange())
+        this.refresh();
     }, signal);
     const bind = (selector: string, callback: () => void) =>
       this.#el(selector).addEventListener('click', callback, { signal });

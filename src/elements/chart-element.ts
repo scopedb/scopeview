@@ -360,8 +360,9 @@ export class ScopeChartElement extends HTMLElement {
     this.#events?.abort();
     this.#events = new AbortController();
     const signal = this.#events.signal;
-    watchColorScheme(() => {
-      if (themeAttribute(this) === 'system') this.refresh();
+    watchColorScheme((forced) => {
+      if (forced || themeAttribute(this) === 'system' || this.#plot?.hasColorChange?.())
+        this.refresh();
     }, signal);
     for (const [action, selector] of Object.entries(metricControls))
       this.#el(selector).addEventListener(

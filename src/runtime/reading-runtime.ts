@@ -38,7 +38,7 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
       this.session.selected?.key ?? null
     );
   }
-  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration) {
+  protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration, deferPixels = false) {
     this.painter.render(
       scene,
       {
@@ -48,7 +48,8 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
         selectedKey: this.session.selected?.key ?? null,
         range: null
       },
-      style
+      style,
+      deferPixels
     );
     if (scene.interactive === false) {
       if (this.canvas.hasAttribute('tabindex')) this.canvas.removeAttribute('tabindex');

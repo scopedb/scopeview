@@ -71,17 +71,16 @@ export const themeMode = (theme: ChartTheme): ThemeMode =>
 /** Structural equality for normalized themes returned by defineTheme(). */
 export function sameTheme(a: ChartTheme, b: ChartTheme): boolean {
   if (a === b) return true;
-  if (typeof a === 'string' || typeof b === 'string') return false;
-  if (a.mode !== b.mode || a.fontFamily !== b.fontFamily || a.fontSize !== b.fontSize) return false;
-  if (a.palette?.length !== b.palette?.length) return false;
-  if (a.palette && b.palette) {
-    for (let i = 0; i < a.palette.length; i++) if (a.palette[i] !== b.palette[i]) return false;
+  if (themeMode(a) !== themeMode(b)) return false;
+  const propsA = themeProperties(a);
+  const propsB = themeProperties(b);
+  const keysA = Object.keys(propsA);
+  if (keysA.length !== Object.keys(propsB).length) return false;
+  for (let i = 0; i < keysA.length; i++) {
+    const key = keysA[i];
+    if (!Object.hasOwn(propsB, key) || propsA[key] !== propsB[key]) return false;
   }
-  return (
-    a.colors?.surface === b.colors?.surface &&
-    a.colors?.text === b.colors?.text &&
-    a.colors?.mutedText === b.colors?.mutedText
-  );
+  return true;
 }
 
 /** Only validated theme fields become CSS; semantic status paints stay independent. */

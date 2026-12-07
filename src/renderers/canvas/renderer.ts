@@ -53,6 +53,7 @@ export interface CanvasDiagnostics {
 interface CachedColor {
   expanded: string;
   scheme: string;
+  currentColor: string;
   resolved: string;
 }
 
@@ -61,12 +62,28 @@ const darkSchemeQuery =
   typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-color-scheme: dark)')
     : null;
+const forcedColorsQuery =
+  typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(forced-colors: active)')
+    : null;
+const canonicalRgb =
+  /^(?:rgb\(\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*\)|rgba\(\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:25[0-5]|2[0-4]\d|1?\d?\d)\s*,\s*(?:0|1|0?\.\d+)\s*\))$/;
+
+function usesCurrentColor(value: string): boolean {
+  return value.toLowerCase().includes('currentcolor');
+}
 
 function effectiveScheme(style: CSSStyleDeclaration): string {
   const cs = style.colorScheme;
-  if (cs === 'dark' || cs === 'only dark') return 'd';
-  if (cs?.includes('dark')) return darkSchemeQuery?.matches ? 'd' : 'l';
-  return 'l';
+  const base =
+    cs === 'dark' || cs === 'only dark'
+      ? 'd'
+      : cs?.includes('dark')
+        ? darkSchemeQuery?.matches
+          ? 'd'
+          : 'l'
+        : 'l';
+  return forcedColorsQuery?.matches ? `${base}f` : base;
 }
 
 function hexToRgb(value: string): string | null {
@@ -146,9 +163,11 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   #lastCenterKey = '';
   private disposed = false;
   private baseInvalid = true;
+  private pixelsDeferred = false;
   private basePaints = 0;
   private frames = 0;
   private cacheContext = '';
+  onBeforeExport: (() => void) | null = null;
 
   constructor(container: HTMLElement, decoration: HTMLElement, inspect: Inspect<Source>);
   constructor(
@@ -166,6 +185,21 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     // must not filter those pixels again when the browser composes the page.
     this.output.canvas.style.cssText =
       'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;pointer-events:none';
+    const flushForExport = () => {
+      this.onBeforeExport?.();
+      if (this.pixelsDeferred && this.model && !this.disposed) this.render(this.model, this.state);
+    };
+    const canvas = this.output.canvas;
+    const nativeToDataURL = canvas.toDataURL;
+    canvas.toDataURL = (...args: Parameters<HTMLCanvasElement['toDataURL']>) => {
+      flushForExport();
+      return nativeToDataURL.apply(canvas, args);
+    };
+    const nativeToBlob = canvas.toBlob;
+    canvas.toBlob = (...args: Parameters<HTMLCanvasElement['toBlob']>) => {
+      flushForExport();
+      return nativeToBlob.apply(canvas, args);
+    };
     this.probe.hidden = true;
     this.root.append(this.output.canvas, this.probe);
     container.prepend(this.root);
@@ -184,18 +218,33 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   invalidate() {
     this.baseInvalid = true;
   }
+  /** Check whether any previously resolved color or scheme changed under the current CSS state. */
+  hasColorChange(computedStyle?: CSSStyleDeclaration): boolean {
+    if (this.disposed || !this.colors.size) return false;
+    const style = computedStyle ?? getComputedStyle(this.container);
+    const scheme = effectiveScheme(style);
+    for (const [value, entry] of this.colors) {
+      const expanded = expandCssVars(value, style);
+      const currentColor = usesCurrentColor(expanded) ? style.color : '';
+      if (
+        expanded !== entry.expanded ||
+        scheme !== entry.scheme ||
+        currentColor !== entry.currentColor
+      ) {
+        if (this.resolveExpanded(expanded, scheme, style) !== entry.resolved) return true;
+      }
+    }
+    return false;
+  }
   private resolveExpanded(expanded: string, scheme: string, style: CSSStyleDeclaration): string {
     if (!expanded || expanded === 'none' || expanded === 'transparent') return 'transparent';
-    const hex = hexToRgb(expanded);
-    if (hex) return hex;
-    if (
-      (expanded.startsWith('rgb(') || expanded.startsWith('rgba(')) &&
-      expanded.endsWith(')') &&
-      !expanded.includes('var(') &&
-      !expanded.includes('calc(')
-    )
-      return expanded;
-    const dynamicCurrent = expanded.toLowerCase().includes('currentcolor');
+    const forced = scheme.endsWith('f');
+    if (!forced) {
+      const hex = hexToRgb(expanded);
+      if (hex) return hex;
+      if (canonicalRgb.test(expanded)) return expanded;
+    }
+    const dynamicCurrent = usesCurrentColor(expanded);
     const cacheKey = dynamicCurrent
       ? `${scheme}\0${style.color}\0${expanded}`
       : `${scheme}\0${expanded}`;
@@ -214,8 +263,9 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     const style = this.#style ?? getComputedStyle(this.container);
     const scheme = this.#style ? this.#scheme : effectiveScheme(style);
     const expanded = expandCssVars(value, style);
+    const currentColor = usesCurrentColor(expanded) ? style.color : '';
     const resolved = this.resolveExpanded(expanded, scheme, style);
-    this.colors.set(value, { expanded, scheme, resolved });
+    this.colors.set(value, { expanded, scheme, currentColor, resolved });
     return resolved;
   }
   private inspectionFill(fill: string, step?: number) {
@@ -230,7 +280,8 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   render(
     scene: ChartScene<Source>,
     state: PaintState = this.state,
-    computedStyle?: CSSStyleDeclaration
+    computedStyle?: CSSStyleDeclaration,
+    deferPixels = false
   ) {
     if (this.disposed) return;
     if (!(scene.width > 0 && scene.height > 0 && Number.isFinite(scene.width + scene.height)))
@@ -261,6 +312,31 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       selectedKey: state.selectedKey ?? (state.inspectionPinned ? state.inspectionKey : null),
       range: state.range && { ...state.range }
     };
+    const pointerEvents = scene.interactive === false ? 'none' : '';
+    if (this.root.style.pointerEvents !== pointerEvents)
+      this.root.style.pointerEvents = pointerEvents;
+    if (this.root.dataset.hitMode !== scene.hitMode) this.root.dataset.hitMode = scene.hitMode;
+    const centerKey = scene.center ? `${scene.center.value}\0${scene.center.label}` : '';
+    if (centerKey !== this.#lastCenterKey) {
+      this.#lastCenterKey = centerKey;
+      this.decoration.replaceChildren();
+      if (scene.center) {
+        const center = document.createElement('div'),
+          value = document.createElement('strong'),
+          label = document.createElement('span');
+        center.className = 'center';
+        value.textContent = scene.center.value;
+        label.textContent = scene.center.label;
+        center.append(value, label);
+        this.decoration.append(center);
+      }
+    }
+    if (deferPixels) {
+      this.pixelsDeferred = true;
+      this.baseInvalid = true;
+      return;
+    }
+    this.pixelsDeferred = false;
     const style = computedStyle ?? getComputedStyle(this.container);
     this.#style = style;
     const scheme = effectiveScheme(style);
@@ -268,11 +344,18 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     let paintsChanged = false;
     for (const [value, entry] of this.colors) {
       const expanded = expandCssVars(value, style);
-      if (expanded === entry.expanded && scheme === entry.scheme) continue;
+      const currentColor = usesCurrentColor(expanded) ? style.color : '';
+      if (
+        expanded === entry.expanded &&
+        scheme === entry.scheme &&
+        currentColor === entry.currentColor
+      )
+        continue;
       const resolved = this.resolveExpanded(expanded, scheme, style);
       if (resolved !== entry.resolved) paintsChanged = true;
       entry.expanded = expanded;
       entry.scheme = scheme;
+      entry.currentColor = currentColor;
       entry.resolved = resolved;
     }
     if (paintsChanged) this.inspectionColors.clear();
@@ -281,10 +364,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.#fontFamily = font.slice(font.indexOf(' ') + 1);
     const fontChanged = font !== this.#font;
     this.#font = font;
-    const pointerEvents = scene.interactive === false ? 'none' : '';
-    if (this.root.style.pointerEvents !== pointerEvents)
-      this.root.style.pointerEvents = pointerEvents;
-    if (this.root.dataset.hitMode !== scene.hitMode) this.root.dataset.hitMode = scene.hitMode;
     const density = window.devicePixelRatio || 1;
     const pixelsChanged =
       this.output.canvas.width !== Math.round(scene.width * density) ||
@@ -317,21 +396,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       this.baseInvalid = false;
     } finally {
       this.#style = null;
-    }
-    const centerKey = scene.center ? `${scene.center.value}\0${scene.center.label}` : '';
-    if (centerKey !== this.#lastCenterKey) {
-      this.#lastCenterKey = centerKey;
-      this.decoration.replaceChildren();
-      if (scene.center) {
-        const center = document.createElement('div'),
-          value = document.createElement('strong'),
-          label = document.createElement('span');
-        center.className = 'center';
-        value.textContent = scene.center.value;
-        label.textContent = scene.center.label;
-        center.append(value, label);
-        this.decoration.append(center);
-      }
     }
   }
   private clipped(ctx: CanvasRenderingContext2D, draw: () => void) {
@@ -1118,16 +1182,18 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       selectedKey,
       hoverKey
     };
-    this.frame();
+    if (!this.pixelsDeferred) this.frame();
   }
   selection(range: TimeWindow | null) {
     if (range?.start === this.state.range?.start && range?.end === this.state.range?.end) return;
     this.state = { ...this.state, range: range && { ...range } };
-    this.frame();
+    if (!this.pixelsDeferred) this.frame();
   }
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
+    this.pixelsDeferred = false;
+    this.onBeforeExport = null;
     this.input.dispose();
     this.root.remove();
     this.decoration.replaceChildren();
