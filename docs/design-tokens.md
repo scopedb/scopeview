@@ -18,19 +18,20 @@ A leaf's `css` field names a public custom property. A `runtime` field generates
 
 ## Shared roles
 
-| Role                        | Public names or catalog group                                     |
-| --------------------------- | ----------------------------------------------------------------- |
-| Categorical identity        | `--color-chart-series-1` through `-10`, with `-line` variants     |
-| Status/severity             | `--color-chart-semantic-ROLE`, with `-line` variants              |
-| Outcomes (KPI deltas)       | `--color-chart-outcome-good`, `-bad`, `-neutral`                  |
-| Surfaces and text           | `semantic.surface`, `semantic.text`, `semantic.border`            |
-| Rulers and annotations      | `component.axis`, `component.annotation`                          |
-| Hover, selection and ranges | `component.inspection`                                            |
-| Compact readings            | `component.tooltip`                                               |
-| Headless density            | `component.report`                                                |
-| Entity labels and contours  | `component.hierarchy`                                             |
-| Absence and dash patterns   | `--color-chart-absence-{gap,hatch,border,partial,omitted}`, `--scope-chart-dash-{absence,context,series,guide}` |
-| Inline sparklines           | `component.sparkline` (geometry, stroke, dot radius and gap)      |
+| Role                        | Public names or catalog group                                                                                                 |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Categorical identity        | `--color-chart-series-1` through `-10`, with `-line` variants                                                                 |
+| Status/severity             | `--color-chart-semantic-ROLE`, with `-line` variants                                                                          |
+| Outcomes (KPI deltas)       | `--color-chart-outcome-good`, `-bad`, `-neutral`                                                                              |
+| Surfaces and text           | `semantic.surface`, `semantic.text`, `semantic.border`                                                                        |
+| Rulers, annotations, leaders | `component.axis`, `component.annotation`, `component.donut.leaderStroke` (`--color-chart-leader`)                            |
+| Hover, selection and ranges | `component.inspection`                                                                                                        |
+| Compact readings            | `component.tooltip`                                                                                                           |
+| Headless density            | `component.report`                                                                                                            |
+| Entity labels and contours  | `component.hierarchy`                                                                                                         |
+| Absence and dash patterns   | `--color-chart-absence-{gap,hatch,border,partial,omitted}`, `--scope-chart-dash-{absence,context,series,guide}`               |
+| Heatmap scales & missing    | `--color-chart-heatmap-seq-{low,mid,high}`, `--color-chart-heatmap-div-{low,low-mid,mid,high-mid,high}`, `--color-chart-heatmap-missing-{fill,border}` |
+| Inline sparklines           | `component.sparkline` (geometry, stroke, dot radius and gap)                                                                  |
 
 Categorical slots represent identity, not a numeric gradient. Status colors have fixed meanings, with `--color-chart-semantic-info` using a dedicated cyan hue (`#0891b2` light / `#22b3d4` dark, line `#04718d` / `#58d4f0`) distinct from both `--color-chart-series-1` blue and `--color-chart-series-2` teal, and `--color-text-danger` aliasing `--color-chart-semantic-error-line` as one canonical error scale. KPI outcome colors remain separate from error severity, timeline annotations default to neutral structure ink, and action/focus color remains separate from neutral selection. CSS uses native `light-dark()` against the view's selected scheme.
 

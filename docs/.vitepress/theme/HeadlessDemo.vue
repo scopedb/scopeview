@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useData } from 'vitepress';
-import { demoDocument, families, type DemoFamily } from './demo-data.js';
+import { demoDocument, demoScalarValues, families, type DemoFamily } from './demo-data.js';
 import type { ChartView } from '../../../src/headless.js';
 import DemoFamilies from './DemoFamilies.vue';
 import './chart-demo.css';
@@ -16,17 +16,25 @@ const description = computed(
 const { isDark } = useData();
 let chart: ChartView | undefined;
 let create: typeof import('../../../src/headless.js').createVisualization | undefined;
+let createScalarFn: typeof import('../../../src/scalar.js').createScalar | undefined;
 let disposed = false;
 function mount() {
-  if (!host.value || !create || disposed) return;
+  if (!host.value || !create || !createScalarFn || disposed) return;
   chart?.dispose();
-  chart = create(host.value, demoDocument(family.value), {
-    theme: isDark.value ? 'dark' : 'light'
-  });
+  const theme = isDark.value ? 'dark' : 'light';
+  chart =
+    family.value === 'value'
+      ? createScalarFn(host.value, demoScalarValues(), { theme })
+      : create(host.value, demoDocument(family.value), { theme });
 }
 onMounted(async () => {
   try {
-    create = (await import('../../../src/headless.js')).createVisualization;
+    const [headlessMod, scalarMod] = await Promise.all([
+      import('../../../src/headless.js'),
+      import('../../../src/scalar.js')
+    ]);
+    create = headlessMod.createVisualization;
+    createScalarFn = scalarMod.createScalar;
     mount();
     if (!disposed) ready.value = true;
   } catch {
@@ -48,7 +56,7 @@ onBeforeUnmount(() => {
     <div class="demo-workbench">
       <div class="demo-toolbar"><DemoFamilies v-model="family" :items="families" /></div>
       <div class="headless-demo-stage" :aria-busy="!ready && !failure">
-        <div ref="host" class="demo-chart" style="--scope-chart-height: 260px"></div>
+        <div ref="host" class="demo-chart" style="--scope-chart-height: 276px"></div>
         <p v-if="!ready" class="headless-demo-status" role="status">{{ failure || 'Loading interactive chart…' }}</p>
       </div>
       <div class="demo-caption">

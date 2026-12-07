@@ -1,6 +1,6 @@
 import type { HighlightLanguage } from './theme/highlight.js';
 
-export type LandingScenarioId = 'trace' | 'line' | 'profile';
+export type LandingScenarioId = 'trace' | 'line' | 'heatmap' | 'profile';
 
 export interface LandingScenario {
   id: LandingScenarioId;
@@ -55,8 +55,8 @@ export const REPO_URL = 'https://github.com/scopedb/scopeview';
 export const BUNDLE_DOC_URL = `${REPO_URL}/blob/main/development/bundle-size.md`;
 
 export const heroStats: readonly LandingHeroStat[] = [
-  { value: '10', label: 'chart & trace views' },
-  { value: '< 39 KiB', label: 'standalone gzip' },
+  { value: '11', label: 'chart & trace views' },
+  { value: 'WCAG AA', label: 'light & dark tokens' },
   { value: '0', label: 'runtime deps' },
   { value: '1 ns', label: 'span resolution' }
 ];
@@ -163,12 +163,12 @@ export const landingScenarios: readonly LandingScenario[] = [
   {
     id: 'line',
     label: 'Metrics',
-    caption: '16 hourly intervals · explicit outage gap',
-    defaultNote: '05:00Z ingest: "0" · 06:00Z–07:00Z ingest: null',
+    caption: '16 hourly intervals · hatched outage gap and deploy rule',
+    defaultNote: '05:00Z ingest: "0" · 06:00Z–08:00Z hatched gap · 11:00Z Deploy v2.4',
     document: {
       version: 1,
       title: 'Requests per hour',
-      description: 'Query and ingestion · explicit null gap vs zero',
+      description: 'Query and ingestion · hatched outage gap, real zero, and deploy rule',
       data: {
         fields: [
           { name: 'time', data_type: 'timestamp' },
@@ -182,8 +182,8 @@ export const landingScenarios: readonly LandingScenario[] = [
           ['2026-10-27T03:00:00Z', '2360', '1480'],
           ['2026-10-27T04:00:00Z', '2540', '920'],
           ['2026-10-27T05:00:00Z', '2490', '0'],
-          ['2026-10-27T06:00:00Z', '2680', null],
-          ['2026-10-27T07:00:00Z', '2740', null],
+          ['2026-10-27T06:00:00Z', null, null],
+          ['2026-10-27T07:00:00Z', null, null],
           ['2026-10-27T08:00:00Z', '2910', '1690'],
           ['2026-10-27T09:00:00Z', '3150', '1840'],
           ['2026-10-27T10:00:00Z', '3340', '1960'],
@@ -200,6 +200,80 @@ export const landingScenarios: readonly LandingScenario[] = [
           x: 'time',
           y: ['query', 'ingest']
         }
+      },
+      semantics: {
+        time: {
+          kind: 'points',
+          field: 'time',
+          gapIntervals: [
+            {
+              start: Date.UTC(2026, 9, 27, 6),
+              end: Date.UTC(2026, 9, 27, 8),
+              label: 'Collector outage'
+            }
+          ]
+        }
+      },
+      options: {
+        annotations: [
+          {
+            time: '2026-10-27T11:00:00Z',
+            label: 'Deploy v2.4',
+            description: 'Canary rollout completed'
+          }
+        ]
+      }
+    }
+  },
+  {
+    id: 'heatmap',
+    label: 'Heatmap',
+    caption: '2D diverging matrix · low-sample hatching and missing cells',
+    defaultNote: 'midpoint 50% · n < 30 hatched · sa-east Storage absent',
+    document: {
+      version: 1,
+      title: 'Cache hit rate by region',
+      description: 'Diverging 50% midpoint · low-sample hatching and missing cells',
+      data: {
+        fields: [
+          { name: 'region', data_type: 'string' },
+          { name: 'service', data_type: 'string' },
+          { name: 'hit_rate', data_type: 'number' },
+          { name: 'queries', data_type: 'number' }
+        ],
+        rows: [
+          ['us-east', 'Query', '68.4', '420'],
+          ['us-west', 'Query', '62.1', '385'],
+          ['eu-west', 'Query', '54.8', '310'],
+          ['sa-east', 'Query', '41.2', '18'],
+          ['us-east', 'Ingest', '59.3', '350'],
+          ['us-west', 'Ingest', '52.0', '295'],
+          ['eu-west', 'Ingest', '46.5', '210'],
+          ['sa-east', 'Ingest', '34.2', '14'],
+          ['us-east', 'Gateway', '64.0', '510'],
+          ['us-west', 'Gateway', '57.2', '440'],
+          ['eu-west', 'Gateway', '50.0', '330'],
+          ['sa-east', 'Gateway', null, '0'],
+          ['us-east', 'Storage', '55.6', '275'],
+          ['us-west', 'Storage', '48.2', '190'],
+          ['eu-west', 'Storage', '39.5', '145']
+        ]
+      },
+      spec: {
+        visualization: 'heatmap',
+        encoding: {
+          x: 'region',
+          y: 'service',
+          value: 'hit_rate',
+          sampleSize: 'queries'
+        }
+      },
+      options: {
+        colorScale: 'diverging',
+        midpoint: 50,
+        lowSampleThreshold: 30,
+        labels: 'auto',
+        values: [{ field: 'hit_rate', divisor: '1', unit: '%', decimals: 1 }]
       }
     }
   },
@@ -291,13 +365,13 @@ export const principles: readonly LandingPrinciple[] = [
   },
   {
     index: '02',
-    title: 'Explicit gaps and zeros',
-    body: 'Null metric slots break line and area series cleanly to show missing observations, while real zeros remain plotted on the baseline. Empty inputs render an explicit empty state.'
+    title: 'Honest absence & WCAG AA',
+    body: '45° hatched gap bands, transparent dashed missing heatmap cells, SQL NULLs, and real zeros stay visibly distinct across automated WCAG 2.1 AA light and dark palettes.'
   },
   {
     index: '03',
-    title: 'Small, dependency-free runtime',
-    body: 'Scalar views bundle in 4 KiB gzip, trace and flame views in ~20 KiB, and the complete runtime stays under 39 KiB gzip with zero runtime npm dependencies.'
+    title: 'Tree-shaken, zero deps',
+    body: 'Composite KPI scalars with deltas and inline SVG sparklines bundle in ≤ 6.5 KiB gzip, single-chart entries in ≤ 41 KiB, and the complete runtime stays under 56 KiB with zero npm dependencies.'
   }
 ];
 
@@ -306,15 +380,13 @@ export const workflows: readonly LandingWorkflow[] = [
     id: 'headless',
     title: 'Mount in TypeScript',
     blurb:
-      'Render into any DOM container while keeping layout, controls, and selection state in your application.',
+      'Render into any DOM container with built-in loading shimmer, error alerts, and exact source callbacks.',
     header: 'npm install @scopedb/scopeview',
     docHref: '/headless.html',
     docLabel: 'Headless API',
     language: 'typescript',
-    code: `import {
-  createChart,
-  enableInteractions
-} from '@scopedb/scopeview/charts';
+    code: `import { createChart } from '@scopedb/scopeview/chart';
+import { enableInteractions } from '@scopedb/scopeview/interactions';
 
 const view = createChart(container, snapshot, {
   theme: 'system',
@@ -359,15 +431,15 @@ const stop = enableInteractions(view);`
     docHref: '/cli.html',
     docLabel: 'CLI reference',
     language: 'shellscript',
-    code: `# Print a built-in v1 fixture
-npx @scopedb/scopeview example trace > trace.json
+    code: `# Print a built-in v1 fixture (including heatmap)
+npx @scopedb/scopeview example heatmap > heatmap.json
 
 # Validate structure, fields, and precision rules
-npx @scopedb/scopeview validate trace.json --json
+npx @scopedb/scopeview validate heatmap.json --json
 
 # Bundle data and runtime into a standalone HTML file
-npx @scopedb/scopeview render trace.json \\
-  -o trace.html \\
+npx @scopedb/scopeview render heatmap.json \\
+  -o heatmap.html \\
   --json`
   },
   {
@@ -395,49 +467,50 @@ scopeview render report.json \\
 export const familyGroups: readonly LandingFamilyGroup[] = [
   {
     category: 'Time & category axes',
-    entryPoint: '@scopedb/scopeview/charts/axis',
-    budget: '29 KiB gzip',
+    entryPoint: '@scopedb/scopeview/chart/axis',
+    budget: '≤ 41 KiB gzip',
     description:
-      'Multi-series trends, stacked totals, and categorical comparisons with explicit bucket coverage.',
+      'Multi-series trends, stacked areas, and categorical bars with hatched outage gaps and timeline event annotations.',
     chips: [
-      { label: 'Line', href: '/examples.html?family=line' },
-      { label: 'Area', href: '/examples.html?family=area' },
-      { label: 'Bar', href: '/examples.html?family=bar' }
+      { label: 'Line', href: '/examples.html?family=line#live-gallery' },
+      { label: 'Area', href: '/examples.html?family=area#live-gallery' },
+      { label: 'Bar', href: '/examples.html?family=bar#live-gallery' }
     ]
   },
   {
-    category: 'Distribution & summary',
-    entryPoint: '@scopedb/scopeview/charts/*',
-    budget: '4–27 KiB gzip',
+    category: 'Matrix, distribution & KPIs',
+    entryPoint: '@scopedb/scopeview/chart/*',
+    budget: '≤ 6.5–39 KiB gzip',
     description:
-      'Single-value KPIs, ranked service tables, proportional shares, and bivariate scatter plots.',
+      '2D diverging heatmaps, composite KPI scalars with inline sparklines, ranked lists with row links, donuts, treemaps, and scatter plots.',
     chips: [
-      { label: 'Value · 4 KiB', href: '/examples.html?family=value' },
-      { label: 'Top list', href: '/examples.html?family=ranked' },
-      { label: 'Donut', href: '/examples.html?family=donut' },
-      { label: 'Treemap', href: '/examples.html?family=treemap' },
-      { label: 'Scatter', href: '/examples.html?family=scatter' }
+      { label: 'Heatmap', href: '/examples.html?family=heatmap#live-gallery' },
+      { label: 'Value · ≤ 6.5 KiB', href: '/examples.html?family=value#live-gallery' },
+      { label: 'Top list', href: '/examples.html?family=ranked#live-gallery' },
+      { label: 'Donut', href: '/examples.html?family=donut#live-gallery' },
+      { label: 'Treemap', href: '/examples.html?family=treemap#live-gallery' },
+      { label: 'Scatter', href: '/examples.html?family=scatter#live-gallery' }
     ]
   },
   {
     category: 'Distributed traces',
     entryPoint: '@scopedb/scopeview/trace',
-    budget: '21 KiB gzip',
+    budget: '≤ 27 KiB gzip',
     description:
       'Hierarchical span waterfalls with BigInt nanosecond intervals, error highlights, and keyboard traversal.',
     chips: [
-      { label: 'Span waterfall', href: '/examples.html?family=trace' },
+      { label: 'Span waterfall', href: '/examples.html?family=trace#live-gallery' },
       { label: '<scope-trace>', href: '/trace-component.html' }
     ]
   },
   {
     category: 'Continuous profiling',
-    entryPoint: '@scopedb/scopeview/profile',
-    budget: '20 KiB gzip',
+    entryPoint: '@scopedb/scopeview/flame',
+    budget: '≤ 26 KiB gzip',
     description:
       'Call-tree flame graphs computing exact inclusive weights from string-encoded 64-bit self weights.',
     chips: [
-      { label: 'Flame graph', href: '/examples.html?family=profile' },
+      { label: 'Flame graph', href: '/examples.html?family=profile#live-gallery' },
       { label: '<scope-flame>', href: '/flame-component.html' }
     ]
   }
@@ -450,6 +523,6 @@ export const installOptions: readonly LandingInstallOption[] = [
   {
     id: 'npx',
     label: 'CLI',
-    command: 'npx @scopedb/scopeview example trace > trace.json'
+    command: 'npx @scopedb/scopeview example heatmap > heatmap.json'
   }
 ];

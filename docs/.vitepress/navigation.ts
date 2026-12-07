@@ -1,26 +1,38 @@
 import type { DefaultTheme } from 'vitepress';
 
-// Keep usage guides, API lookup and component examples in reading order.
+// Keep primary guides and gallery scannable at a glance; collapse secondary sections by default.
 export const sidebar = [
   {
-    text: 'Start here',
+    text: 'Guide',
     items: [
       { text: 'Overview', link: '/overview' },
       { text: 'Getting started', link: '/getting-started' },
+      { text: 'Chart families', link: '/charts' },
       { text: 'Data format', link: '/data' },
-      { text: 'Chart families', link: '/charts' }
+      { text: 'Styling', link: '/styling' }
+    ]
+  },
+  {
+    text: 'Examples',
+    items: [
+      { text: 'Live gallery', link: '/examples' },
+      { text: 'CLI example', link: '/cli-example' }
     ]
   },
   {
     text: 'Integration',
+    collapsed: true,
     items: [
       { text: 'Frameworks', link: '/frameworks' },
-      { text: 'Styling', link: '/styling' },
-      { text: 'HTML export', link: '/embedding' }
+      { text: 'HTML export', link: '/embedding' },
+      { text: 'Metric charts', link: '/chart-component' },
+      { text: 'Trace timeline', link: '/trace-component' },
+      { text: 'Flame graph', link: '/flame-component' }
     ]
   },
   {
     text: 'API reference',
+    collapsed: true,
     items: [
       { text: 'Headless API', link: '/headless' },
       { text: 'Document options', link: '/options' },
@@ -29,16 +41,6 @@ export const sidebar = [
       { text: 'View state & coordination', link: '/view-state' },
       { text: 'Design tokens', link: '/design-tokens' },
       { text: 'Custom rendering', link: '/canvas-infra' }
-    ]
-  },
-  {
-    text: 'Examples',
-    items: [
-      { text: 'Gallery', link: '/examples' },
-      { text: 'CLI example', link: '/cli-example' },
-      { text: 'Metric charts', link: '/chart-component' },
-      { text: 'Trace timeline', link: '/trace-component' },
-      { text: 'Flame graph', link: '/flame-component' }
     ]
   }
 ] satisfies DefaultTheme.SidebarItem[];

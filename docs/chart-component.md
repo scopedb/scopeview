@@ -33,7 +33,7 @@ export function configureChart(chart: ScopeChartElement) {
 }
 ```
 
-Axis and distribution documents can also show numeric legend summaries. Use this only with line, area, bar, donut, treemap or top-list documents; scatter and aggregate values do not accept summary columns:
+Axis and distribution documents can also show numeric legend summaries. Use this only with line, area, bar, donut, treemap or top-list documents; scatter, heatmap (which renders its own continuous gradient legend bar) and aggregate values do not accept summary columns:
 
 ```ts
 import type { ScopeChartElement } from '@scopedb/scopeview/element';
@@ -43,10 +43,10 @@ export function configureSummary(chart: ScopeChartElement) {
 }
 ```
 
-Use `legend: true` for names, or `false` to hide it. `stack` controls bars/areas. Set `orientation: 'horizontal'` on a category bar with one measure and no breakdown to obtain horizontal rows. Source values and original field mappings remain available in the document. The [metric options reference](options.md#metric-options) lists all accepted values and defaults.
+Use `legend: true` for names, or `false` to hide it. `stack` controls bars/areas, `locale` sets a deterministic BCP 47 number-formatting locale (default `'en-US'`), and heatmap documents accept `colorScale` (`'sequential' | 'diverging'`), `midpoint`, and `lowSampleThreshold`. Set `orientation: 'horizontal'` on a category bar with one measure and no breakdown to obtain horizontal rows, or add `rowSparklines` and `rowLinks` on `top-list` documents for inline trend lines and navigable rows. Source values and original field mappings remain available in the document. The [metric options reference](options.md#metric-options) lists all accepted values and defaults.
 
-## Updates and selection
+## Updates, states, and selection
 
-Set `document` to reset the view. Use `updateDocument(input, { preserveViewState: true })` when refreshing the same source. `scope-inspect` and `scope-select` carry copied `rows`, `rowIndices`, the target key and pin state. Temporal targets may also expose time information.
+Set `document` to reset the view. Use `updateDocument(input, { preserveViewState: true })` when refreshing the same source. `loading` and `error` share the same shimmer (`Loading chart…`), `--color-text-danger` alert (`role="alert"`), and unified `No data` empty copy as headless views. `scope-inspect` and `scope-select` carry copied `rows`, `rowIndices`, the target key and `Pinned` state; temporal targets may also expose time information. Clicking or pressing Enter/Space on a `top-list` row with `options.rowLinks` dispatches a cancelable `scope-navigate` event with `{ kind, key, href, rowIndices, rows, context }`.
 
 Use the example's **Options** controls to try disclosure settings; its copyable source updates with the preview. See [component API](api.md) for custom toolbars and events, and [styling](styling.md) for theme, height and fonts.
