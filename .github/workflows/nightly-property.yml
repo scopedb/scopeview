@@ -1,0 +1,40 @@
+name: Nightly property tests
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Optional numeric PRNG seed (defaults to UTC YYYYMMDD)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  property:
+    name: Property invariants (random daily seed)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
+        with:
+          cache: true
+      - run: pnpm install --frozen-lockfile
+      - name: Run randomized property invariants with daily seed
+        env:
+          INPUT_SEED: ${{ inputs.seed }}
+        run: |
+          SEED="${INPUT_SEED:-$(date -u +%Y%m%d)}"
+          echo "Running property-based tests with SCOPEVIEW_PROP_SEED=${SEED}"
+          echo "SCOPEVIEW_PROP_SEED=${SEED}" >> "$GITHUB_STEP_SUMMARY"
+          SCOPEVIEW_PROP_SEED="${SEED}" pnpm exec vitest run tests/unit/property/layout-invariants.test.ts

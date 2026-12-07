@@ -345,6 +345,36 @@ describe('native chart layout contracts', () => {
     expect(bars[0].y).toBeGreaterThan(bars[1].y);
     expect(bars[1].y).toBeGreaterThan(bars[2].y);
   });
+
+  it.each([
+    ['above zero', ['50', null, '90']],
+    ['below zero', ['-90', null, '-50']]
+  ])('clamps NULL-row tooltip anchors inside the plot rect on %s line charts', (_label, values) => {
+    const doc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'ts', data_type: 'timestamp' },
+          { name: 'metric', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-12-07T00:00:00Z', values[0]],
+          ['2026-12-07T00:01:00Z', values[1]],
+          ['2026-12-07T00:02:00Z', values[2]]
+        ]
+      },
+      spec: {
+        visualization: 'line',
+        encoding: { x: 'ts', y: ['metric'] }
+      }
+    };
+    const m = layout(doc);
+    const r = m.rect!;
+    const nullInteraction = m.interactions[1];
+    expect(nullInteraction.points).toHaveLength(0);
+    expect(nullInteraction.anchor.y).toBeGreaterThanOrEqual(r.y);
+    expect(nullInteraction.anchor.y).toBeLessThanOrEqual(r.y + r.height);
+  });
 });
 
 describe('linear scales', () => {
