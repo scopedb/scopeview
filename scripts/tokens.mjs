@@ -2,6 +2,7 @@ import { readFile, writeFile, readdir } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
+import { assertDesignTokenContrast } from './check-contrast.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const types = new Set(['color', 'dimension', 'duration', 'number', 'fontFamily', 'shadow', 'dash']);
@@ -162,6 +163,7 @@ export async function generateTokens({ check = false } = {}) {
   const document = JSON.parse(
     await readFile(resolve(root, 'src/theme/design-tokens.json'), 'utf8')
   );
+  assertDesignTokenContrast(document);
   const compiled = compileTokens(document);
   // Intrinsic scalar readings need their stylesheet roles plus the -line palette tokens for sparkline.color.
   const scalarStyles = await readFile(resolve(root, 'src/theme/scalar.css'), 'utf8');

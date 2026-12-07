@@ -19,7 +19,7 @@
       "brand": {
         "type": "color",
         "value": {
-          "light": "#0876dd",
+          "light": "#0563bd",
           "dark": "#77b4f1"
         }
       },
@@ -242,7 +242,7 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#c58f1b",
+            "light": "#bc8712",
             "dark": "#cd9728"
           }
         },
@@ -356,15 +356,15 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#0d8ec4",
-            "dark": "#28a6dc"
+            "light": "#0891b2",
+            "dark": "#22b3d4"
           }
         },
         "line": {
           "type": "color",
           "value": {
-            "light": "#066e9b",
-            "dark": "#63c8f2"
+            "light": "#04718d",
+            "dark": "#58d4f0"
           }
         }
       },
@@ -388,14 +388,14 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#f2bd24",
+            "light": "#c98100",
             "dark": "#f5c438"
           }
         },
         "line": {
           "type": "color",
           "value": {
-            "light": "#c58b06",
+            "light": "#9c6500",
             "dark": "#f8d05a"
           }
         }
@@ -421,14 +421,14 @@
           "type": "color",
           "value": {
             "light": "#a03646",
-            "dark": "#be5160"
+            "dark": "#e65c78"
           }
         },
         "line": {
           "type": "color",
           "value": {
             "light": "#93293b",
-            "dark": "#e97381"
+            "dark": "#ff91a8"
           }
         }
       },
@@ -452,7 +452,7 @@
         "fill": {
           "type": "color",
           "value": {
-            "light": "#99a6b4",
+            "light": "#8493a3",
             "dark": "#9facba"
           }
         },
@@ -520,16 +520,16 @@
       "secondary": {
         "type": "color",
         "value": {
-          "light": "rgba(0, 0, 0, 0.6)",
-          "dark": "#b6c0ce"
+          "light": "rgba(0, 0, 0, 0.68)",
+          "dark": "#c2ccd9"
         },
         "css": "--color-text-secondary"
       },
       "tertiary": {
         "type": "color",
         "value": {
-          "light": "rgba(0, 0, 0, 0.55)",
-          "dark": "#929cab"
+          "light": "rgba(0, 0, 0, 0.56)",
+          "dark": "#a3aec1"
         },
         "css": "--color-text-tertiary"
       },
