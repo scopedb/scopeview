@@ -81,6 +81,7 @@ function isSafeRowHref(href: string): boolean {
       return false;
     }
   }
+  if (!/^https?:\/\//i.test(href)) return false;
   try {
     const parsed = new URL(href);
     return parsed.protocol === 'http:' || parsed.protocol === 'https:';

@@ -52,6 +52,8 @@ describe('top-list rowSparklines and rowLinks', () => {
       '/\\evil.com',
       '/\\\\evil.com',
       '/path\\evil',
+      'https:evil.com',
+      'http:evil.com',
       'relative-without-slash',
       ''
     ]) {
