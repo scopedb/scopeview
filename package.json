@@ -135,7 +135,7 @@
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "check": "node scripts/tokens.mjs --check && tsc --noEmit && tsc -p tsconfig.tests.json && vue-tsc -p tsconfig.docs.json --noEmit",
+    "check": "node scripts/tokens.mjs --check && node scripts/check-contrast.mjs && tsc --noEmit && tsc -p tsconfig.tests.json && vue-tsc -p tsconfig.docs.json --noEmit",
     "build": "node scripts/build.mjs && tsc --emitDeclarationOnly",
     "test:bundle": "node --test tests/bundle.test.mjs",
     "prepack": "pnpm build",
@@ -145,6 +145,7 @@
     "lint": "biome format . && biome lint . --error-on-warnings",
     "verify": "pnpm lint && pnpm check && pnpm test && pnpm build && pnpm test:node && pnpm test:bundle && pnpm test:browser && pnpm test:package --artifact-output .local/releases/npm",
     "tokens:generate": "node scripts/tokens.mjs",
+    "tokens:contrast": "node scripts/check-contrast.mjs",
     "docs:dev": "vitepress dev docs --host 127.0.0.1",
     "docs:build": "pnpm build && vitepress build docs",
     "docs:preview": "vitepress preview docs --host 127.0.0.1",

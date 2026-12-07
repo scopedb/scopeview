@@ -20,10 +20,11 @@ Colors have paired light/dark values. Dimensions use CSS pixels; durations use m
 
 ```sh
 pnpm tokens:generate
+pnpm tokens:contrast
 pnpm check
 ```
 
-Generation writes `src/theme/tokens.css`, `headless-tokens.css`, `metric-tokens.css`, `scalar-tokens.css` and `src/theme/visual-tokens.ts`. The smaller sheets retain referenced token roles and their dependencies, including every categorical slot; defaults are identical. `scale: true` marks text dimensions that follow the host font scale. Internal named constants let consumers retain only the defaults they use; the public `CHART_TOKENS` catalog is unchanged. Never edit those outputs directly. `pnpm check` and builds reject stale generated files.
+Generation writes `src/theme/tokens.css`, `headless-tokens.css`, `metric-tokens.css`, `scalar-tokens.css` and `src/theme/visual-tokens.ts`. The smaller sheets retain referenced token roles and their dependencies, including every categorical slot; defaults are identical. `scale: true` marks text dimensions that follow the host font scale. Internal named constants let consumers retain only the defaults they use; the public `CHART_TOKENS` catalog is unchanged. Never edit those outputs directly. `pnpm tokens:generate`, `pnpm tokens:contrast`, `pnpm check` and builds reject stale generated files as well as any light/dark WCAG 2.1 AA contrast or hue-separation regressions.
 
 Review changes in light/dark and narrow hosts, including a persistent selection while hovering another source. Font and density changes affect both measurement and drawing; update their shared source together. Run the design regressions and document any intentional baseline revision. Preserve source geometry, gaps, identities and interaction ownership.
 

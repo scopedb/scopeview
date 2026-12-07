@@ -3,9 +3,9 @@
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --color-text-primary: light-dark(rgb(0, 0, 0), #eef1f6);
-  --color-text-secondary: light-dark(rgba(0, 0, 0, 0.6), #b6c0ce);
-  --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.55), #929cab);
-  --color-text-brand: light-dark(#0876dd, #77b4f1);
+  --color-text-secondary: light-dark(rgba(0, 0, 0, 0.68), #c2ccd9);
+  --color-text-tertiary: light-dark(rgba(0, 0, 0, 0.56), #a3aec1);
+  --color-text-brand: light-dark(#0563bd, #77b4f1);
   --color-text-danger: var(--color-chart-semantic-error-line);
   --color-surface: light-dark(#ffffff, #1a2029);
   --color-surface-hover: light-dark(rgba(0, 0, 0, 0.045), #2a3441);
@@ -15,7 +15,7 @@
   --color-chart-series-1: light-dark(#418be6, #4993ee);
   --color-chart-series-2: light-dark(#209c8c, #2ca494);
   --color-chart-series-3: light-dark(#9a75ce, #a27cd6);
-  --color-chart-series-4: light-dark(#c58f1b, #cd9728);
+  --color-chart-series-4: light-dark(#bc8712, #cd9728);
   --color-chart-series-5: light-dark(#5f91a9, #6699b1);
   --color-chart-series-6: light-dark(#c8658f, #d16c96);
   --color-chart-series-7: light-dark(#7e974d, #859f55);

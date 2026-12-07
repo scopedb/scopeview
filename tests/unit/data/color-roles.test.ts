@@ -1,6 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import {
+  auditDesignTokenContrast,
+  assertDesignTokenContrast,
+  cie76DeltaE,
+  contrastRatio,
+  formatContrastReport
+} from '../../../scripts/check-contrast.mjs';
 import designTokens from '../../../src/theme/design-tokens.json';
 
 type Rgb = [number, number, number];
@@ -38,41 +45,6 @@ function mixSrgb(fg: Rgb, bg: Rgb, ratio: number): Rgb {
   ];
 }
 
-function relativeLuminance([r, g, b]: Rgb): number {
-  const [R, G, B] = [r, g, b].map((channel) => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * R + 0.7152 * G + 0.0722 * B;
-}
-
-function contrastRatio(fg: Rgb, bg: Rgb): number {
-  const l1 = relativeLuminance(fg);
-  const l2 = relativeLuminance(bg);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
-
-function rgbToLab([r, g, b]: Rgb): [number, number, number] {
-  const [R, G, B] = [r, g, b].map((channel) => {
-    const s = channel / 255;
-    return s > 0.04045 ? ((s + 0.055) / 1.055) ** 2.4 : s / 12.92;
-  });
-  const x = (R * 0.4124 + G * 0.3576 + B * 0.1805) / 0.95047;
-  const y = (R * 0.2126 + G * 0.7152 + B * 0.0722) / 1.0;
-  const z = (R * 0.0193 + G * 0.1192 + B * 0.9505) / 1.08883;
-  const f = (v: number) => (v > 0.008856 ? Math.cbrt(v) : 7.787 * v + 16 / 116);
-  const fx = f(x);
-  const fy = f(y);
-  const fz = f(z);
-  return [116 * fy - 16, 500 * (fx - fy), 200 * (fy - fz)];
-}
-
-function cie76DeltaE(a: Rgb, b: Rgb): number {
-  const [l1, a1, b1] = rgbToLab(a);
-  const [l2, a2, b2] = rgbToLab(b);
-  return Math.hypot(l1 - l2, a1 - a2, b1 - b2);
-}
-
 const SURFACE: Record<'light' | 'dark', Rgb> = {
   light: parseColor(designTokens.foundation.color.paper.value.light, [255, 255, 255]),
   dark: parseColor(designTokens.foundation.color.paper.value.dark, [0, 0, 0])
@@ -84,7 +56,7 @@ const INK: Record<'light' | 'dark', Rgb> = {
 };
 
 describe('color roles separation and WCAG 2.1 contrast invariants', () => {
-  it('gives semantic-info a dedicated hue distinct from series-1 in both themes', () => {
+  it('gives semantic-info a dedicated cyan hue distinct from both series-1 blue and series-2 teal in both themes', () => {
     expect(designTokens.semantic.status.info.fill.value).toBe('{foundation.status.info.fill}');
     expect(designTokens.semantic.status.info.line.value).toBe('{foundation.status.info.line}');
 
@@ -94,10 +66,14 @@ describe('color roles separation and WCAG 2.1 contrast invariants', () => {
       const infoLine = parseColor(designTokens.foundation.status.info.line.value[mode], bg);
       const series1Fill = parseColor(designTokens.foundation.palette.blue.fill.value[mode], bg);
       const series1Line = parseColor(designTokens.foundation.palette.blue.line.value[mode], bg);
+      const series2Fill = parseColor(designTokens.foundation.palette.teal.fill.value[mode], bg);
+      const series2Line = parseColor(designTokens.foundation.palette.teal.line.value[mode], bg);
 
-      // Clearly distinct from series-1 blue (previously CIE76 ΔE = 0).
-      expect(cie76DeltaE(infoFill, series1Fill)).toBeGreaterThanOrEqual(20);
-      expect(cie76DeltaE(infoLine, series1Line)).toBeGreaterThanOrEqual(20);
+      // Clearly distinct from both series-1 blue and series-2 teal.
+      expect(cie76DeltaE(infoFill, series1Fill)).toBeGreaterThanOrEqual(30);
+      expect(cie76DeltaE(infoLine, series1Line)).toBeGreaterThanOrEqual(30);
+      expect(cie76DeltaE(infoFill, series2Fill)).toBeGreaterThanOrEqual(25);
+      expect(cie76DeltaE(infoLine, series2Line)).toBeGreaterThanOrEqual(25);
 
       // WCAG 2.1 AA: >= 3:1 for non-text fill marks, >= 4.5:1 for line/text roles.
       expect(contrastRatio(infoFill, bg)).toBeGreaterThanOrEqual(3);
@@ -172,5 +148,50 @@ describe('color roles separation and WCAG 2.1 contrast invariants', () => {
       const spread = Math.max(...mixed) - Math.min(...mixed);
       expect(spread).toBeLessThanOrEqual(16);
     }
+  });
+
+  it('passes the comprehensive light & dark WCAG 2.1 AA contrast CI audit with zero violations', () => {
+    const result = auditDesignTokenContrast(designTokens);
+    expect(result.failures).toEqual([]);
+    expect(result.ok).toBe(true);
+    // Covers text on all surfaces, chart labels, outcomes, 8 semantic fill/line roles, and 10 series fill/line slots.
+    expect(result.pairs.length).toBeGreaterThanOrEqual(140);
+    expect(result.summary.every((row) => row.pass)).toBe(true);
+    expect(result.invariants.every((inv) => inv.pass)).toBe(true);
+
+    const report = formatContrastReport(result);
+    expect(report).toContain('ScopeView Design Token Contrast Audit (WCAG 2.1 AA)');
+    expect(report).toContain('Contrast audit passed');
+  });
+
+  it('rejects any token regression that drops below WCAG contrast or collapses hue separation', () => {
+    const lowWarning = structuredClone(designTokens);
+    lowWarning.foundation.status.warning.fill.value.light = '#f2bd24';
+    const warningAudit = auditDesignTokenContrast(lowWarning);
+    expect(warningAudit.ok).toBe(false);
+    expect(warningAudit.failures.some((line) => line.includes('semantic-warning'))).toBe(true);
+    expect(() => assertDesignTokenContrast(lowWarning)).toThrow(/contrast gate failed/i);
+
+    const lowSeries4 = structuredClone(designTokens);
+    lowSeries4.foundation.palette.amber.fill.value.light = '#c58f1b';
+    const seriesAudit = auditDesignTokenContrast(lowSeries4);
+    expect(seriesAudit.ok).toBe(false);
+    expect(seriesAudit.failures.some((line) => line.includes('series-4'))).toBe(true);
+
+    const invertedCritical = structuredClone(designTokens);
+    invertedCritical.foundation.status.critical.fill.value.dark = '#be5160';
+    const criticalAudit = auditDesignTokenContrast(invertedCritical);
+    expect(criticalAudit.ok).toBe(false);
+    expect(
+      criticalAudit.failures.some((line) => line.includes('critical-fill >= error-fill'))
+    ).toBe(true);
+
+    const collidingInfo = structuredClone(designTokens);
+    collidingInfo.foundation.status.info.fill.value.light = '#418be6';
+    const infoAudit = auditDesignTokenContrast(collidingInfo);
+    expect(infoAudit.ok).toBe(false);
+    expect(infoAudit.failures.some((line) => line.includes('semantic-info vs series-1'))).toBe(
+      true
+    );
   });
 });

@@ -246,7 +246,7 @@ test('palette identity, semantic roles and explicit colors stay separate', async
   );
   expect(paints.categorical).toContain('199,77,50');
   expect(paints.authored).toContain('69,103,137');
-  expect(paints.semantic).toContain('13,142,196');
+  expect(paints.semantic).toContain('8,145,178');
   expect(paints.semantic).not.toContain('65,139,230');
   expect(paints.semantic).toContain('221,86,82');
   expect(paints.semantic).not.toContain('199,77,50');
