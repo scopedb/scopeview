@@ -23,7 +23,7 @@ test('metric JSON state restores idempotently, owns its arrays, and reconciles n
       hiddenSeries: ['Baseline', 'unknown']
     };
   });
-  await expect(chart.locator('.tooltip')).toContainText('Selected');
+  await expect(chart.locator('.tooltip')).toContainText('Pinned');
   await expect(chart.locator('.legend button').last()).toHaveAttribute('aria-pressed', 'false');
   await chart.evaluate((node) => {
     const chart = node as ScopeChartElement,
@@ -166,7 +166,7 @@ test('default document assignment resets durable state and hover never enters it
       pinnedKey: `time:${Date.parse(chart.document!.data.rows[0][0]!)}`
     };
   });
-  await expect(chart.locator('.tooltip')).toContainText('Selected');
+  await expect(chart.locator('.tooltip')).toContainText('Pinned');
   await chart.evaluate((node) => {
     const chart = node as ScopeChartElement;
     const doc = chart.document;
@@ -213,9 +213,7 @@ test('temporary loading and repaint preserve durable state, and restoration does
   });
   expect(changes).toEqual({ activity: 1, trace: 1, profile: 1 });
   for (const id of ['activity', 'trace', 'profile'])
-    await expect(page.locator(`#${id} .tooltip`)).toContainText(
-      id === 'activity' ? 'Selected' : 'Pinned'
-    );
+    await expect(page.locator(`#${id} .tooltip`)).toContainText('Pinned');
   const before = await page.evaluate(() =>
     ['activity', 'trace', 'profile'].map(
       (id) => (document.getElementById(id) as ScopeChartElement | ScopeTraceElement).viewState
@@ -234,9 +232,7 @@ test('temporary loading and repaint preserve durable state, and restoration does
     }
   });
   for (const id of ['activity', 'trace', 'profile'])
-    await expect(page.locator(`#${id} .tooltip`)).toContainText(
-      id === 'activity' ? 'Selected' : 'Pinned'
-    );
+    await expect(page.locator(`#${id} .tooltip`)).toContainText('Pinned');
   expect(
     await page.evaluate(() =>
       ['activity', 'trace', 'profile'].map(
@@ -396,7 +392,7 @@ test('switching a metric to a value summary clears selection even while another 
       pinnedKey: `time:${Date.parse(chart.document!.data.rows[0][0]!)}`
     };
   });
-  await expect(page.locator('#activity .tooltip')).toContainText('Selected');
+  await expect(page.locator('#activity .tooltip')).toContainText('Pinned');
   const scene = await sceneFor(page, '#activity'),
     target = scene.interactions[2];
   await page.mouse.move(scene.frame.x + target.anchor.x, scene.frame.y + target.anchor.y);

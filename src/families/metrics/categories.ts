@@ -82,12 +82,12 @@ export function categoryContext(
     points: [],
     tooltip: {
       title: item.label,
+      color: item.color,
       ...(!ranked ? { context: 'Share of visible total' } : {}),
       rows: [
         {
           label: column.label,
           value: formatQuantity(item.raw, display, locale),
-          color: item.color,
           format: 'number'
         },
         ...(!ranked

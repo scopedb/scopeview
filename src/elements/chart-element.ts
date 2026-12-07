@@ -167,7 +167,7 @@ export class ScopeChartElement extends HTMLElement {
       <slot name="toolbar"><div class="toolbar"><button class="inspect" type="button" aria-describedby="help" disabled>Inspect chart</button><button class="data" type="button" aria-expanded="false" aria-controls="raw" disabled>View data</button><button class="restore" type="button" disabled>Show all</button><span class="attribution">ScopeDB</span></div></slot>
       <div class="tooltip" role="tooltip" hidden></div>
       <div class="raw" id="raw" hidden></div><div class="pagination" hidden><button type="button" class="previous">Previous</button><span></span><button type="button" class="next">Next</button></div>
-      <p class="sr-only" id="help">Arrows inspect, Home/End jump, Enter/Space select, Escape dismisses. Hover to compare; Lock fixes the reading. Shift-click a legend item to isolate it. View data shows original values.</p>
+      <p class="sr-only" id="help">Arrows inspect, Home/End jump, Enter/Space pins, Escape dismisses. Hover to compare; Lock fixes the reading. Shift-click a legend item to isolate it. View data shows original values.</p>
       <span class="sr-only live" role="status" aria-live="polite" aria-atomic="true"></span>`;
     this.#root.append(shell);
   }

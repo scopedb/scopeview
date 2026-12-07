@@ -363,7 +363,7 @@ describe('category families', () => {
       model.marks.filter((mark) => mark.kind === 'rect' && mark.fill !== 'transparent')
     ).toHaveLength(2);
     expect(model.ariaLabel).toContain('Top list');
-    expect(model.interactions[2].tooltip.rows[0].color).toBe('var(--color-chart-semantic-warning)');
+    expect(model.interactions[2].tooltip.color).toBe('var(--color-chart-semantic-warning)');
   });
   it('keeps NULL, empty and literal NULL category identities separate', () => {
     const compiled = compileChart(

@@ -1,0 +1,179 @@
+/* Shared reading tooltip layout and typography for headless views and components. */
+.tooltip {
+  font-size: var(--scope-chart-tooltip-font-size);
+  line-height: var(--scope-chart-tooltip-line-height);
+  position: fixed;
+  padding: 0;
+  margin: 0;
+  inset: auto;
+  z-index: 2147483647;
+  display: flex;
+  flex-direction: column;
+  width: var(--scope-chart-tooltip-width, max-content);
+  min-width: min(
+    var(--scope-chart-tooltip-width, var(--scope-chart-tooltip-min-width)),
+    calc(100vw - 16px)
+  );
+  max-width: min(
+    var(--scope-chart-tooltip-width, var(--scope-chart-tooltip-max-width)),
+    calc(100vw - 16px)
+  );
+  max-height: calc(100dvh - 16px);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-chart-inspector);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-tooltip);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.tooltip[popover]:not(:popover-open) {
+  display: none;
+}
+:host .tooltip.compact {
+  width: var(--scope-chart-tooltip-width, max-content);
+  max-width: min(
+    var(--scope-chart-tooltip-width, var(--scope-chart-tooltip-compact-width)),
+    calc(100vw - 16px)
+  );
+}
+.tooltip.compact .tooltip-heading strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.tooltip.compact .tooltip-context {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tooltip.compact .tooltip-value {
+  font-weight: var(--scope-chart-font-weight-strong);
+}
+.tooltip-heading {
+  gap: var(--scope-chart-space-inline);
+  padding: var(--scope-chart-space-control) var(--scope-chart-space-reading) 0;
+  display: flex;
+  align-items: baseline;
+}
+.tooltip-heading strong {
+  flex: 1;
+  min-width: 0;
+  font-weight: var(--scope-chart-font-weight-strong);
+  letter-spacing: -0.015em;
+}
+.tooltip .swatch {
+  display: inline-block;
+  width: 3px;
+  height: 12px;
+  border-radius: 1px;
+  flex-shrink: 0;
+  align-self: center;
+  background: var(--series-color);
+}
+.tooltip-context {
+  margin: var(--scope-chart-space-micro) var(--scope-chart-space-reading) 0;
+  color: var(--color-text-secondary);
+  font:
+    var(--scope-chart-font-size-context) / var(--scope-chart-tooltip-line-height) var(--font-mono);
+}
+.tooltip-body {
+  padding: var(--scope-chart-space-inline) var(--scope-chart-space-reading)
+    var(--scope-chart-space-control);
+}
+.tooltip:not(.compact) .tooltip-body {
+  margin-top: var(--scope-chart-space-inline);
+  border-top: 1px solid var(--color-border-light);
+}
+.tooltip-row {
+  padding: var(--scope-chart-tooltip-row-padding) 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+  gap: var(--scope-chart-space-panel);
+  align-items: baseline;
+}
+.tooltip-label {
+  display: flex;
+  align-items: baseline;
+  gap: var(--scope-chart-space-inline);
+  color: var(--color-text-secondary);
+}
+.tooltip-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+}
+.tooltip-row[data-format="number"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+}
+.tooltip-row[data-format="number"] .tooltip-value {
+  font-weight: var(--scope-chart-font-weight-strong);
+  letter-spacing: -0.015em;
+}
+.tooltip-row[data-format="code"] .tooltip-value {
+  font: var(--scope-chart-font-size-caption) / 1.7 var(--font-mono);
+  letter-spacing: 0;
+}
+.tooltip-row[data-tone="danger"] .tooltip-value {
+  color: var(--color-text-danger);
+}
+.tooltip-row[data-tone="warning"] .tooltip-value {
+  color: var(--color-chart-warning);
+}
+.tooltip-row[data-tone] .tooltip-label::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--color-chart-warning);
+  align-self: center;
+}
+.tooltip-row[data-tone="danger"] .tooltip-label::before {
+  background: var(--color-text-danger);
+}
+.tooltip-row[data-active] {
+  font-weight: var(--scope-chart-font-weight-strong);
+}
+.tooltip-summary {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--scope-chart-space-section);
+  margin: 0 var(--scope-chart-space-reading) var(--scope-chart-space-control);
+  padding-top: var(--scope-chart-space-inline);
+  border-top: 1px solid var(--color-border-light);
+  font-variant-numeric: tabular-nums;
+}
+.tooltip-summary strong {
+  font-weight: var(--scope-chart-font-weight-strong);
+  letter-spacing: -0.015em;
+}
+/* Sample time already has an axis badge. Keep the exact date/zone accessible,
+   then disclose it visually with the complete pinned reading. */
+.tooltip.sample:not(.docked) {
+  min-width: min(
+    var(--scope-chart-tooltip-width, var(--scope-chart-tooltip-sample-min-width)),
+    calc(100vw - 16px)
+  );
+}
+.tooltip.sample:not(.docked) .tooltip-heading strong {
+  font-weight: var(--scope-chart-font-weight-regular);
+  letter-spacing: 0;
+  color: var(--color-text-secondary);
+}
+.tooltip.sample:not(.docked) .tooltip-context {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tooltip.sample:not(.docked) .tooltip-body {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
