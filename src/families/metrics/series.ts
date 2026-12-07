@@ -34,14 +34,58 @@ export const CHART_PALETTE = /* @__PURE__ */ Array.from(
   (_, index) => `var(--color-chart-series-${index + 1})`
 );
 
-/** FNV-1a over UTF-8. Keep this identity-to-slot mapping independent of visible series. */
-function seriesColor(identity: string): string {
+/** FNV-1a over UTF-8. Returns the natural palette slot for a source identity. */
+function seriesSlot(identity: string): number {
   let hash = 0x811c9dc5;
   for (const byte of new TextEncoder().encode(identity)) {
     hash = Math.imul(hash ^ byte, 0x01000193);
   }
-  // Collisions are intentional: local reassignment would break cross-chart consistency.
-  return CHART_PALETTE[(hash >>> 0) % CHART_PALETTE.length];
+  return (hash >>> 0) % CHART_PALETTE.length;
+}
+
+/**
+ * Assign categorical palette slots by FNV-1a identity hash while avoiding intra-chart
+ * collisions. Uncontested identities keep their natural hash slot across charts; colliding
+ * identities probe forward linearly to the next least-used slot in deterministic canonical
+ * identity order, preserving row-order invariance and respecting explicit palette overrides.
+ */
+function assignConsistentSlots(
+  sums: ReadonlyMap<string, number>,
+  colorOverrides: ReadonlyMap<string, string> | undefined,
+  identity: (name: string) => string,
+  byId: (a: string, b: string) => number
+): Map<string, number> {
+  const n = CHART_PALETTE.length;
+  const counts = Array<number>(n).fill(0);
+  const slots = new Map<string, number>();
+  const deferred: [string, number][] = [];
+  const unoverridden: string[] = [];
+  for (const name of sums.keys()) {
+    const color = colorOverrides?.get(name);
+    if (color === undefined) unoverridden.push(name);
+    else {
+      const slot = CHART_PALETTE.indexOf(
+        color.endsWith('-line)') ? `${color.slice(0, -6)})` : color
+      );
+      if (slot >= 0) counts[slot]++;
+    }
+  }
+  for (const name of unoverridden.sort(byId)) {
+    const home = seriesSlot(identity(name));
+    if (counts[home]) deferred.push([name, home]);
+    else {
+      counts[home] = 1;
+      slots.set(name, home);
+    }
+  }
+  for (const [name, home] of deferred) {
+    const min = Math.min(...counts);
+    let slot = home;
+    while (counts[slot] !== min) slot = (slot + 1) % n;
+    counts[slot]++;
+    slots.set(name, slot);
+  }
+  return slots;
 }
 
 export interface SeriesInfo {
@@ -111,14 +155,18 @@ function seriesInfoFromSums(
           : 'consistent'
       : effectiveColorStrategy(strategy, field, singleMetric);
   const paintFamily = strategy === 'auto' ? autoFamily : semanticFamily(field);
-  const ranking =
+  const byId = (a: string, b: string) =>
+    identity(a) < identity(b) ? -1 : identity(a) > identity(b) ? 1 : 0;
+  const slots =
     mode === 'ranked'
-      ? [...sums].sort(
-          ([a, av], [b, bv]) =>
-            bv - av || (identity(a) < identity(b) ? -1 : identity(a) > identity(b) ? 1 : 0)
+      ? new Map(
+          [...sums]
+            .sort(([a, av], [b, bv]) => bv - av || byId(a, b))
+            .map(([name], index) => [name, index % CHART_PALETTE.length])
         )
-      : [];
-  const ranks = new Map(ranking.map(([name], index) => [name, index]));
+      : mode === 'consistent'
+        ? assignConsistentSlots(sums, colorOverrides, identity, byId)
+        : undefined;
   const items = [...sums].map(([name, sum]) => ({
     name,
     sum,
@@ -126,13 +174,7 @@ function seriesInfoFromSums(
       ? seriesPaint(colorOverrides.get(name)!)
       : mode === 'semantic'
         ? semanticPaint(unquoteGroupSeriesName(name), paintFamily)
-        : seriesPaint(
-            mode === 'theme'
-              ? CHART_PALETTE[0]
-              : mode === 'ranked'
-                ? CHART_PALETTE[ranks.get(name)! % CHART_PALETTE.length]
-                : seriesColor(identity(name))
-          ))
+        : seriesPaint(CHART_PALETTE[mode === 'theme' ? 0 : slots!.get(name)!]))
   }));
   if (orderSemantic && mode === 'semantic') {
     const rankOf = (name: string) =>

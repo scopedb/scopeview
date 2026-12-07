@@ -45,7 +45,7 @@ for (const [entry, limit] of Object.entries({
   chart: 44,
   'chart/axis': 38,
   'chart/scatter': 35,
-  'chart/donut': 34,
+  'chart/donut': 35,
   'chart/top-list': 35,
   'chart/treemap': 34,
   trace: 25,
