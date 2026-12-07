@@ -62,7 +62,8 @@ describe('scalar sparkline geometry and accessibility', () => {
         dots: [],
         pointCount: 0,
         lastRaw: null,
-        empty: true
+        empty: true,
+        emptyLine: { x1: 2.5, y1: 14, x2: 93.5, y2: 14 }
       });
       expect(sparklineAriaLabel({ values }, geometry)).toBe('trend, no data');
     }
@@ -131,6 +132,10 @@ describe('scalar sparkline geometry and accessibility', () => {
     expect(isSafeSparklineColor('red')).toBe(false);
     expect(isSafeSparklineColor('url(https://example.com/a.svg)')).toBe(false);
     expect(isSafeSparklineColor('var(--color-text-primary)')).toBe(false);
+    expect(isSafeSparklineColor('var(--color-chart-outcome-good)')).toBe(false);
+    expect(isSafeSparklineColor('var(--color-chart-outcome-bad)')).toBe(false);
+    expect(isSafeSparklineColor('var(--color-chart-outcome-neutral)')).toBe(false);
+    expect(isSafeSparklineColor('var(--color-chart-series-1)')).toBe(false);
   });
 
   it('infers delta direction from signed and numeric strings and pairs non-color glyphs with polarity outcomes', () => {

@@ -44,10 +44,19 @@ export type SceneMark = (
       stroke?: string;
       strokeWidth?: number;
       dashed?: boolean;
+      dash?: readonly number[];
       opacity?: number;
     }
   | { kind: 'rect'; x: number; y: number; width: number; height: number; fill: string }
-  | { kind: 'circle'; x: number; y: number; radius: number; fill: string; opacity?: number }
+  | {
+      kind: 'circle';
+      x: number;
+      y: number;
+      radius: number;
+      fill: string;
+      stroke?: string;
+      opacity?: number;
+    }
   | {
       kind: 'text';
       x: number;

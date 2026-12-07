@@ -60,9 +60,8 @@
 }
 .value-sparkline {
   display: block;
-  width: 96px;
   max-width: 100%;
-  height: 28px;
+  height: auto;
   margin-top: var(--scope-chart-space-inline);
   overflow: visible;
 }

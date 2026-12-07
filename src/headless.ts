@@ -12,7 +12,8 @@ export {
   type ScalarDeltaPolarity,
   type ScalarInput,
   type ScalarSparkline,
-  type ScalarValue
+  type ScalarValue,
+  type SparklineSpec
 } from './scalar.js';
 export type { ChartView, ChartTheme, ThemeConfig, ThemeMode, ViewOptions } from './views/view.js';
 export type {

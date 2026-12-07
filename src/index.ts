@@ -14,6 +14,7 @@ export type {
   ChartOptions,
   CompiledChart
 } from './families/metrics/document.js';
+export type { SparklineInput, SparklineSpec } from './data/sparkline.js';
 export type {
   ComponentOptions,
   MetricComponentOptions,

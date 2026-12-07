@@ -127,6 +127,16 @@ describe('security input corpus', () => {
       ).toBe(false);
 
       expect(
+        () =>
+          parseChartDocument(
+            baseTopList([['svc', '10']], {
+              rowSparklines: { svc: { values: ['1', '2'], color: badColor } }
+            })
+          ),
+        `options.rowSparklines.svc.color must reject ${JSON.stringify(badColor)}`
+      ).toThrow(ChartValidationError);
+
+      expect(
         () => defineTheme({ palette: [badColor] }),
         `theme.palette must reject ${JSON.stringify(badColor)}`
       ).toThrow(ChartValidationError);

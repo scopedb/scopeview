@@ -24,6 +24,7 @@ const coreBaseModules = [
   'src/views/host.ts',
   'src/ui/dom.ts',
   'src/data/semantics.ts',
+  'src/data/sparkline.ts',
   'src/data/validation.ts',
   'src/data/integer-format.ts',
   'src/data/number-format.ts',

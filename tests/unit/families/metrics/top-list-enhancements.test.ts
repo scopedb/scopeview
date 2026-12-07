@@ -104,15 +104,30 @@ describe('top-list rowSparklines and rowLinks', () => {
     const scene = layoutChart(compileChart(doc), new Set(), 640, 220, measure);
     const paths = scene.marks.filter((m) => m.kind === 'path');
     const circles = scene.marks.filter((m) => m.kind === 'circle');
-    // react has 1 path with 2 subpaths (split at null), vite has 1 path, solo has 1 circle dot, empty has none.
-    expect(paths).toHaveLength(2);
+    // react has 1 path with 2 subpaths (split at null), vite has 1 path, solo has 1 circle dot, empty has 1 dashed placeholder.
+    expect(paths).toHaveLength(3);
     expect(paths[0].d.split(' ')).toHaveLength(2);
+    expect(paths[0].stroke).toMatch(/-line\)$/);
     expect(paths[1].d).not.toContain('NaN');
+    expect(paths[1].stroke).toMatch(/-line\)$/);
+    expect(paths[2]).toMatchObject({
+      stroke: 'var(--color-border)',
+      strokeWidth: 1,
+      dash: [2, 2]
+    });
     expect(circles).toHaveLength(1);
+    expect(circles[0]).toMatchObject({ radius: 2, stroke: 'none' });
+    expect(circles[0].fill).toMatch(/-line\)$/);
 
     // Linked rows carry href, append to tooltip context without overwriting, and show ↗ indicator.
     expect(scene.interactions[0].href).toBe('https://www.npmjs.com/package/react');
     expect(scene.interactions[0].tooltip.context).toBe('https://www.npmjs.com/package/react');
+    expect(scene.interactions[0].tooltip.rows).toContainEqual(
+      expect.objectContaining({ label: 'Trend', value: 'trend, 4 points, last 30' })
+    );
+    expect(scene.interactions[3].tooltip.rows).toContainEqual(
+      expect.objectContaining({ label: 'Trend', value: 'trend, no data' })
+    );
     expect(scene.interactions[1].href).toBe('/dashboard/npm?pkg=vite');
     expect(scene.interactions[2].href).toBeUndefined();
     const labelTexts = scene.marks.filter((m) => m.kind === 'text').map((m) => m.text);
