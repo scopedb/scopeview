@@ -96,14 +96,14 @@ function parseValues(input: unknown): readonly ScalarValue[] {
   });
 }
 
-function renderSparkline(sparkline: ScalarSparkline) {
+function renderSparkline(sparkline: ScalarSparkline, display?: Omit<QuantityDisplay, 'field'>) {
   const geometry = buildSparklineGeometry(sparkline.values);
   const stroke = sparkline.color ?? 'var(--color-chart-series-1-line)';
   const svg = svgNode('svg', {
     class: 'value-sparkline',
     viewBox: `0 0 ${geometry.width} ${geometry.height}`,
     role: 'img',
-    'aria-label': sparklineAriaLabel(sparkline, geometry)
+    'aria-label': sparklineAriaLabel(sparkline, geometry, display)
   });
   if (geometry.empty) {
     svg.dataset.empty = 'true';
@@ -162,7 +162,7 @@ function content(values: readonly ScalarValue[]) {
       if (delta.label) row.append(node('span', 'value-delta-label', delta.label));
       group.append(row);
     }
-    if (sparkline) group.append(renderSparkline(sparkline));
+    if (sparkline) group.append(renderSparkline(sparkline, display));
     return group;
   });
 }

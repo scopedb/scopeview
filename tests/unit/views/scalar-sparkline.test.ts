@@ -100,6 +100,17 @@ describe('scalar sparkline geometry and accessibility', () => {
     );
   });
 
+  it('applies scalar display divisor, decimals, and unit to sparkline aria-label', () => {
+    const geom = buildSparklineGeometry(['1200', '1350', '1500']);
+    expect(
+      sparklineAriaLabel({ values: ['1200', '1350', '1500'] }, geom, {
+        divisor: '1000',
+        decimals: 2,
+        unit: 's'
+      })
+    ).toBe('trend, 3 points, last 1.50 s');
+  });
+
   it('validates sparkline values and safe paint tokens strictly', () => {
     expect(validateSparklineValues(['0', '-1.5', null, '1e6'])).toEqual(['0', '-1.5', null, '1e6']);
     expect(() => validateSparklineValues('123')).toThrow(TypeError);

@@ -1,4 +1,4 @@
-import { formatQuantity } from '../data/semantics.js';
+import { formatQuantity, type QuantityDisplay } from '../data/semantics.js';
 
 export interface ScalarDelta {
   value: string | null;
@@ -136,10 +136,11 @@ export function buildSparklineGeometry(
 /** Accessible summary for a scalar sparkline when the caller does not supply an explicit label. */
 export function sparklineAriaLabel(
   sparkline: ScalarSparkline,
-  geometry: Pick<SparklineGeometry, 'pointCount' | 'lastRaw'>
+  geometry: Pick<SparklineGeometry, 'pointCount' | 'lastRaw'>,
+  display?: Omit<QuantityDisplay, 'field'>
 ): string {
   if (sparkline.label !== undefined && sparkline.label.length > 0) return sparkline.label;
   if (geometry.pointCount === 0 || geometry.lastRaw === null) return 'trend, no data';
   const unit = geometry.pointCount === 1 ? 'point' : 'points';
-  return `trend, ${geometry.pointCount} ${unit}, last ${formatQuantity(geometry.lastRaw)}`;
+  return `trend, ${geometry.pointCount} ${unit}, last ${formatQuantity(geometry.lastRaw, display)}`;
 }

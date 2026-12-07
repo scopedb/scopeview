@@ -42,7 +42,7 @@ const size = (output) =>
 
 for (const [entry, limit] of Object.entries({
   scalar: 5,
-  chart: 36,
+  chart: 35.5,
   'chart/axis': 31,
   'chart/scatter': 29,
   'chart/donut': 28,
@@ -50,7 +50,7 @@ for (const [entry, limit] of Object.entries({
   'chart/treemap': 28,
   trace: 21,
   flame: 20,
-  headless: 43
+  headless: 41.8
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -154,6 +154,6 @@ test('the report entry defers chart code to dynamic imports', async () => {
   assert.ok(size(output) > 20000);
 });
 
-test('the shipped standalone script stays within 42 KiB gzip', async () => {
-  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 42 * 1024);
+test('the shipped standalone script stays within 41.5 KiB gzip', async () => {
+  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 41.5 * 1024);
 });

@@ -247,9 +247,27 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
     view.update([]);
     const emptyText = root.querySelector('[role="status"]')?.textContent;
 
+    // Display divisor/decimals/unit propagate to sparkline aria-label.
+    view.update({
+      label: 'Latency',
+      value: '1500',
+      display: { divisor: '1000', decimals: 2, unit: 's' },
+      sparkline: { values: ['1200', '1350', '1500'] }
+    });
+    const displayValue = root.querySelector('.value-number')?.textContent;
+    const displaySparkAria = root.querySelector('svg.value-sparkline')?.getAttribute('aria-label');
+
     view.dispose();
     host.remove();
-    return { overflow, isolatedCircles, invalidError, stillTwoCards, emptyText };
+    return {
+      overflow,
+      isolatedCircles,
+      invalidError,
+      stillTwoCards,
+      emptyText,
+      displayValue,
+      displaySparkAria
+    };
   });
 
   expect(result.overflow).toBe(false);
@@ -257,4 +275,6 @@ test('composite KPI cards handle edge cases and 390px mobile width without overf
   expect(result.invalidError).toContain('palette token');
   expect(result.stillTwoCards).toBe(2);
   expect(result.emptyText).toBe('No data');
+  expect(result.displayValue).toBe('1.50 s');
+  expect(result.displaySparkAria).toBe('trend, 3 points, last 1.50 s');
 });
