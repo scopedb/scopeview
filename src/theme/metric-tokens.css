@@ -28,4 +28,5 @@
   --scope-chart-space-small: 4px;
   --scope-chart-font-size-control: calc(12px * var(--scope-chart-font-scale));
   --scope-chart-font-size-metric: calc(28px * var(--scope-chart-font-scale));
+  --color-chart-annotation: light-dark(#946200, #e4bd66);
 }

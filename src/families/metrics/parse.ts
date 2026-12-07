@@ -37,6 +37,20 @@ export interface ChartDocument<F = ChartFieldRef> {
 }
 /** Author with unique field names or unambiguous full references. */
 export type ChartDocumentInput = ChartDocument<ChartFieldInput>;
+export interface ChartAnnotation {
+  /** Timestamp as an ISO/date string or epoch milliseconds. */
+  time: string | number;
+  /** Short label drawn next to the marker and as the hover heading. */
+  label?: string;
+  /** Optional hover explanation shown in the tooltip. */
+  description?: string;
+  /** Visual marker style: vertical line (default) or point marker. */
+  kind?: 'line' | 'point';
+  /** Optional finite numeric string y-value for point markers. */
+  value?: string;
+  /** Optional hex color or ScopeDB palette/annotation token. */
+  color?: string;
+}
 export interface ChartOptions<F = ChartFieldRef> {
   interactive?: boolean;
   colorStrategy?: ChartColorStrategy;
@@ -46,6 +60,7 @@ export interface ChartOptions<F = ChartFieldRef> {
   values?: QuantityDisplay<F>[];
   colors?: Record<string, string>;
   stack?: boolean;
+  annotations?: readonly ChartAnnotation[];
 }
 
 export const DOCUMENT_LIMITS = Object.freeze({
@@ -202,7 +217,8 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'orientation',
       'values',
       'colors',
-      'stack'
+      'stack',
+      'annotations'
     ]);
     result.options = {};
     if (options.interactive !== undefined)
@@ -271,6 +287,56 @@ export function parseChartDocument(value: unknown): ChartDocument {
           return [name, paint];
         })
       );
+    }
+    if (options.annotations !== undefined) {
+      if (!Array.isArray(options.annotations) || options.annotations.length > 500)
+        fail('options.annotations', 'Expected an array of at most 500 annotations.');
+      result.options.annotations = options.annotations.map((entry, i) => {
+        const path = `options.annotations[${i}]`;
+        const a = object(entry, path, ['time', 'label', 'description', 'kind', 'value', 'color']);
+        let time: string | number;
+        if (typeof a.time === 'number') {
+          if (!Number.isSafeInteger(a.time) || Math.abs(a.time) > 8.64e15)
+            fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
+          time = a.time;
+        } else if (typeof a.time === 'string') {
+          const text = string(a.time, `${path}.time`, true);
+          if (parseResultTimestamp(text) === null)
+            fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
+          time = text;
+        } else {
+          fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
+        }
+        let value: string | undefined;
+        if (a.value !== undefined) {
+          value = string(a.value, `${path}.value`, true);
+          if (!value.trim() || !Number.isFinite(Number(value)))
+            fail(`${path}.value`, 'Expected a finite numeric string.');
+        }
+        let color: string | undefined;
+        if (a.color !== undefined) {
+          color = string(a.color, `${path}.color`, true);
+          const hex = /^#[\da-f]{3,8}$/i.test(color) && [4, 5, 7, 9].includes(color.length);
+          const token =
+            /^var\(--(?:color-chart-(?:series-(?:[1-9]|10)|semantic-(?:info|success|warning|error|critical|debug|trace|unknown))(?:-line)?|color-chart-(?:annotation|warning)|color-text-(?:brand|danger))\)$/.test(
+              color
+            );
+          if (!hex && !token)
+            fail(`${path}.color`, 'Expected a hex color or a ScopeDB palette token.');
+        }
+        return {
+          time,
+          ...(a.label === undefined ? {} : { label: string(a.label, `${path}.label`) }),
+          ...(a.description === undefined
+            ? {}
+            : { description: string(a.description, `${path}.description`) }),
+          ...(a.kind === undefined
+            ? {}
+            : { kind: choice(a.kind, ['line', 'point'], `${path}.kind`) }),
+          ...(value === undefined ? {} : { value }),
+          ...(color === undefined ? {} : { color })
+        };
+      });
     }
   }
   if (doc.semantics !== undefined) {

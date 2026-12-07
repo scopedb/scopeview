@@ -19,6 +19,17 @@ export interface SceneGapBand extends PlotRect {
   /** True for bucket overhangs omitted because they partially overlap a declared gap. */
   omitted?: boolean;
 }
+/** Host-declared timeline event marker projected onto plot coordinates. */
+export interface SceneAnnotation {
+  key: string;
+  x: number;
+  y: number;
+  kind: 'line' | 'point';
+  time: number;
+  label: string;
+  description?: string;
+  color: string;
+}
 export interface Tick {
   position: number;
   label: string;
@@ -117,6 +128,8 @@ export interface ChartScene<Source = ResultRow> extends RenderModel<Source> {
   partial?: PlotRect;
   /** Host-declared missing-data intervals painted above partial shading and beneath marks. */
   gaps?: SceneGapBand[];
+  /** Host-declared event annotations sorted by x coordinate. */
+  annotations?: SceneAnnotation[];
   xTicks: Tick[];
   yTicks: Tick[];
   xTitle?: string;

@@ -64,6 +64,29 @@ These fields belong to metric documents, in addition to the shared options.
 | `colors`        | A record from series/category name to a supported color; default no overrides | Accepts hex colors with 3, 4, 6 or 8 digits and palette tokens wrapped in `var(...)`. See [color assignment](#color-assignment).                                                                            |
 | `colorStrategy` | `'auto'`, `'consistent'`, `'ranked'` or `'semantic'`; default `'auto'`        | Selects palette assignment. Explicit `colors` entries take precedence. See [color assignment](#color-assignment).                                                                                           |
 | `values`        | An array of display policies; default no conversion                           | Applies at most one policy per numeric field. See [quantity formatting](#quantity-formatting).                                                                                                              |
+| `annotations`   | An array of up to 500 time-series event markers; default none                 | Draws vertical lines (`kind: 'line'`, default) or point markers (`kind: 'point'`) on temporal axis charts with short collision-avoided labels and hover explanations (`description`).                       |
+
+### Annotations
+
+Each `options.annotations` entry accepts:
+
+| Field | Type | Behavior |
+| --- | --- | --- |
+| `time` | ISO timestamp string or safe epoch ms integer | Required event timestamp; entries outside the visible time domain are omitted. |
+| `label` | Optional string | Short label drawn beside the marker and used as the hover tooltip heading. |
+| `description` | Optional string | Hover explanation shown in the tooltip body. |
+| `kind` | `'line'` or `'point'`; default `'line'` | Draws a vertical dashed rule or a circular point marker. |
+| `value` | Optional finite numeric string | Y-axis anchor for `kind: 'point'`; omitted places the marker near the top of the plot. |
+| `color` | Optional hex color or ScopeDB palette token | Overrides the default high-contrast `--color-chart-annotation` token. |
+
+```ts
+const options: ChartOptions<string> = {
+  annotations: [
+    { time: '2026-12-07T02:15:00Z', label: 'Deploy v1.4', description: 'Rollout completed' },
+    { time: '2026-12-07T02:40:00Z', kind: 'point', value: '320', label: 'BKB used', color: 'var(--color-chart-semantic-error-line)' }
+  ]
+};
+```
 
 ### Presentation
 

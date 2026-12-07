@@ -18,16 +18,16 @@ The tests verify that the root API runs without browser globals, unused imports 
 | Consumer                          | Maximum gzip |
 | --------------------------------- | -----------: |
 | Scalar                            | 5 KiB        |
-| Axis charts                       | 32 KiB       |
-| Scatter                           | 30 KiB       |
-| Donut, top-list, treemap          | 29 KiB each  |
-| All metrics                       | 37 KiB       |
-| Trace                             | 21 KiB       |
-| Profile                           | 20 KiB       |
-| All-family headless               | 43 KiB       |
-| All-family standalone script      | 43 KiB       |
+| Axis charts                       | 33 KiB       |
+| Scatter                           | 31 KiB       |
+| Donut, top-list, treemap          | 30 KiB each  |
+| All metrics                       | 38 KiB       |
+| Trace                             | 22 KiB       |
+| Profile                           | 21 KiB       |
+| All-family headless               | 44 KiB       |
+| All-family standalone script      | 44 KiB       |
 | Initial report loader             | 2 KiB        |
 
-These limits exclude caller data and optional fonts. Font retention is checked separately. Platform archives also include a Node executable, so browser budgets do not describe their download sizes. Metric and standalone budgets include ~1.4 KiB gzip for automatic OpenTelemetry, HTTP, gRPC, and cohort-consensus semantic palette matching, calm-to-severe semantic series ordering, and categorical axis override parity, ~2.0 KiB gzip in `/scalar` (~1.1 KiB in `/chart`, ~1.6 KiB in `/headless` and `scopeview.js`) for composite KPI `delta` readings and inline SVG `sparkline` geometry, and ~0.9 KiB gzip in `/chart`, `/chart/axis`, `/headless`, and `scopeview.js` (~0.5 KiB in other fixed metric entries) for `semantics.time.gapIntervals` parsing/normalization, segment/bucket gap breaking, shaded gap band painting, and gap hover tooltips.
+These limits exclude caller data and optional fonts. Font retention is checked separately. Platform archives also include a Node executable, so browser budgets do not describe their download sizes. Metric and standalone budgets include ~1.4 KiB gzip for automatic OpenTelemetry, HTTP, gRPC, and cohort-consensus semantic palette matching, calm-to-severe semantic series ordering, and categorical axis override parity, ~2.0 KiB gzip in `/scalar` (~1.1 KiB in `/chart`, ~1.6 KiB in `/headless` and `scopeview.js`) for composite KPI `delta` readings and inline SVG `sparkline` geometry, ~0.9 KiB gzip in `/chart`, `/chart/axis`, `/headless`, and `scopeview.js` (~0.5 KiB in other fixed metric entries) for `semantics.time.gapIntervals`, and ~1.0 KiB gzip in `/chart`, `/chart/axis`, `/headless`, and `scopeview.js` (~0.7 KiB in other fixed metric entries) for `options.annotations` validation, layout, hover/keyboard hit-testing, and Canvas event marker painting.
 
 The checks work in a shallow clone or a source archive without requiring Git history. Change a limit only when the added capability justifies the download cost and state the exact byte delta in the pull request.

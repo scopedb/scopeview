@@ -59,7 +59,15 @@ export function parityCorpus(limits, entityLimits) {
     interactive: true,
     values: [{ field: 'requests', divisor: '1000', decimals: 2, unit: 'k' }],
     colors: { requests: '#123456' },
-    stack: false
+    stack: false,
+    annotations: [
+      {
+        time: '2026-10-27T00:01:00Z',
+        label: 'Deploy',
+        description: 'v2.4 rollout',
+        kind: 'line'
+      }
+    ]
   };
   options.semantics = {
     time: {
