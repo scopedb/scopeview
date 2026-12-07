@@ -47,6 +47,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   #loading = false;
   #error: string | null = null;
   #renderError: string | null = null;
+  #rendered = false;
   #readingVisible = true;
   #position: Position | null = null;
   #cleanups: (() => void)[] = [];
@@ -144,6 +145,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
         else window.open(target.href, '_blank', 'noopener,noreferrer');
       },
       onRender: () => {
+        this.#rendered = true;
         this.#renderError = null;
         this.#syncState();
         this.#reading();
@@ -247,10 +249,11 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   }
   #syncState() {
     const err = this.#error ?? this.#renderError;
-    const state = err ? 'error' : this.#loading ? 'loading' : 'ready';
+    const state = err ? 'error' : this.#loading ? 'loading' : this.#rendered ? 'ready' : undefined;
     const message = err ?? (this.#loading ? ABSENCE_LOADING : this.#statusMessage);
     const kind = err ? 'error' : this.#loading ? 'loading' : 'empty';
-    this.element.dataset.state = state;
+    if (state) this.element.dataset.state = state;
+    else delete this.element.dataset.state;
     this.canvas.setAttribute('aria-busy', String(state === 'loading'));
     this.#status.textContent = message ?? '';
     this.#status.hidden = message === null;
