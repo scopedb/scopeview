@@ -4,6 +4,9 @@ import { object } from '../data/validation.js';
 
 export interface ViewportInputOptions {
   rect(): PlotRect | null | undefined;
+  minimap?(): PlotRect | null | undefined;
+  onDisclosureClick?(x: number, y: number): boolean;
+  onDoubleClick?(x: number, y: number): boolean;
   enabled?(): boolean;
   onChange(state: Readonly<ViewportState>): void;
 }
@@ -19,6 +22,7 @@ export class ViewportController {
     y: number;
     width: number;
     touch: boolean;
+    mode: 'pan' | 'minimap';
     state: ViewportState;
     consumed: boolean;
   } | null = null;
@@ -29,7 +33,14 @@ export class ViewportController {
     readonly session: ViewportSession,
     private options: ViewportInputOptions
   ) {
-    object(options, 'options', ['rect', 'enabled', 'onChange']);
+    object(options, 'options', [
+      'rect',
+      'minimap',
+      'onDisclosureClick',
+      'onDoubleClick',
+      'enabled',
+      'onChange'
+    ]);
     this.#originalTouchAction = element.style.touchAction;
     this.#originalPanning = element.getAttribute('data-scope-panning');
     element.removeAttribute('data-scope-panning');
@@ -42,16 +53,50 @@ export class ViewportController {
         this.#seenPointerDown = true;
         this.#suppressClick = false;
         const rect = options.rect(),
+          minimap = options.minimap?.(),
           bounds = element.getBoundingClientRect();
+        if (!this.enabled || !rect || event.button !== 0 || !event.isPrimary) return;
+        const localX = event.clientX - bounds.left,
+          localY = event.clientY - bounds.top;
         if (
-          !this.enabled ||
-          !rect ||
-          event.button !== 0 ||
-          !event.isPrimary ||
-          event.clientX < bounds.left + rect.x ||
-          event.clientX > bounds.left + rect.x + rect.width ||
-          event.clientY < bounds.top + rect.y ||
-          event.clientY > bounds.top + rect.y + rect.height
+          minimap &&
+          localX >= minimap.x &&
+          localX <= minimap.x + minimap.width &&
+          localY >= minimap.y &&
+          localY <= minimap.y + minimap.height
+        ) {
+          event.preventDefault();
+          const span = session.state.end - session.state.start;
+          const center = Math.max(
+            0,
+            Math.min(1, (localX - minimap.x) / Math.max(1, minimap.width))
+          );
+          this.update(() => {
+            session.set({
+              ...session.state,
+              start: center - span / 2,
+              end: center + span / 2
+            });
+          });
+          this.#drag = {
+            id: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            width: Math.max(1, minimap.width),
+            touch: event.pointerType === 'touch',
+            mode: 'minimap',
+            state: { ...session.state },
+            consumed: true
+          };
+          element.setAttribute('data-scope-panning', '');
+          element.setPointerCapture(event.pointerId);
+          return;
+        }
+        if (
+          localX < rect.x ||
+          localX > rect.x + rect.width ||
+          localY < rect.y ||
+          localY > rect.y + rect.height
         )
           return;
         this.#drag = {
@@ -60,6 +105,7 @@ export class ViewportController {
           y: event.clientY,
           width: rect.width,
           touch: event.pointerType === 'touch',
+          mode: 'pan',
           state: { ...session.state },
           consumed: false
         };
@@ -94,6 +140,26 @@ export class ViewportController {
       (event) => {
         if (this.#suppressClick || (event.detail > 0 && !this.#seenPointerDown)) {
           this.#suppressClick = false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+        if (this.enabled && options.onDisclosureClick && event.detail > 0) {
+          const bounds = element.getBoundingClientRect();
+          if (options.onDisclosureClick(event.clientX - bounds.left, event.clientY - bounds.top)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        }
+      },
+      { capture: true, signal }
+    );
+    element.addEventListener(
+      'dblclick',
+      (event) => {
+        if (!this.enabled || !options.onDoubleClick) return;
+        const bounds = element.getBoundingClientRect();
+        if (options.onDoubleClick(event.clientX - bounds.left, event.clientY - bounds.top)) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }
@@ -153,6 +219,15 @@ export class ViewportController {
     }
     event.preventDefault();
     this.update(() => {
+      if (drag.mode === 'minimap') {
+        const shift = dx / drag.width;
+        this.session.set({
+          start: drag.state.start + shift,
+          end: drag.state.end + shift,
+          scrollOffset: drag.state.scrollOffset
+        });
+        return;
+      }
       const shift = (-dx / drag.width) * (drag.state.end - drag.state.start);
       this.session.set({
         start: drag.state.start + shift,

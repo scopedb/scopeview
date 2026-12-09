@@ -1,5 +1,6 @@
 import { object, boolean } from '../data/validation.js';
 import type { ChartInteraction, ChartScene, Position } from '../core/scene.js';
+import { SceneHitIndex } from '../core/hit-test.js';
 import { inspectionText } from '../core/labels.js';
 import {
   InspectionNotifications,
@@ -18,8 +19,13 @@ import {
 import {
   hierarchyViewportHeight,
   layoutHierarchy,
+  searchHierarchy,
+  withHierarchyHighlight,
+  type HierarchySearch,
   type HierarchyView
 } from '../families/hierarchy/layout.js';
+import type { CompiledTrace } from '../families/trace.js';
+import type { CompiledProfile } from '../families/profile.js';
 import { SCOPE_CHART_STYLES } from '../theme/styles.js';
 import { ChartRuntime } from '../runtime/chart-runtime.js';
 import { ViewportController } from '../runtime/viewport-controller.js';
@@ -80,6 +86,12 @@ export interface HierarchyReadyDetail {
 export interface HierarchyCollapseChangeDetail {
   collapsed: string[];
 }
+export interface HierarchySearchChangeDetail {
+  query: string;
+  matchedCount: number;
+  totalCount: number;
+  matchedShare?: string;
+}
 export interface HierarchyEventDetails<
   Source extends Entity = Entity,
   Context extends HierarchyInspectionContext = HierarchyInspectionContext
@@ -89,6 +101,7 @@ export interface HierarchyEventDetails<
   'scope-select': HierarchyInspectionDetail<Source, Context>;
   'scope-viewport-change': ViewportState;
   'scope-collapse-change': HierarchyCollapseChangeDetail;
+  'scope-search-change': HierarchySearchChangeDetail;
 }
 export type HierarchyEventMap<
   Source extends Entity = Entity,
@@ -113,7 +126,10 @@ export class HierarchyElement<
   get #options() {
     return { ...this.#ui, interactive: this.#compiled?.document.options?.interactive };
   }
+  #baseView: HierarchyView<Source> | null = null;
   #view: HierarchyView<Source> | null = null;
+  #search: HierarchySearch | null = null;
+  #searchIndex = -1;
   #viewport = new ViewportSession();
   #collapsed = new Set<string>();
   #runtime: ChartRuntime<Source> | null = null;
@@ -162,8 +178,14 @@ export class HierarchyElement<
       .viewport{height:var(--scope-chart-height,clamp(176px,var(--scope-chart-content-height,360px),360px))}
       .tree-scroll{position:absolute;right:0;top:24px;bottom:40px;width:12px;overflow-y:auto;z-index:2;scrollbar-width:thin}
       .tree-scroll>div{width:1px;pointer-events:none}
+      .search-box{display:inline-flex;align-items:center;gap:4px}
+      .search-box[hidden]{display:none}
+      .search-input{height:var(--scope-chart-control-height,28px);min-width:116px;max-width:176px;padding:0 8px;border:1px solid var(--color-border);border-radius:var(--radius-chart-control,4px);background:var(--color-surface);color:var(--color-text-primary);font:inherit;font-size:var(--scope-chart-font-size-control,12px)}
+      .search-input:focus-visible{outline:var(--scope-chart-focus-width,2px) solid var(--color-text-brand);outline-offset:1px}
+      .search-status{font-size:var(--scope-chart-font-size-caption,11px);color:var(--color-text-secondary);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 2px}
     `;
     const shell = node('section', 'root');
+    const filterLabel = kind === 'trace' ? 'Filter spans' : 'Filter frames';
     shell.innerHTML = `<header hidden><h2></h2><p class="description" hidden></p></header>
       <div class="viewport" role="region" aria-label="ScopeDB ${kind === 'trace' ? 'trace timeline' : 'flame graph'}" aria-describedby="help">
         <div class="canvas" aria-describedby="help"></div><div class="decoration" aria-hidden="true"></div>
@@ -175,10 +197,11 @@ export class HierarchyElement<
           <button class="zoom-in icon-button" type="button" aria-label="Zoom in" title="Zoom in (+)" disabled>+</button><button class="zoom-out icon-button" type="button" aria-label="Zoom out" title="Zoom out (−)" disabled>−</button>
           <button class="reset" type="button" title="Reset view (0)" disabled>Reset view</button>
         </div><button class="collapse" type="button" disabled>Collapse</button>
+        <div class="search-box"><input class="search-input" type="search" placeholder="${filterLabel}…" aria-label="${filterLabel}" disabled><span class="search-status" hidden></span><button class="search-prev icon-button" type="button" aria-label="Previous match" title="Previous match (Shift+Enter)" hidden disabled>↑</button><button class="search-next icon-button" type="button" aria-label="Next match" title="Next match (Enter)" hidden disabled>↓</button></div>
         <button class="data" type="button" aria-expanded="false" aria-controls="raw" disabled>View data</button><span class="attribution">ScopeDB</span></div></slot>
       <div class="tooltip" role="tooltip" hidden></div>
       <div class="raw" id="raw" hidden></div><div class="pagination" hidden><button type="button" class="previous">Previous</button><span></span><button type="button" class="next">Next</button></div>
-      <p class="sr-only" id="help">Arrows inspect, Home/End jump, Enter/Space pins, Escape dismisses. +/− zoom, Shift+Left/Right pan, Page Up/Down scroll, 0 resets. Drag pans; Ctrl/Command+wheel zooms. View data shows original values.</p>
+      <p class="sr-only" id="help">Arrows inspect, Home/End jump, Enter/Space pins, Escape dismisses. +/− zoom, Shift+Left/Right pan, Page Up/Down scroll, 0 resets, double-click zooms to node, / filters. Drag pans; Ctrl/Command+wheel zooms. View data shows original values.</p>
       <span class="sr-only live" role="status" aria-live="polite" aria-atomic="true"></span>`;
     this.#root.append(css, shell);
   }
@@ -208,6 +231,12 @@ export class HierarchyElement<
     this.#collapsed.clear();
     this.#viewport.reset();
     this.#pendingViewport = null;
+    if (!options.preserveViewState) {
+      this.#search = null;
+      this.#searchIndex = -1;
+      const input = this.#root.querySelector<HTMLInputElement>('.search-input');
+      if (input) input.value = '';
+    }
     this.#linkedHighlight = null;
     if (this.#runtime) this.#runtime.linkedHighlight = null;
     this.#page = 0;
@@ -392,6 +421,139 @@ export class HierarchyElement<
     this.#pendingViewport = null;
     this.#changedViewport();
   }
+  /** Zoom horizontal viewport to `[node.start, node.end]`, toggle back if already zoomed, or reset on `null`. */
+  zoomToNode(id: string | null) {
+    if (id === null) {
+      this.resetViewport();
+      return;
+    }
+    const tree = this.#compiled?.hierarchy;
+    if (!tree?.byId.has(id)) throw new RangeError(`Unknown node: ${id}`);
+    let parent = tree.byId.get(id)?.parentId,
+      expanded = false;
+    while (parent && tree.byId.has(parent)) {
+      expanded = this.#collapsed.delete(parent) || expanded;
+      parent = tree.byId.get(parent)?.parentId;
+    }
+    if (expanded) {
+      this.#rebuild();
+      this.#emit('scope-collapse-change', { collapsed: this.collapsed });
+    }
+    const item = this.#view?.byId.get(id);
+    if (!item) return;
+    this.#input?.cancel();
+    const cur = this.viewport;
+    const itemSpan = Math.max(1e-9, item.end - item.start);
+    const alreadyZoomed =
+      Math.abs(cur.start - item.start) < 1e-6 && Math.abs(cur.end - (item.start + itemSpan)) < 1e-6;
+    this.#viewport.set(
+      alreadyZoomed
+        ? { start: 0, end: 1, scrollOffset: cur.scrollOffset }
+        : {
+            start: Math.max(0, item.start),
+            end: Math.min(1, Math.max(item.start + 1e-9, item.end)),
+            scrollOffset: cur.scrollOffset
+          }
+    );
+    this.#pendingViewport = null;
+    this.#changedViewport();
+  }
+  get searchQuery(): string {
+    return this.#search?.query ?? '';
+  }
+  set searchQuery(value: string) {
+    this.search(value);
+  }
+  get searchResult(): HierarchySearch | null {
+    return this.#search;
+  }
+  /** Filter and highlight spans/frames in O(1) index reuse without rebuilding interval trees. */
+  search(query: string): HierarchySearch | null {
+    const textQuery = String(query ?? '');
+    const input = this.#el<HTMLInputElement>('.search-input');
+    if (input.value !== textQuery) input.value = textQuery;
+    if (!this.#compiled || !this.#baseView) {
+      this.#search = textQuery.trim()
+        ? {
+            query: textQuery,
+            matchedIds: new Set(),
+            orderedIds: [],
+            matchedCount: 0,
+            totalCount: 0
+          }
+        : null;
+      this.#searchIndex = -1;
+      this.#syncSearchUI();
+      return this.#search;
+    }
+    if (!textQuery.trim()) {
+      this.#search = null;
+      this.#searchIndex = -1;
+      this.#view = this.#baseView;
+    } else {
+      this.#search = searchHierarchy(
+        this.#compiled as unknown as CompiledTrace | CompiledProfile,
+        textQuery
+      );
+      this.#searchIndex = this.#search.orderedIds.length ? 0 : -1;
+      this.#view = withHierarchyHighlight(this.#baseView, this.#search.matchedIds);
+    }
+    this.#syncSearchUI();
+    this.refresh();
+    this.#emit('scope-search-change', {
+      query: textQuery,
+      matchedCount: this.#search?.matchedCount ?? 0,
+      totalCount: this.#compiled.hierarchy.sources.length,
+      ...(this.#search?.matchedShare !== undefined
+        ? { matchedShare: this.#search.matchedShare }
+        : {})
+    });
+    return this.#search;
+  }
+  nextMatch(): string | null {
+    const ids = this.#search?.orderedIds;
+    if (!ids?.length) return null;
+    this.#searchIndex = (this.#searchIndex + 1 + ids.length) % ids.length;
+    const id = ids[this.#searchIndex];
+    this.#syncSearchUI();
+    this.focusNode(id);
+    return id;
+  }
+  previousMatch(): string | null {
+    const ids = this.#search?.orderedIds;
+    if (!ids?.length) return null;
+    this.#searchIndex = (this.#searchIndex - 1 + ids.length) % ids.length;
+    const id = ids[this.#searchIndex];
+    this.#syncSearchUI();
+    this.focusNode(id);
+    return id;
+  }
+  #syncSearchUI() {
+    const box = this.#el('.search-box');
+    const status = this.#el('.search-status');
+    const prev = this.#el<HTMLButtonElement>('.search-prev');
+    const next = this.#el<HTMLButtonElement>('.search-next');
+    box.hidden = this.#ui.search === false || this.#view?.document.options?.interactive === false;
+    if (!this.#search?.query.trim()) {
+      status.hidden = true;
+      status.textContent = '';
+      prev.hidden = true;
+      next.hidden = true;
+      return;
+    }
+    const count = this.#search.orderedIds.length;
+    const pos =
+      count && this.#searchIndex >= 0
+        ? `${this.#searchIndex + 1}/${count}`
+        : `0/${this.#search.totalCount}`;
+    const share = this.#search.matchedShare ? ` · ${this.#search.matchedShare}` : '';
+    status.hidden = false;
+    status.textContent = `${pos}${share}`;
+    prev.hidden = count < 2;
+    next.hidden = count < 2;
+    prev.disabled = count < 2;
+    next.disabled = count < 2;
+  }
   get controls() {
     return visibleControls(this.#root, hierarchyControls, this.#options);
   }
@@ -430,7 +592,19 @@ export class HierarchyElement<
     else this.#schedule();
   }
   #rebuild() {
-    this.#view = this.#compiled ? this.createView(this.#compiled, this.#collapsed) : null;
+    this.#baseView = this.#compiled ? this.createView(this.#compiled, this.#collapsed) : null;
+    if (this.#compiled && this.#baseView && this.#search?.query.trim()) {
+      this.#search = searchHierarchy(
+        this.#compiled as unknown as CompiledTrace | CompiledProfile,
+        this.#search.query
+      );
+      if (this.#searchIndex >= this.#search.orderedIds.length) {
+        this.#searchIndex = this.#search.orderedIds.length ? 0 : -1;
+      }
+      this.#view = withHierarchyHighlight(this.#baseView, this.#search.matchedIds);
+    } else {
+      this.#view = this.#baseView;
+    }
   }
   #emit<K extends keyof HierarchyEventDetails<Source, Context>>(
     type: K,
@@ -485,7 +659,8 @@ export class HierarchyElement<
       'viewport',
       'collapsed',
       'viewState',
-      'linkedHighlight'
+      'linkedHighlight',
+      'searchQuery'
     ]);
     this.#events = new AbortController();
     const signal = this.#events.signal;
@@ -508,6 +683,41 @@ export class HierarchyElement<
       this.#page++;
       this.#table();
     });
+    const searchInput = this.#el<HTMLInputElement>('.search-input');
+    searchInput.addEventListener(
+      'input',
+      () => {
+        this.search(searchInput.value);
+      },
+      { signal }
+    );
+    searchInput.addEventListener(
+      'keydown',
+      (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          if (event.shiftKey) this.previousMatch();
+          else {
+            const ids = this.#search?.orderedIds;
+            if (ids?.length) {
+              const id = ids[Math.max(0, this.#searchIndex)];
+              this.focusNode(id);
+              if (ids.length > 1)
+                this.#searchIndex = (Math.max(0, this.#searchIndex) + 1) % ids.length;
+              this.#syncSearchUI();
+            }
+          }
+        } else if (event.key === 'Escape') {
+          event.preventDefault();
+          event.stopPropagation();
+          if (searchInput.value) this.search('');
+          this.#el('.canvas').focus({ preventScroll: true });
+        }
+      },
+      { signal }
+    );
+    bind('.search-prev', () => this.previousMatch());
+    bind('.search-next', () => this.nextMatch());
     this.#el('.tree-scroll').addEventListener(
       'scroll',
       () => {
@@ -521,7 +731,20 @@ export class HierarchyElement<
     this.#root.addEventListener(
       'keydown',
       (event) => {
-        if ((event as KeyboardEvent).key === 'Escape' && this.#runtime?.session.active) {
+        const keyEvent = event as KeyboardEvent;
+        if (
+          keyEvent.key === '/' &&
+          !keyEvent.ctrlKey &&
+          !keyEvent.metaKey &&
+          !keyEvent.altKey &&
+          event.target !== this.#el('.search-input') &&
+          !this.#el('.search-box').hidden
+        ) {
+          event.preventDefault();
+          this.#el<HTMLInputElement>('.search-input').focus();
+          return;
+        }
+        if (keyEvent.key === 'Escape' && this.#runtime?.session.active) {
           event.preventDefault();
           this.#clearInspection();
           this.#el('.canvas').focus({ preventScroll: true });
@@ -604,6 +827,9 @@ export class HierarchyElement<
     const blocked = this.loading || message !== null || !compiled || !view?.items.length;
     for (const button of this.#root.querySelectorAll<HTMLButtonElement>('.toolbar button'))
       button.disabled = blocked;
+    this.#el<HTMLInputElement>('.search-input').disabled =
+      blocked || view?.document.options?.interactive === false;
+    this.#syncSearchUI();
     this.#table();
     if (blocked) {
       const saved = this.loading && compiled && message === null ? this.viewState : null;
@@ -634,6 +860,37 @@ export class HierarchyElement<
       const canvas = this.#el('.canvas');
       this.#input = new ViewportController(canvas, this.#viewport, {
         rect: () => this.scene?.rect,
+        minimap: () => this.scene?.minimap,
+        onDisclosureClick: (x, y) => {
+          const scene = this.scene;
+          if (!scene) return false;
+          for (const target of scene.interactions) {
+            const box = target.disclosureRect;
+            if (
+              box &&
+              x >= box.x &&
+              x <= box.x + box.width &&
+              y >= box.y &&
+              y <= box.y + box.height
+            ) {
+              const id = target.sources[0]?.id;
+              if (id) {
+                this.toggleNode(id);
+                return true;
+              }
+            }
+          }
+          return false;
+        },
+        onDoubleClick: (x, y) => {
+          const scene = this.scene;
+          if (!scene) return false;
+          const hit = new SceneHitIndex(scene).hit({ x, y });
+          const id = hit?.sources[0]?.id;
+          if (!id) return false;
+          this.zoomToNode(id);
+          return true;
+        },
         enabled: () => this.#view?.document.options?.interactive !== false,
         onChange: () => this.#changedViewport()
       });
@@ -690,6 +947,8 @@ export class HierarchyElement<
       rail.scrollTop = this.viewport.scrollOffset;
     for (const selector of ['.inspect', '.zoom-in', '.zoom-out', '.reset'])
       this.#el<HTMLButtonElement>(selector).disabled = scene.interactive === false;
+    this.#el<HTMLInputElement>('.search-input').disabled = scene.interactive === false;
+    this.#syncSearchUI();
     this.#el<HTMLButtonElement>('.data').disabled = this.#ui.dataTable === false;
     const summary = this.#el('.summary');
     summary.hidden = this.#ui.summary === false;

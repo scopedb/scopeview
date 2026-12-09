@@ -60,6 +60,7 @@ export type SceneMark = (
       hatch?: boolean;
       radius?: number;
       gradient?: readonly string[];
+      opacity?: number;
     }
   | {
       kind: 'circle';
@@ -84,6 +85,7 @@ export type SceneMark = (
       contrastAgainst?: string;
       /** Preferred inks, used only when their contrast against the fill reaches 4.5:1. */
       contrastInks?: readonly string[];
+      opacity?: number;
     }
 ) & { key?: string; series?: string };
 
@@ -139,6 +141,10 @@ export interface SceneInteraction<Source = ResultRow> extends ChartInteraction<S
   crosshair?: { row: PlotRect; col: PlotRect };
   /** Visible span geometry; clipped time boundaries must not become false guides. */
   interval?: PlotRect & { startClipped?: boolean; endClipped?: boolean };
+  /** Disclosure toggle box inside a waterfall tree row. */
+  disclosureRect?: PlotRect;
+  /** Visible sibling/peer keys sharing the same symbol identity (e.g. flame function peers). */
+  peerKeys?: readonly string[];
 }
 
 /** Canonical layout in CSS pixels, consumed by browser renderers and custom hosts. */
@@ -179,6 +185,8 @@ export interface ChartScene<Source = ResultRow> extends RenderModel<Source> {
     contentHeight: number;
     rowHeight: number;
   };
+  /** Optional overview strip mapping [0, 1] across `minimap.x .. minimap.x + minimap.width`. */
+  minimap?: PlotRect;
   provenance?: DataProvenance;
   time?: {
     domain: TimeWindow;

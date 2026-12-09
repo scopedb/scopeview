@@ -52,17 +52,42 @@ export type { ScaleKind } from './families/metrics/scale.js';
 export {
   parseTraceDocument,
   compileTrace,
+  computeTraceCriticalPath,
   createTraceView,
   layoutTrace
 } from './families/trace.js';
 export type {
+  TraceStatus,
+  TraceSpanKind,
+  TracePhaseKind,
   TraceSpan,
   TraceSpanEvent,
+  TraceSpanPhase,
+  TraceMarker,
+  TraceOptions,
   TraceDocument,
+  TraceTiming,
   CompiledTrace,
   TraceView
 } from './families/trace.js';
-export { searchHierarchy } from './families/hierarchy/layout.js';
+export {
+  searchHierarchy,
+  withHierarchyHighlight
+} from './families/hierarchy/layout.js';
+export type { HierarchySearch } from './families/hierarchy/layout.js';
+export {
+  summarizeTrace,
+  summarizeProfile,
+  profileFromFolded
+} from './families/hierarchy/analysis.js';
+export type {
+  TraceServiceSummary,
+  TraceSummary,
+  ProfileHotspot,
+  ProfilePackageSummary,
+  ProfileSummary,
+  FoldedProfileOptions
+} from './families/hierarchy/analysis.js';
 export {
   parseProfileDocument,
   compileProfile,
@@ -71,6 +96,9 @@ export {
 } from './families/profile.js';
 export type {
   ProfileFrame,
+  ProfileOptions,
+  ProfileWeight,
+  ProfileSymbolStats,
   ProfileDocument,
   CompiledProfile,
   ProfileView

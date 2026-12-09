@@ -158,6 +158,22 @@
       "required": ["x", "y", "value"],
       "additionalProperties": false
     },
+    "waterfallEncoding": {
+      "type": "object",
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/field"
+        },
+        "value": {
+          "$ref": "#/$defs/field"
+        },
+        "kind": {
+          "$ref": "#/$defs/field"
+        }
+      },
+      "required": ["category", "value"],
+      "additionalProperties": false
+    },
     "spec": {
       "type": "object",
       "properties": {
@@ -171,7 +187,8 @@
             "big-number",
             "top-list",
             "treemap",
-            "heatmap"
+            "heatmap",
+            "waterfall"
           ]
         },
         "encoding": {}
@@ -225,6 +242,16 @@
             },
             "encoding": {
               "$ref": "#/$defs/heatmapEncoding"
+            }
+          }
+        },
+        {
+          "properties": {
+            "visualization": {
+              "const": "waterfall"
+            },
+            "encoding": {
+              "$ref": "#/$defs/waterfallEncoding"
             }
           }
         }
@@ -563,6 +590,17 @@
             "maxLength": 4096,
             "pattern": "^(?:[hH][tT][tT][pP][sS]?://[^\\s\"'<>\\\\\\u0000-\\u001f\\u007f]+|/(?![/\\\\\\s])[^\\s\"'<>\\\\\\u0000-\\u001f\\u007f]*)$"
           }
+        },
+        "waterfallTotals": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/nonemptyText"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "waterfallPolarity": {
+          "enum": ["higher-is-better", "lower-is-better", "neutral"]
         }
       },
       "additionalProperties": false
@@ -603,6 +641,22 @@
         },
         "showCriticalPath": {
           "type": "boolean"
+        },
+        "showSelfTime": {
+          "type": "boolean"
+        },
+        "colorBy": {
+          "enum": ["service", "status", "selfTime"]
+        },
+        "minimap": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "auto"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -623,6 +677,25 @@
         },
         "orientation": {
           "enum": ["icicle", "flame"]
+        },
+        "sort": {
+          "enum": ["input", "heavy"]
+        },
+        "mergeSiblings": {
+          "type": "boolean"
+        },
+        "colorBy": {
+          "enum": ["auto", "package", "name", "self", "diff"]
+        },
+        "minimap": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "auto"
+            }
+          ]
         }
       },
       "additionalProperties": false
@@ -829,6 +902,47 @@
       "required": ["timeNs", "name"],
       "additionalProperties": false
     },
+    "spanPhase": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "startTimeNs": {
+          "type": "string",
+          "pattern": "^-?\\d{1,40}$"
+        },
+        "endTimeNs": {
+          "type": "string",
+          "pattern": "^-?\\d{1,40}$"
+        },
+        "kind": {
+          "enum": ["queue", "connect", "tls", "send", "wait", "receive", "compute", "io"]
+        }
+      },
+      "required": ["name", "startTimeNs", "endTimeNs"],
+      "additionalProperties": false
+    },
+    "traceMarker": {
+      "type": "object",
+      "properties": {
+        "timeNs": {
+          "type": "string",
+          "pattern": "^-?\\d{1,40}$"
+        },
+        "label": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "description": {
+          "$ref": "#/$defs/text"
+        },
+        "tone": {
+          "enum": ["info", "warning", "danger"]
+        }
+      },
+      "required": ["timeNs", "label"],
+      "additionalProperties": false
+    },
     "span": {
       "allOf": [
         {
@@ -848,8 +962,14 @@
             "service": {
               "$ref": "#/$defs/text"
             },
+            "kind": {
+              "enum": ["internal", "server", "client", "producer", "consumer"]
+            },
             "status": {
               "enum": ["unset", "ok", "error"]
+            },
+            "statusMessage": {
+              "$ref": "#/$defs/text"
             },
             "events": {
               "type": "array",
@@ -858,6 +978,14 @@
               },
               "minItems": 0,
               "maxItems": 64
+            },
+            "phases": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/spanPhase"
+              },
+              "minItems": 0,
+              "maxItems": 32
             }
           },
           "required": ["startTimeNs", "endTimeNs"]
@@ -913,6 +1041,14 @@
               },
               "minItems": 0,
               "maxItems": 100000
+            },
+            "markers": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/traceMarker"
+              },
+              "minItems": 0,
+              "maxItems": 32
             },
             "coverage": {
               "enum": ["complete", "partial", "unknown"]

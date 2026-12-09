@@ -43,19 +43,20 @@ const size = (output) =>
 for (const [entry, limit] of Object.entries({
   scalar: 6.5,
   infer: 7.5,
-  interactions: 9,
+  interactions: 11,
   'chart/table': 14,
-  chart: 59,
+  chart: 61,
   'chart/axis': 50,
   'chart/scatter': 41,
   'chart/donut': 41.5,
   'chart/top-list': 41.5,
   'chart/treemap': 41,
   'chart/heatmap': 42.5,
-  svg: 54,
-  trace: 28.5,
-  flame: 27.5,
-  headless: 67
+  'chart/waterfall': 44.5,
+  svg: 61,
+  trace: 33,
+  flame: 32,
+  headless: 75
 })) {
   test(`${entry} stays within ${limit} KiB gzip as a complete consumer`, async () => {
     const output = await consumer(
@@ -155,7 +156,7 @@ test('the report entry defers chart code to one-hop dynamic imports', async () =
   }
   visit(entry.fileName);
   assert.ok(size([...initial].map((name) => chunks.get(name))) <= 2048);
-  assert.ok(entry.dynamicImports.length > 0 && entry.dynamicImports.length <= 9);
+  assert.ok(entry.dynamicImports.length > 0 && entry.dynamicImports.length <= 10);
   // Every lazy chunk must resolve in one parallel hop (at most two loading levels total).
   for (const chunk of chunks.values()) {
     if (chunk.fileName === entry.fileName) continue;
@@ -239,6 +240,6 @@ test('cross-subpath imports share ChartValidationError identity and theme/host s
   assert.equal(themeApi.resolveTheme({ mode: 'dark' }).mode, 'dark');
 });
 
-test('the shipped standalone script stays within 66 KiB gzip', async () => {
-  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 66 * 1024);
+test('the shipped standalone script stays within 74 KiB gzip', async () => {
+  assert.ok(gzipSync(await readFile(resolve('dist/scopeview.js'))).byteLength <= 74 * 1024);
 });

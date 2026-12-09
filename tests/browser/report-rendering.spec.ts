@@ -16,12 +16,22 @@ async function paintedPoints(canvas: Locator, line: boolean) {
     canvas.parentElement!.append(probe);
     const colorContext = document.createElement('canvas').getContext('2d')!;
     const palette = new Set<string>();
-    for (let index = 1; index <= 10; index++) {
-      probe.style.color = `var(--color-chart-series-${index}${line ? '-line' : ''})`;
+    const addPaint = (cssColor: string) => {
+      probe.style.color = cssColor;
       colorContext.clearRect(0, 0, 1, 1);
       colorContext.fillStyle = getComputedStyle(probe).color;
       colorContext.fillRect(0, 0, 1, 1);
       palette.add([...colorContext.getImageData(0, 0, 1, 1).data].join(','));
+    };
+    for (let index = 1; index <= 10; index++) {
+      addPaint(`var(--color-chart-series-${index}${line ? '-line' : ''})`);
+      if (!line) {
+        for (const mix of [15, 20, 24, 30]) {
+          addPaint(
+            `color-mix(in srgb, var(--color-chart-series-${index}) ${mix}%, var(--color-surface))`
+          );
+        }
+      }
     }
     probe.remove();
     const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);

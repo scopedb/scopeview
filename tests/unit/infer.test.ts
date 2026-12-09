@@ -386,7 +386,8 @@ describe('availableVisualizations and coerceChartSpec', () => {
       'bar',
       'pie',
       'top-list',
-      'treemap'
+      'treemap',
+      'waterfall'
     ]);
     const distribution: ResultSet = {
       fields: [
@@ -404,7 +405,8 @@ describe('availableVisualizations and coerceChartSpec', () => {
       'bar',
       'pie',
       'top-list',
-      'treemap'
+      'treemap',
+      'waterfall'
     ]);
     const kpi: ResultSet = { fields: [{ name: 'n', data_type: 'number' }], rows: [['1']] };
     expect(availableVisualizations(kpi)).toEqual(['big-number']);

@@ -1,11 +1,14 @@
 import type { ChartLinkGroup } from './core/link-group.js';
 import { type RangeSelectionBinding, RangeSelectionSession } from './core/range.js';
 import type { ChartInteraction, ChartScene, Position } from './core/scene.js';
-import { ViewportSession } from './core/viewport.js';
+import { ViewportSession, type ViewportState } from './core/viewport.js';
 import { ABSENCE_MISSING } from './data/absence.js';
 import type { TimeWindow } from './data/time.js';
 import { projectTimeCursorNs } from './elements/link-binding.js';
+import { searchHierarchy, type HierarchySearch } from './families/hierarchy/search.js';
 import { legendReadings } from './families/metrics/readings.js';
+import type { CompiledProfile } from './families/profile.js';
+import type { CompiledTrace } from './families/trace.js';
 import { ViewportController } from './runtime/viewport-controller.js';
 import type { ChartView } from './views/host.js';
 import {
@@ -18,9 +21,17 @@ export type { RangeSelectionBinding } from './core/range.js';
 export { projectTimeCursorNs } from './elements/link-binding.js';
 
 const active = new WeakMap<ChartView, () => void>();
-const createViewport: ViewportFactory = (canvas, rect, enabled, changed) => {
+const createViewport: ViewportFactory = (canvas, target, enabled, changed) => {
   const viewport = new ViewportSession();
-  const input = new ViewportController(canvas, viewport, { rect, enabled, onChange: changed });
+  const callbacks = typeof target === 'function' ? { rect: target } : target;
+  const input = new ViewportController(canvas, viewport, {
+    rect: callbacks.rect,
+    minimap: callbacks.minimap,
+    onDisclosureClick: callbacks.onDisclosureClick,
+    onDoubleClick: callbacks.onDoubleClick,
+    enabled,
+    onChange: changed
+  });
   return {
     get consumed() {
       return input.consumed;
@@ -29,6 +40,7 @@ const createViewport: ViewportFactory = (canvas, rect, enabled, changed) => {
       viewport.configure({ contentHeight, visibleHeight });
       return viewport.state;
     },
+    set: (state) => viewport.set(state),
     reveal: (start, end, top, bottom) => viewport.reveal(start, end, top, bottom),
     cancel: () => input.cancel(),
     dispose: () => input.dispose()
@@ -506,4 +518,56 @@ export function enableChartLinks(
   };
   host.cleanup(stop);
   return stop;
+}
+
+// Headless hierarchy (trace / flame) controls
+
+function hierarchyHost(view: ChartView, feature: string) {
+  const host = hostOf(view, 'hierarchy', feature);
+  return host.hierarchy!;
+}
+
+/** Filter and highlight matching spans or frames in O(1) index reuse. Empty string clears search. */
+export function setHierarchySearch(view: ChartView, query: string): HierarchySearch | null {
+  const host = hierarchyHost(view, 'Hierarchy search');
+  if (!query.trim()) return host.applySearch(null);
+  const compiled = host.compiled() as CompiledTrace | CompiledProfile;
+  return host.applySearch(searchHierarchy(compiled, query), (next, q) =>
+    searchHierarchy(next as CompiledTrace | CompiledProfile, q)
+  );
+}
+
+/** Current active hierarchy search state, or `null` when unfiltered. */
+export function getHierarchySearch(view: ChartView): HierarchySearch | null {
+  return hierarchyHost(view, 'Hierarchy search').getSearch();
+}
+
+/** Zoom horizontal viewport to `[node.start, node.end]`, toggle back if already zoomed, or reset on `null`. */
+export function zoomHierarchyToNode(view: ChartView, id: string | null): ViewportState | null {
+  return hierarchyHost(view, 'Hierarchy zoom').zoomToNode(id);
+}
+
+/** Toggle collapsed state of a subtree node and return the updated collapsed ID set. */
+export function toggleHierarchyCollapse(view: ChartView, id: string): ReadonlySet<string> {
+  return hierarchyHost(view, 'Hierarchy collapse').toggleCollapse(id);
+}
+
+/** Replace collapsed subtree IDs on a headless trace or flame view. */
+export function setHierarchyCollapsed(view: ChartView, ids: Iterable<string>): ReadonlySet<string> {
+  return hierarchyHost(view, 'Hierarchy collapse').collapsed(ids);
+}
+
+/** Current collapsed subtree IDs on a headless trace or flame view. */
+export function getHierarchyCollapsed(view: ChartView): ReadonlySet<string> {
+  return hierarchyHost(view, 'Hierarchy collapse').collapsed();
+}
+
+/** Read the current `[start, end, scrollOffset]` viewport of a headless trace or flame view. */
+export function getHierarchyViewport(view: ChartView): ViewportState {
+  return hierarchyHost(view, 'Hierarchy viewport').viewport();
+}
+
+/** Set the `[start, end, scrollOffset]` viewport of a headless trace or flame view. */
+export function setHierarchyViewport(view: ChartView, state: ViewportState): ViewportState {
+  return hierarchyHost(view, 'Hierarchy viewport').viewport(state);
 }

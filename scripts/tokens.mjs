@@ -188,7 +188,7 @@ export async function generateTokens({ check = false } = {}) {
       )
     ])
   ).join('\n');
-  const baseTokens = tokenSubset(compiled.css, headlessStyles + entityCode, false);
+  const baseTokens = tokenSubset(compiled.css, headlessStyles + entityCode, true);
   const baseNames = new Set([...baseTokens.matchAll(/(--[\w-]+):/g)].map((match) => match[1]));
   const metricTokens = tokenSubset(compiled.css, headlessStyles + code)
     .split('\n')

@@ -4,6 +4,20 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+## v0.4.0 (2026-12-09)
+
+### New features
+
+- Add a first-class metric cumulative bridge `waterfall` visualization (`spec.visualization: 'waterfall'`, dedicated `@scopedb/scopeview/chart/waterfall` subpath entry, lazy `/report` split chunk, `/svg` standalone export, and `/infer` support) with floating positive/negative delta bars, zero-anchored subtotal and total pillars (`spec.encoding.kind` or `options.waterfallTotals`), dashed horizontal connector bridges, collision-avoided signed step labels, `options.waterfallPolarity` (`'higher-is-better' | 'lower-is-better' | 'neutral'`), and exact running-total bridge tooltips.
+- Redesign `/trace` and `/flame` with a theme-tuned surface-tinted fill + crisp `1px` saturated border palette (`2px` corner radius and `1px` sibling frame gaps) that maintains uniform high-contrast label ink (`> 8.5:1`) across Light and Dark themes without black/white polarity flipping, plus unclipped 3-tier waterfall duration placement (`outside-right`, `outside-left`, `inside-right`) so root and right-reaching bottleneck spans always display exact durations.
+- Expand `/trace` with OpenTelemetry `spans[].kind` (`'internal' | 'server' | 'client' | 'producer' | 'consumer'`), `spans[].statusMessage`, multi-phase sub-bars (`spans[].phases` for network `connect/tls/wait/receive` or query `queue/compute/io` waterfalls), uncovered self-time vs child-wait dual-tone slices (`options.showSelfTime`), vertical reference lines (`markers` for TTFB/SLO budgets), `options.colorBy` (`'service' | 'status' | 'selfTime'`), and `summarizeTrace(compiled)` service/critical-path attribution.
+- Expand `/flame` with `options.colorBy` (`'auto' | 'package' | 'name' | 'self' | 'diff'`, grouping subsystem modules by directory/namespace prefix by default and scaling differential rose/emerald tints smoothly with inline `±%` and `%` share suffixes), Left-Heavy sibling ordering (`options.sort: 'heavy'`), sibling frame merging (`options.mergeSiblings`), cross-stack symbol aggregation (`compiled.symbols`) with hover peer outlining across parallel call stacks, `summarizeProfile(compiled)` hotspot & regression rankings, and `profileFromFolded(folded, { baselineFolded? })`.
+- Add a 64-bucket density + error overview minimap strip (`options.minimap: 'auto' | boolean`) with click/drag viewport scrubbing, double-click zoom-to-node, direct click-to-collapse on waterfall tree `▸`/`▾` disclosure chevrons, a built-in toolbar filter input with match counter/share readout and `Enter`/`Shift+Enter` navigation on `<scope-trace>` and `<scope-flame>`, structured `searchHierarchy` predicates (`service:`, `status:`, `kind:`, `critical:`, `is:`, `duration:>50ms`, `self:`, `share:>5%`, `delta:>0`, `attr.<k>:<v>`, `-` negation), and headless hierarchy controls (`setHierarchySearch`, `getHierarchySearch`, `zoomHierarchyToNode`, `toggleHierarchyCollapse`, `setHierarchyCollapsed`, `getHierarchyCollapsed`, `setHierarchyViewport`, `getHierarchyViewport`) in `@scopedb/scopeview/interactions`.
+
+### Improvements
+
+- Optimize 10,000–100,000 span/frame compilation, layout, pan/zoom, and live search via pre-parsed `BigInt` span bounds, monomorphic lazy tooltip and duration-note evaluation, streaming O(1)-memory adaptive sub-pixel horizontal LOD coalescing (prioritizing `error > matched > critical-path > widest` spans while preserving full logical keyboard/pin navigation), `WeakMap`-cached search haystacks (`< 1.5 ms` warm structured search on 20,000 nodes), O(1) `withHierarchyHighlight` index reuse (`< 15 ms` live keystroke relayout on 20,000 spans), and SVG `SceneMark` opacity parity on rectangles and text.
+
 ## v0.3.0 (2026-12-09)
 
 ### New features

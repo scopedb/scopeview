@@ -15,7 +15,8 @@ export type ChartDisplayType =
   | 'big-number'
   | 'top-list'
   | 'treemap'
-  | 'heatmap';
+  | 'heatmap'
+  | 'waterfall';
 
 /** Shaded envelope between two measures, such as a p5–p95 quantile band. */
 export interface AxisBand<F = ChartFieldRef> {
@@ -64,12 +65,20 @@ export interface HeatmapMapping {
   sampleSize?: ResultColumnId;
 }
 
+export interface WaterfallMapping {
+  kind: 'waterfall';
+  category: ResultColumnId;
+  value: ResultColumnId;
+  stepKind?: ResultColumnId;
+}
+
 export type ChartMapping =
   | AxisMapping
   | ScatterMapping
   | DistributionMapping
   | AggregateMapping
-  | HeatmapMapping;
+  | HeatmapMapping
+  | WaterfallMapping;
 
 /**
  * Resolved chart configuration for one result snapshot. Positional column IDs
@@ -115,12 +124,19 @@ export interface HeatmapEncoding<F = ChartFieldRef> {
   sampleSize?: F;
 }
 
+export interface WaterfallEncoding<F = ChartFieldRef> {
+  category: F;
+  value: F;
+  kind?: F;
+}
+
 export type ChartEncoding<F = ChartFieldRef> =
   | AxisEncoding<F>
   | ScatterEncoding<F>
   | DistributionEncoding<F>
   | AggregateEncoding<F>
-  | HeatmapEncoding<F>;
+  | HeatmapEncoding<F>
+  | WaterfallEncoding<F>;
 
 /**
  * Renderer-neutral persistence boundary. Dashboard panel metadata such as the
@@ -131,7 +147,8 @@ export type ChartSpec<F = ChartFieldRef> =
   | { visualization: 'scatter'; encoding: ScatterEncoding<F> }
   | { visualization: 'pie' | 'top-list' | 'treemap'; encoding: DistributionEncoding<F> }
   | { visualization: 'big-number'; encoding: AggregateEncoding<F> }
-  | { visualization: 'heatmap'; encoding: HeatmapEncoding<F> };
+  | { visualization: 'heatmap'; encoding: HeatmapEncoding<F> }
+  | { visualization: 'waterfall'; encoding: WaterfallEncoding<F> };
 
 /** Authoring fields may be unique names; the visualization selects their roles. */
 export type ChartSpecInput<F = ChartFieldInput> = ChartSpec<F>;
@@ -188,7 +205,18 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
   object(config, 'config', ['displayType', 'mapping', 'stack']);
   choice(
     config.displayType,
-    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap', 'heatmap'],
+    [
+      'line',
+      'area',
+      'bar',
+      'scatter',
+      'pie',
+      'big-number',
+      'top-list',
+      'treemap',
+      'heatmap',
+      'waterfall'
+    ],
     'config.displayType'
   );
   if (config.stack !== undefined && config.stack !== 'percent')
@@ -199,12 +227,13 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
     scatter: ['kind', 'x', 'y', 'size', 'color'],
     distribution: ['kind', 'category', 'value'],
     aggregate: ['kind', 'values'],
-    heatmap: ['kind', 'x', 'y', 'value', 'sampleSize']
+    heatmap: ['kind', 'x', 'y', 'value', 'sampleSize'],
+    waterfall: ['kind', 'category', 'value', 'stepKind']
   };
   object(mapping, 'config.mapping');
   const kind = choice(
     mapping.kind,
-    ['axis', 'scatter', 'distribution', 'aggregate', 'heatmap'],
+    ['axis', 'scatter', 'distribution', 'aggregate', 'heatmap', 'waterfall'],
     'config.mapping.kind'
   );
   object(mapping, 'config.mapping', roles[kind]);
@@ -252,6 +281,13 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
         y: fieldRef(dataset, mapping.y),
         value: fieldRef(dataset, mapping.value),
         sampleSize: mapping.sampleSize ? fieldRef(dataset, mapping.sampleSize) : undefined
+      };
+      break;
+    case 'waterfall':
+      encoding = {
+        category: fieldRef(dataset, mapping.category),
+        value: fieldRef(dataset, mapping.value),
+        ...(mapping.stepKind ? { kind: fieldRef(dataset, mapping.stepKind) } : {})
       };
       break;
   }
@@ -325,6 +361,16 @@ export function resolveChartSpec(dataset: ChartSpecDataset, spec: ChartSpec): Ch
         y: resolve(encoding.y),
         value: resolve(encoding.value),
         sampleSize: optional(encoding.sampleSize)
+      };
+      break;
+    }
+    case 'waterfall': {
+      const { encoding } = spec;
+      mapping = {
+        kind: 'waterfall',
+        category: resolve(encoding.category),
+        value: resolve(encoding.value),
+        stepKind: optional(encoding.kind)
       };
       break;
     }

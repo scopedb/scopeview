@@ -49,7 +49,10 @@ describe('differential profiles', () => {
     expect(compiled.baselineTotalWeight).toBeUndefined();
     expect(compiled.weights.get('a')).toEqual({ self: 2n, total: 2n, start: 0n, end: 2n });
     const view = createProfileView(compiled);
-    expect(view.byId.get('a')!.color).toMatch(/^var\(--color-chart-series-\d+\)$/);
+    expect(view.byId.get('a')!.color).toMatch(
+      /^color-mix\(in srgb, var\(--color-chart-series-\d+\) \d+%, var\(--color-surface\)\)$/
+    );
+    expect(view.byId.get('a')!.borderColor).toMatch(/--color-chart-series-\d+-line/);
     expect(row(view, 'a', 'Delta')).toBeUndefined();
     expect(view.flame).toBeUndefined();
   });
@@ -96,10 +99,10 @@ describe('differential profiles', () => {
     const view = createProfileView(compileProfile(diff()));
     expect(view.byId.get('parse')!.color).toContain('--color-chart-heatmap-div-low');
     expect(view.byId.get('query')!.color).toContain('--color-chart-heatmap-div-high');
-    expect(view.byId.get('idle')!.color).toBe('var(--color-chart-semantic-unknown)');
-    // Larger relative changes use more of the diverging end.
+    expect(view.byId.get('idle')!.color).toContain('--color-chart-semantic-unknown');
+    // Larger relative changes use more of the diverging end while preserving surface legibility.
     const share = (id: string) => Number(view.byId.get(id)!.color.match(/ (\d+)%/)![1]);
-    expect(share('new')).toBe(100);
+    expect(share('new')).toBe(44);
     expect(share('parse')).toBeGreaterThan(share('query'));
   });
 });

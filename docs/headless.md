@@ -24,7 +24,7 @@ Every path below is relative to `@scopedb/scopeview`.
 
 Start with `/chart` for metrics. Changing a vertical bar to horizontal or switching another metric layout uses the same view and import. `/report` loads layouts as needed.
 
-For bundle optimization with a fixed set of layouts, use `/chart/axis` (line, area, vertical bar), `/chart/scatter`, `/chart/donut` (`pie`), `/chart/top-list` (top lists and horizontal bars), `/chart/treemap` or `/chart/heatmap`. These narrower entries reject unsupported layouts on mount and update.
+For bundle optimization with a fixed set of layouts, use `/chart/axis` (line, area, vertical bar), `/chart/scatter`, `/chart/donut` (`pie`), `/chart/top-list` (top lists and horizontal bars), `/chart/treemap`, `/chart/heatmap` or `/chart/waterfall`. These narrower entries reject unsupported layouts on mount and update.
 
 All factories take `(host, input, options?)`. Imports can be resolved without a browser; call the factories only after a real `HTMLElement` exists.
 
@@ -139,7 +139,7 @@ disable();
 chart.dispose();
 ```
 
-The add-on enables click/Enter selection with neutral emphasis. Another source remains hoverable. Trace/profile views also gain drag pan, scrolling, Ctrl/Command-wheel zoom, `+`/`-`, `0` to reset, Shift+arrows to pan and PageUp/PageDown to scroll. `@scopedb/scopeview/interactions` also exports `enableRangeSelection(view, binding)` for headless bucket-snapped time brushing, `enableChartLinks(view, group, options)` for zero-boilerplate multi-chart cursor projection and live `onLinkedInspect` dashboard readouts, and `setHiddenSeries` / `getHiddenSeries` / `toggleSeriesVisibility` / `getSeriesSummaries` for custom host legends.
+The add-on enables click/Enter selection with neutral emphasis. Another source remains hoverable. Trace/profile views also gain drag pan, scrolling, Ctrl/Command-wheel zoom, double-click zoom-to-node, waterfall tree disclosure chevron clicks, minimap overview scrubbing, `+`/`-`, `0` to reset, Shift+arrows to pan and PageUp/PageDown to scroll. `@scopedb/scopeview/interactions` also exports `enableRangeSelection(view, binding)` for headless bucket-snapped time brushing, `enableChartLinks(view, group, options)` for zero-boilerplate multi-chart cursor projection and live `onLinkedInspect` dashboard readouts, `setHiddenSeries` / `getHiddenSeries` / `toggleSeriesVisibility` / `getSeriesSummaries` for custom host legends, and `setHierarchySearch` / `getHierarchySearch` / `zoomHierarchyToNode` / `toggleHierarchyCollapse` / `setHierarchyCollapsed` / `getHierarchyCollapsed` / `setHierarchyViewport` / `getHierarchyViewport` for headless trace and flame control.
 
 Disabling clears selection and restores the fitted report. Disposing the chart also releases the add-on. It works with ESM plot views, not scalars or the standalone script. Switching an aggregate metric view to a plot creates a new inner view; enable interactions again after that transition. The add-on supplies input behavior, not controls or panels.
 
