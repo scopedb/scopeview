@@ -2,18 +2,26 @@ import type { LinkedHighlight } from '../core/link-group.js';
 import type { ChartInteraction, ChartScene, PlotRect } from '../core/scene.js';
 import type { ViewportState } from '../core/viewport.js';
 import type { TimeWindow } from '../data/time.js';
+import type { HierarchySearch } from '../families/hierarchy/layout.js';
 import type { CompiledChart } from '../families/metrics/document.js';
 
 export interface ViewportDriver {
   readonly consumed: boolean;
   state(contentHeight: number, visibleHeight: number): ViewportState;
+  set?(state: ViewportState): void;
   reveal(start: number, end: number, top: number, bottom: number): void;
   cancel(): void;
   dispose(): void;
 }
+export interface ViewportCallbacks {
+  rect(): PlotRect | null | undefined;
+  minimap?(): PlotRect | null | undefined;
+  onDisclosureClick?(x: number, y: number): boolean;
+  onDoubleClick?(x: number, y: number): boolean;
+}
 export type ViewportFactory = (
   canvas: HTMLElement,
-  rect: () => PlotRect | null | undefined,
+  rect: (() => PlotRect | null | undefined) | ViewportCallbacks,
   enabled: () => boolean,
   changed: () => void
 ) => ViewportDriver;
@@ -21,6 +29,18 @@ export type ViewportFactory = (
 export interface InteractionOverlay {
   range?: TimeWindow | null;
   linked?: LinkedHighlight | null;
+}
+export interface HierarchyControlHost {
+  compiled(): unknown;
+  getSearch(): HierarchySearch | null;
+  applySearch(
+    result: HierarchySearch | null,
+    runner?: (compiled: unknown, query: string) => HierarchySearch
+  ): HierarchySearch | null;
+  collapsed(ids?: Iterable<string>): ReadonlySet<string>;
+  toggleCollapse(id: string): ReadonlySet<string>;
+  zoomToNode(id: string | null): ViewportState | null;
+  viewport(state?: ViewportState): ViewportState;
 }
 export interface InteractionHost {
   select(enabled: boolean): void;
@@ -38,6 +58,8 @@ export interface InteractionHost {
   hidden?(names?: Iterable<string>): ReadonlySet<string>;
   /** Metric views expose their current compiled snapshot for legend summaries. */
   chart?(): CompiledChart;
+  /** Hierarchy views expose search, collapse, zoom-to-node and viewport controls. */
+  hierarchy?: HierarchyControlHost;
 }
 /** Shared by the ESM view entries and the explicitly imported interaction module. */
 export const interactionHosts = new WeakMap<object, InteractionHost>();

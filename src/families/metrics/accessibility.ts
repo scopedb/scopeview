@@ -26,6 +26,9 @@ export function chartAriaLabel(dataset: ChartDataset, config: ChartConfig): stri
       : '';
     return `Heatmap of ${chartColumnLabel(dataset, mapping.value)} by ${chartColumnLabel(dataset, mapping.x)} and ${chartColumnLabel(dataset, mapping.y)}${sample}`;
   }
+  if (mapping.kind === 'waterfall') {
+    return `Waterfall chart of ${chartColumnLabel(dataset, mapping.value)} across ${chartColumnLabel(dataset, mapping.category)}`;
+  }
   return `Value summary for ${mapping.values.map((id) => chartColumnLabel(dataset, id)).join(', ')}`;
 }
 

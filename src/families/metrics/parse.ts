@@ -108,6 +108,10 @@ export interface ChartOptions<F = ChartFieldRef> {
   timeZone?: string;
   rowSparklines?: Record<string, SparklineInput>;
   rowLinks?: Record<string, string>;
+  /** Step category names anchored to zero as subtotal/total pillars on `waterfall` charts. */
+  waterfallTotals?: readonly string[];
+  /** Semantic color polarity for positive/negative deltas on `waterfall` charts. */
+  waterfallPolarity?: 'higher-is-better' | 'lower-is-better' | 'neutral';
   locale?: string;
 }
 
@@ -287,7 +291,18 @@ export function parseChartDocument(value: unknown): ChartDocument {
   const s = object(doc.spec, 'spec', ['visualization', 'encoding']);
   const visualization = choice(
     s.visualization,
-    ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap', 'heatmap'],
+    [
+      'line',
+      'area',
+      'bar',
+      'scatter',
+      'pie',
+      'big-number',
+      'top-list',
+      'treemap',
+      'heatmap',
+      'waterfall'
+    ],
     'spec.visualization'
   );
   const expected =
@@ -295,18 +310,21 @@ export function parseChartDocument(value: unknown): ChartDocument {
       ? 'scatter'
       : visualization === 'heatmap'
         ? 'heatmap'
-        : ['pie', 'top-list', 'treemap'].includes(visualization)
-          ? 'distribution'
-          : visualization === 'big-number'
-            ? 'aggregate'
-            : 'axis';
+        : visualization === 'waterfall'
+          ? 'waterfall'
+          : ['pie', 'top-list', 'treemap'].includes(visualization)
+            ? 'distribution'
+            : visualization === 'big-number'
+              ? 'aggregate'
+              : 'axis';
   const kind = expected;
   const roles = {
     axis: ['x', 'y', 'series', 'y2', 'bands'],
     scatter: ['x', 'y', 'size', 'color'],
     distribution: ['category', 'value'],
     aggregate: ['values'],
-    heatmap: ['x', 'y', 'value', 'sampleSize']
+    heatmap: ['x', 'y', 'value', 'sampleSize'],
+    waterfall: ['category', 'value', 'kind']
   };
   const e = object(s.encoding, 'spec.encoding', roles[kind]);
   const field = (key: string) => ref(e[key], `spec.encoding.${key}`, fields);
@@ -362,6 +380,13 @@ export function parseChartDocument(value: unknown): ChartDocument {
         ...(e.sampleSize === undefined ? {} : { sampleSize: field('sampleSize') })
       };
       break;
+    case 'waterfall':
+      encoding = {
+        category: field('category'),
+        value: field('value'),
+        ...(e.kind === undefined ? {} : { kind: field('kind') })
+      };
+      break;
   }
   const result: ChartDocument = {
     version: 1,
@@ -394,7 +419,9 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'seriesMarks',
       'compare',
       'yAxis',
-      'timeZone'
+      'timeZone',
+      'waterfallTotals',
+      'waterfallPolarity'
     ]);
     const out: ChartOptions = {};
     result.options = out;
@@ -465,6 +492,16 @@ export function parseChartDocument(value: unknown): ChartDocument {
     if (options.seriesOrder !== undefined)
       out.seriesOrder = list(options.seriesOrder, 'options.seriesOrder', 64).map((name, i) =>
         string(name, `options.seriesOrder[${i}]`)
+      );
+    if (options.waterfallTotals !== undefined)
+      out.waterfallTotals = list(options.waterfallTotals, 'options.waterfallTotals', 64).map(
+        (name, i) => string(name, `options.waterfallTotals[${i}]`, true)
+      );
+    if (options.waterfallPolarity !== undefined)
+      out.waterfallPolarity = choice(
+        options.waterfallPolarity,
+        ['higher-is-better', 'lower-is-better', 'neutral'],
+        'options.waterfallPolarity'
       );
     if (options.seriesLimit !== undefined) {
       const limit = object(options.seriesLimit, 'options.seriesLimit', ['max', 'otherLabel']);

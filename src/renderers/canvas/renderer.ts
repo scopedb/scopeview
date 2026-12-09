@@ -570,7 +570,14 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           const y = a.kind === 'point' ? Math.max(plot.y + 10, a.y - 10) : plot.y + 10;
           const t = y - halfH;
           const b = y + halfH;
-          for (const dir of [1, -1] as const) {
+          const fullW = ctx.measureText(a.label).width + 8;
+          const rightSpace = plot.x + plot.width - a.x;
+          const leftSpace = a.x - plot.x;
+          const dirs =
+            rightSpace >= fullW || rightSpace >= leftSpace
+              ? ([1, -1] as const)
+              : ([-1, 1] as const);
+          for (const dir of dirs) {
             const x = a.x + dir * 6;
             const avail = Math.min(120, dir > 0 ? plot.x + plot.width - x - 2 : x - plot.x - 2);
             if (avail < 20) continue;
@@ -880,6 +887,41 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
       if (composite) ctx.globalCompositeOperation = composite;
       ctx.fillStyle = fill;
       this.rectangle(ctx, mark);
+    } finally {
+      ctx.restore();
+    }
+  }
+  private peerOutlines(
+    ctx: CanvasRenderingContext2D,
+    peerKeys: readonly string[],
+    activeKey: string
+  ) {
+    ctx.save();
+    try {
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = this.color('var(--color-text-brand)');
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 2]);
+      for (const peerKey of peerKeys) {
+        if (peerKey === activeKey) continue;
+        for (const mark of this.targets.get(peerKey) ?? []) {
+          if (mark.kind !== 'rect' || mark.fill === 'transparent') continue;
+          if (mark.width < 3 || mark.height < 4) {
+            ctx.fillStyle = this.color('var(--color-text-brand)');
+            ctx.fillRect(mark.x, mark.y + mark.height, Math.max(2, mark.width), 2);
+            continue;
+          }
+          this.rectPath(
+            ctx,
+            mark.x + 0.75,
+            mark.y + 0.75,
+            Math.max(0, mark.width - 1.5),
+            Math.max(0, mark.height - 1.5),
+            Math.max(0, (mark.radius ?? 0) - 0.75)
+          );
+          ctx.stroke();
+        }
+      }
     } finally {
       ctx.restore();
     }
@@ -1307,8 +1349,10 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
             ctx.lineWidth = tokenSampleStroke;
             ctx.stroke();
           }
-        } else if (scene.hitMode !== 'bar')
+        } else if (scene.hitMode !== 'bar') {
+          if (value.peerKeys?.length) this.peerOutlines(ctx, value.peerKeys, value.key);
           this.targetOutline(ctx, value, this.state.inspectionPinned);
+        }
       });
       if (r && pill) {
         ctx.fillStyle = this.color('var(--color-text-primary)');

@@ -31,6 +31,7 @@ function layoutHint(document: unknown): MetricLayoutKind | null {
   if (vis === 'pie') return 'donut';
   if (vis === 'treemap') return 'treemap';
   if (vis === 'heatmap') return 'heatmap';
+  if (vis === 'waterfall') return 'waterfall';
   if (vis === 'top-list' || (vis === 'bar' && orient === 'horizontal')) return 'top-list';
   if (vis === 'big-number') return 'aggregate';
   if (vis === 'line' || vis === 'area' || vis === 'bar') return 'axis';
@@ -51,6 +52,8 @@ function loadLayout(kind: Exclude<MetricLayoutKind, 'aggregate'>): Promise<Metri
       return import('./families/metrics/layout-treemap.js').then((m) => m.layoutTreemap);
     case 'heatmap':
       return import('./families/metrics/layout-heatmap.js').then((m) => m.layoutHeatmap);
+    case 'waterfall':
+      return import('./families/metrics/layout-waterfall.js').then((m) => m.layoutWaterfall);
   }
 }
 

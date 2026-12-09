@@ -363,3 +363,65 @@ test('exports both entity families as self-contained offline embeds with safe sc
     await page.unroute('**/*');
   }
 });
+
+test('supports toolbar search, double-click zoom with minimap scrubbing, and waterfall tree disclosure clicks', async ({
+  page
+}) => {
+  // 1. Live search bar on flame graph with share readout and Escape clear
+  const searchInput = page.locator('#flame .search-input');
+  await expect(searchInput).toBeVisible();
+  await searchInput.fill('decode');
+  await expect(page.locator('#flame .search-status')).toBeVisible();
+  await expect(page.locator('#flame .search-status')).toContainText('1/1');
+  await searchInput.press('Enter');
+  await expect(page.locator('#flame .tooltip')).toContainText('decode');
+  await searchInput.press('Escape');
+  await expect(page.locator('#flame .search-status')).toBeHidden();
+
+  // 2. Double-click zoom-to-span, minimap appearance, and minimap click jump
+  const workerPoint = await point(page, '#trace', 'trace:worker-a');
+  await page.mouse.dblclick(workerPoint.x, workerPoint.y);
+  await expect
+    .poll(async () => {
+      const g = await geometry(page, '#trace');
+      return g.viewport.end - g.viewport.start;
+    })
+    .toBeLessThan(0.95);
+
+  const minimap = await page.locator('#trace').evaluate((node) => {
+    const el = node as ScopeTraceElement;
+    const m = el.scene?.minimap;
+    const bounds = node.shadowRoot!.querySelector('.canvas')!.getBoundingClientRect();
+    return m ? { x: bounds.x + m.x + m.width * 0.85, y: bounds.y + m.y + m.height / 2 } : null;
+  });
+  expect(minimap).not.toBeNull();
+  await page.mouse.click(minimap!.x, minimap!.y);
+  await expect
+    .poll(async () => (await geometry(page, '#trace')).viewport.end)
+    .toBeGreaterThan(0.75);
+
+  // 3. Waterfall tree disclosure chevron click toggles collapse directly on Canvas
+  await page.locator('#trace').evaluate((node) => {
+    const el = node as ScopeTraceElement;
+    const doc = el.document!;
+    el.document = { ...doc, options: { ...doc.options, layout: 'waterfall' } };
+  });
+  await expect(page.locator('#trace')).toHaveAttribute('data-state', 'ready');
+  const beforeCount = (await geometry(page, '#trace')).navigation;
+  expect(beforeCount).toBeGreaterThan(1);
+
+  const chevron = await page.locator('#trace').evaluate((node) => {
+    const el = node as ScopeTraceElement;
+    const target = el.scene?.interactions.find((i) => i.disclosureRect);
+    const box = target?.disclosureRect;
+    const bounds = node.shadowRoot!.querySelector('.canvas')!.getBoundingClientRect();
+    return box ? { x: bounds.x + box.x + 6, y: bounds.y + box.y + box.height / 2 } : null;
+  });
+  expect(chevron).not.toBeNull();
+  await page.mouse.click(chevron!.x, chevron!.y);
+  await expect
+    .poll(async () => (await geometry(page, '#trace')).navigation)
+    .toBeLessThan(beforeCount);
+  await page.mouse.click(chevron!.x, chevron!.y);
+  await expect.poll(async () => (await geometry(page, '#trace')).navigation).toBe(beforeCount);
+});

@@ -514,6 +514,7 @@ class SvgPainter {
       weight?: number;
       halo?: boolean;
       transform?: string;
+      opacity?: number;
     } = {}
   ): string {
     if (!text) return '';
@@ -528,6 +529,8 @@ class SvgPainter {
         'text-anchor': options.anchor && options.anchor !== 'start' ? options.anchor : undefined,
         'font-size': size !== this.theme.labelSize ? round(size) : undefined,
         'font-weight': options.weight && options.weight !== 400 ? options.weight : undefined,
+        opacity:
+          options.opacity !== undefined && options.opacity !== 1 ? options.opacity : undefined,
         ...this.paint('fill', fill),
         ...(options.halo
           ? {
@@ -590,12 +593,14 @@ class SvgPainter {
         return this.text(mark.text, mark.x, mark.y, fill, {
           anchor: mark.align === 'end' ? 'end' : mark.align === 'center' ? 'middle' : 'start',
           size: mark.fontSize ?? this.theme.labelSize,
-          weight: mark.fontWeight
+          weight: mark.fontWeight,
+          opacity: mark.opacity
         });
       }
     }
   }
   private rect(mark: Extract<SceneMark, { kind: 'rect' }>): string {
+    const opacity = mark.opacity !== undefined && mark.opacity !== 1 ? mark.opacity : undefined;
     const extended =
       !!mark.gradient?.length || !!mark.hatch || !!mark.stroke || (mark.radius ?? 0) > 0;
     if (!extended) {
@@ -611,7 +616,7 @@ class SvgPainter {
         height = Math.round(mark.y + mark.height) - y;
       }
       if (!(width > 0 && height > 0)) return '';
-      return element('rect', { x, y, width, height, ...this.paint('fill', mark.fill) });
+      return element('rect', { x, y, width, height, opacity, ...this.paint('fill', mark.fill) });
     }
     if (!(mark.width > 0 && mark.height > 0)) return '';
     const radius = Math.max(0, Math.min(mark.radius ?? 0, mark.width / 2, mark.height / 2));
@@ -642,7 +647,7 @@ class SvgPainter {
         'stroke-dasharray': mark.dash?.length ? mark.dash.join(' ') : undefined
       });
     }
-    return out;
+    return opacity !== undefined && out ? element('g', { opacity }, out) : out;
   }
 }
 
@@ -802,7 +807,12 @@ function annotationLayer(painter: SvgPainter, scene: ChartScene<unknown>): strin
     const y = annotation.kind === 'point' ? Math.max(plot.y + 10, annotation.y - 10) : plot.y + 10;
     const top = y - half,
       bottom = y + half;
-    for (const direction of [1, -1] as const) {
+    const fullW = painter.measure(annotation.label) + 8;
+    const rightSpace = plot.x + plot.width - annotation.x;
+    const leftSpace = annotation.x - plot.x;
+    const dirs =
+      rightSpace >= fullW || rightSpace >= leftSpace ? ([1, -1] as const) : ([-1, 1] as const);
+    for (const direction of dirs) {
       const x = annotation.x + direction * 6;
       const available = Math.min(120, direction > 0 ? plot.x + plot.width - x - 2 : x - plot.x - 2);
       if (available < 20) continue;

@@ -327,7 +327,7 @@ export function buildSeriesInfo(
 ): SeriesInfo[] {
   if (mapping.kind === 'axis')
     return buildAxisSeriesInfo(dataset, mapping, colorOverrides, strategy);
-  if (mapping.kind === 'heatmap') {
+  if (mapping.kind === 'heatmap' || mapping.kind === 'waterfall') {
     if (!dataset.rows.length) return [];
     const column = chartColumn(dataset, mapping.value)!;
     let sum = 0;

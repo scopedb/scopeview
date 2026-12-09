@@ -112,6 +112,7 @@ For every family, `scope-select` describes the persistent selection (labeled `Pi
 | `scope-visibility-change`       | Metric hidden-series names                                                                           |
 | `scope-viewport-change`         | Trace/profile `{ start, end, scrollOffset }`                                                         |
 | `scope-collapse-change`         | Trace/profile `{ collapsed }`                                                                        |
+| `scope-search-change`           | Trace/profile `{ query, matchedCount, totalCount, matchedShare? }`                                   |
 
 Metric inspection uses `rows` and `rowIndices`, with time/provenance where available. On `top-list` charts with `options.rowLinks`, activating a linked row via click or Enter/Space dispatches a cancelable `scope-navigate` event before navigating (`event.preventDefault()` hands routing to the host application). Trace/profile inspection uses typed `sources`. Dismissal sends a null key and empty sources. `scope-ready` is not a one-time mount event; use `{ once: true }` for an initial action.
 
@@ -137,6 +138,6 @@ Read `controls`, render a button per `action`, and call `performAction(action)` 
 
 ## Hierarchy navigation
 
-Trace and profile components add `viewport`, `collapsed`, `toggleNode(id)`, `focusNode(id, { pin? })` and `resetViewport()`. Call focus/viewport actions after the chart is ready and measured. The viewport stores normalized horizontal fractions and CSS-pixel vertical scroll. Collapsing hides descendants without changing source weights or durations.
+Trace and profile components add `viewport`, `collapsed`, `toggleNode(id)`, `focusNode(id, { pin? })`, `zoomToNode(id | null)`, `resetViewport()`, `searchQuery`, `searchResult`, `search(query)`, `nextMatch()`, and `previousMatch()`. Call focus/viewport actions after the chart is ready and measured. The viewport stores normalized horizontal fractions and CSS-pixel vertical scroll. Collapsing hides descendants without changing source weights or durations.
 
 For persistence, linked charts and controlled metric time ranges, see [view state and coordination](view-state.md).

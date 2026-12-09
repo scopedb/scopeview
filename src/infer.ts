@@ -461,6 +461,7 @@ const VISUALIZATIONS: readonly ChartDisplayType[] = [
   'top-list',
   'treemap',
   'heatmap',
+  'waterfall',
   'big-number'
 ];
 
@@ -518,6 +519,10 @@ function previousColumns(dataset: ChartDataset, previous: ChartSpec | null | und
       push(dimensions, previous.encoding.y);
       push(measures, previous.encoding.value);
       sampleSize = resolve(previous.encoding.sampleSize);
+      break;
+    case 'waterfall':
+      push(dimensions, previous.encoding.category);
+      push(measures, previous.encoding.value);
       break;
   }
   return { dimensions, measures, series, size, sampleSize };
@@ -599,6 +604,19 @@ function* coerceCandidates(
         for (const value of measures.slice(0, limit))
           yield { displayType: visualization, mapping: { kind: 'distribution', category, value } };
       return;
+    case 'waterfall': {
+      const stepCols = ordered(
+        previous.dimensions,
+        categorical,
+        temporal,
+        restCategorical,
+        restTemporal
+      ).slice(0, limit);
+      for (const category of stepCols)
+        for (const value of measures.slice(0, limit))
+          yield { displayType: 'waterfall', mapping: { kind: 'waterfall', category, value } };
+      return;
+    }
     case 'heatmap': {
       const dimensions = categories.slice(0, limit);
       for (const value of measures.slice(0, limit))

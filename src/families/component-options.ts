@@ -29,6 +29,7 @@ export interface MetricComponentOptions extends ComponentOptions {
 export interface EntityComponentOptions extends ComponentOptions {
   summary?: boolean;
   inspector?: boolean;
+  search?: boolean;
 }
 export const metricActions = ['inspect', 'toggle-data', 'show-all'] as const;
 export const hierarchyActions = [
@@ -50,7 +51,7 @@ export function parseComponentOptions(value: unknown, family: 'metric' | 'hierar
     'dataTable',
     'dismissOnOutside',
     'toolbar',
-    ...(family === 'metric' ? ['legend'] : ['summary', 'inspector'])
+    ...(family === 'metric' ? ['legend'] : ['summary', 'inspector', 'search'])
   ]);
   const result: MetricComponentOptions & EntityComponentOptions = {};
   for (const key of [
@@ -59,7 +60,8 @@ export function parseComponentOptions(value: unknown, family: 'metric' | 'hierar
     'dataTable',
     'dismissOnOutside',
     'summary',
-    'inspector'
+    'inspector',
+    'search'
   ] as const)
     if (input[key] !== undefined) result[key] = boolean(input[key], `ui.${key}`);
   if (input.axes !== undefined)

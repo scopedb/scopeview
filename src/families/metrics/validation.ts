@@ -176,6 +176,27 @@ export function validateMapping(
       }
       return { valid: true };
     }
+    case 'waterfall': {
+      const dimensions = [...classified.categorical, ...classified.temporal];
+      if (!includesColumn(dimensions, mapping.category)) {
+        return { valid: false, error: 'Waterfall steps must use a categorical or date column.' };
+      }
+      if (!includesColumn(classified.numeric, mapping.value)) {
+        return { valid: false, error: 'Waterfall value must use a numeric column.' };
+      }
+      if (mapping.stepKind) {
+        if (!includesColumn(classified.categorical, mapping.stepKind)) {
+          return { valid: false, error: 'Waterfall step kind must use a categorical column.' };
+        }
+        if (mapping.stepKind === mapping.category) {
+          return {
+            valid: false,
+            error: 'Waterfall step kind must use a different column from category.'
+          };
+        }
+      }
+      return { valid: true };
+    }
   }
 }
 
@@ -389,6 +410,12 @@ export function validateChartConfig(
           };
         }
       }
+    }
+    return { valid: true };
+  }
+  if (config.displayType === 'waterfall') {
+    if (config.mapping.kind !== 'waterfall') {
+      return { valid: false, error: 'Waterfall charts require category and value mappings.' };
     }
     return { valid: true };
   }

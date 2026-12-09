@@ -28,6 +28,7 @@ export type {
   HierarchyInspectionDetail,
   HierarchyReadyDetail,
   HierarchyCollapseChangeDetail,
+  HierarchySearchChangeDetail,
   HierarchyEventDetails,
   HierarchyEventMap
 } from './elements/hierarchy-element.js';

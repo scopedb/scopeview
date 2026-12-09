@@ -34,6 +34,7 @@ Pass these settings to a Web Component's `configure(ui)` method. They are not do
 | `legend`           | Metrics only; boolean or `{ columns: [...] }`; default automatic | Controls the component legend. See [legends](#legends).                                                                                                      |
 | `summary`          | Trace/profile only; boolean; default `true`                      | Shows node counts, trace coverage and relationship-warning counts when applicable.                                                                           |
 | `inspector`        | Trace/profile only; boolean; default `true`                      | Shows pinned entity details below the controls. `false` preserves selection events.                                                                          |
+| `search`           | Trace/profile only; boolean; default `true`                      | Shows the built-in toolbar filter input, match counter/share badge and previous/next match controls when interactive.                                        |
 
 ### Toolbar configuration
 
@@ -78,6 +79,8 @@ These fields belong to metric documents, in addition to the shared options.
 | `annotations`   | An array of up to 500 time-series event markers; default none                 | Draws vertical lines (`kind: 'line'`, default) or point markers (`kind: 'point'`) on temporal axis charts with short collision-avoided labels and hover explanations (`description`).                       |
 | `rowSparklines` | A record from category name to a `SparklineSpec` (`{ values, color?, label?, endpointDot? }`) or shorthand array of up to 500 numeric strings or `null`; default none | Renders an inline mini trend line beside each matching `top-list` row using the shared sparkline component (`-line` series identity color by default, `null` gap breaks, dashed empty baseline, optional `endpointDot`, and tooltip trend summary). Omitted automatically on narrow (< 280px) or sparkline views. |
 | `rowLinks`      | A record from category name to a validated `http(s)://` URL or site-relative `/...` path; default none | Marks matching `top-list` rows with a `↗` indicator and activates navigation on click or Enter/Space (interceptable via headless `onNavigate` or cancelable `scope-navigate`). |
+| `waterfallTotals` | Optional array of up to 64 step category names; `waterfall` charts | Anchors matching step rows to zero as subtotal/total pillars without requiring a separate `spec.encoding.kind` column. |
+| `waterfallPolarity` | `'higher-is-better'`, `'lower-is-better'` or `'neutral'`; default `'higher-is-better'` | Controls semantic step colors on `waterfall` charts (for example, `'lower-is-better'` colors cost/latency reductions green and increases warm coral). |
 
 ### Annotations
 
@@ -154,9 +157,15 @@ These fields belong to trace/profile documents, in addition to the shared option
 
 | Option             | Accepted values and default                          | Behavior                                                                                                                                          |
 | ------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rowHeight`        | A finite number from 18 to 64 CSS pixels; default 24 | Preferred hierarchy row height. Fitted headless reports may compress rows to show every depth; navigation-enabled views use the preferred height. |
-| `layout`           | Trace only; `'lanes'` or `'waterfall'`; default `'lanes'` | `'lanes'` packs non-overlapping spans horizontally by tree depth; `'waterfall'` renders a classic parent-child DFS row per span with a left tree column. |
+| `rowHeight`        | A finite number from 18 to 64 CSS pixels; default 24 | Preferred hierarchy row height. Fitted depth-packed reports may compress rows; waterfall rows always preserve readable height and virtualize.     |
+| `minimap`          | `'auto'`, `true` or `false`; default `'auto'`        | Displays a 64-bucket density + error overview strip above the plot (automatically when horizontally zoomed in, always when `true`, hidden when `false`). |
+| `layout`           | Trace only; `'lanes'` or `'waterfall'`; default `'lanes'` | `'lanes'` packs non-overlapping spans horizontally by tree depth; `'waterfall'` renders a parent-child DFS row per span with a left tree column, service badges and clickable disclosure chevrons. |
 | `showCriticalPath` | Trace only; boolean; default `true` in `'waterfall'` | Highlights spans on the `bigint` latency-determining critical path and adds a `Critical path` inspection row.                                     |
+| `showSelfTime`     | Trace only; boolean; default `true` in `'waterfall'` | Distinguishes active uncovered self-time execution slices from child-wait regions inside parent span bars.                                        |
+| `colorBy` (trace)  | `'service'`, `'status'` or `'selfTime'`; default `'service'` | Colors trace spans by service identity (with error override), semantic status, or uncovered self-time hotspot intensity.                          |
 | `orientation`      | Profile only; `'icicle'` or `'flame'`; default `'icicle'` | `'icicle'` places root frames at the top growing downward; `'flame'` places root frames at the bottom growing upward.                             |
+| `sort`             | Profile only; `'input'` or `'heavy'`; default `'input'` | `'heavy'` orders sibling frames descending by inclusive weight (Left-Heavy layout).                                                               |
+| `mergeSiblings`    | Profile only; boolean; default `false`               | Merges sibling frames under the same parent sharing `(name, file, line)` before layout.                                                           |
+| `colorBy` (profile)| `'auto'`, `'package'`, `'name'`, `'self'` or `'diff'`; default `'auto'` | `'auto'` uses `'diff'` when baseline weights exist and module/directory `'package'` grouping otherwise; `'self'` highlights CPU/memory self-weight hotspots. |
 
 Use [trace documents](data.md#trace-documents) and [profile documents](data.md#profile-documents) for their source schemas. Persistence, linked views and controlled ranges are described in [view state and coordination](view-state.md).
