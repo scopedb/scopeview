@@ -9,10 +9,13 @@ import {
   fail,
   visibleSources,
   ratio,
+  attributes,
   formatInteger,
   formatNanoseconds,
+  ENTITY_LIMITS,
   type Entity,
   type EntityDocument,
+  type EntityOptions,
   type Hierarchy,
   type HierarchyIssue
 } from './hierarchy/model.js';
@@ -26,14 +29,29 @@ import {
 import type { ChartScene, MeasureText, InspectionRow } from '../core/scene.js';
 import type { ViewportState } from '../core/viewport.js';
 
+type TraceStatus = 'unset' | 'ok' | 'error';
+export interface TraceSpanEvent {
+  readonly timeNs: string;
+  readonly name: string;
+  readonly status?: TraceStatus;
+  readonly attributes?: Readonly<Record<string, string | number | boolean | null>>;
+}
 export interface TraceSpan extends Entity {
   readonly startTimeNs: string;
   readonly endTimeNs: string;
   readonly service?: string;
-  readonly status?: 'unset' | 'ok' | 'error';
+  readonly status?: TraceStatus;
+  readonly events?: readonly TraceSpanEvent[];
+}
+export interface TraceOptions extends EntityOptions {
+  /** `lanes` (default) packs parallel intervals; `waterfall` gives each span its own DFS row. */
+  layout?: 'lanes' | 'waterfall';
+  /** Defaults to true in `waterfall` and false in `lanes`. */
+  showCriticalPath?: boolean;
 }
 export interface TraceDocument extends EntityDocument {
   kind: 'trace';
+  options?: TraceOptions;
   spans: TraceSpan[];
   coverage?: 'complete' | 'partial' | 'unknown';
 }
@@ -53,9 +71,31 @@ export interface CompiledTrace {
   endTimeNs: bigint;
   durationNs: bigint;
   issues: readonly HierarchyIssue[];
+  criticalPath: ReadonlySet<string>;
 }
 export type TraceView = HierarchyView<TraceSpan>;
 
+function status(value: unknown, path: string): TraceStatus {
+  if (typeof value !== 'string' || !['unset', 'ok', 'error'].includes(value))
+    fail(path, 'Expected unset, ok or error.');
+  return value as TraceStatus;
+}
+function spanEvents(value: unknown, path: string): TraceSpanEvent[] {
+  if (!Array.isArray(value) || value.length > ENTITY_LIMITS.events)
+    fail(path, `Expected at most ${ENTITY_LIMITS.events} events.`);
+  return value.map((value, i) => {
+    const at = `${path}[${i}]`,
+      input = object(value, at, ['timeNs', 'name', 'status', 'attributes']);
+    return {
+      timeNs: integer(input.timeNs, `${at}.timeNs`, true),
+      name: text(input.name, `${at}.name`, true),
+      ...(input.status !== undefined ? { status: status(input.status, `${at}.status`) } : {}),
+      ...(input.attributes !== undefined
+        ? { attributes: attributes(input.attributes, `${at}.attributes`) }
+        : {})
+    };
+  });
+}
 export function parseTraceDocument(value: unknown): TraceDocument {
   const input = object(value, 'document', [
     'version',
@@ -71,21 +111,27 @@ export function parseTraceDocument(value: unknown): TraceDocument {
     const path = `spans[${i}]`,
       input = object(value, path);
     const source: TraceSpan = {
-      ...entity(value, path, ['startTimeNs', 'endTimeNs', 'service', 'status']),
+      ...entity(value, path, ['startTimeNs', 'endTimeNs', 'service', 'status', 'events']),
       startTimeNs: integer(input.startTimeNs, `${path}.startTimeNs`, true),
       endTimeNs: integer(input.endTimeNs, `${path}.endTimeNs`, true),
       ...(input.service !== undefined ? { service: text(input.service, `${path}.service`) } : {})
     };
     if (BigInt(source.endTimeNs) < BigInt(source.startTimeNs))
       fail(`${path}.endTimeNs`, 'Must be at or after startTimeNs.');
-    if (input.status !== undefined) {
-      if (typeof input.status !== 'string' || !['unset', 'ok', 'error'].includes(input.status))
-        fail(`${path}.status`, 'Expected unset, ok or error.');
-      return { ...source, status: input.status as TraceSpan['status'] };
-    }
-    return source;
+    return {
+      ...source,
+      ...(input.status !== undefined ? { status: status(input.status, `${path}.status`) } : {}),
+      ...(input.events !== undefined ? { events: spanEvents(input.events, `${path}.events`) } : {})
+    };
   });
-  const result: TraceDocument = { ...documentHeader(input), kind: 'trace', spans };
+  const result: TraceDocument = {
+    ...documentHeader(input, {
+      layout: ['lanes', 'waterfall'],
+      showCriticalPath: [true, false]
+    }),
+    kind: 'trace',
+    spans
+  };
   if (input.coverage !== undefined) {
     if (
       typeof input.coverage !== 'string' ||
@@ -150,8 +196,40 @@ export function compileTrace(input: unknown): CompiledTrace {
     startTimeNs,
     endTimeNs,
     durationNs: endTimeNs - startTimeNs,
-    issues
+    issues,
+    criticalPath: computeTraceCriticalPath(tree, timings)
   };
+}
+/**
+ * Walk backward from the latest-ending root: the last-finishing child active before the
+ * current point determines parent completion; gaps between chosen children are parent self time.
+ */
+export function computeTraceCriticalPath(
+  tree: Hierarchy<TraceSpan>,
+  timings: ReadonlyMap<string, TraceTiming>
+): ReadonlySet<string> {
+  const result = new Set<string>(),
+    end = (source: TraceSpan) => timings.get(source.id)!.end;
+  const root = tree.roots.reduce<TraceSpan | undefined>(
+    (best, source) => (!best || end(source) > end(best) ? source : best),
+    undefined
+  );
+  const stack = root ? [{ source: root, until: end(root) }] : [];
+  while (stack.length) {
+    const { source, until } = stack.pop()!;
+    result.add(source.id);
+    let point = until;
+    const children = [...(tree.children.get(source.id) ?? [])].sort((a, b) =>
+      end(a) > end(b) ? -1 : end(a) < end(b) ? 1 : 0
+    );
+    for (const child of children) {
+      const timing = timings.get(child.id)!;
+      if (timing.start >= point) continue;
+      stack.push({ source: child, until: timing.end < point ? timing.end : point });
+      point = timing.start;
+    }
+  }
+  return result;
 }
 
 class Heap<T> {
@@ -190,18 +268,26 @@ class Heap<T> {
 /** Pack parallel intervals in independent lanes within each depth; never add sibling durations. */
 export function createTraceView(
   compiled: CompiledTrace,
-  collapsed: ReadonlySet<string> = new Set()
+  collapsed: ReadonlySet<string> = new Set(),
+  highlighted?: ReadonlySet<string> | null
 ): TraceView {
   const sources = visibleSources(compiled.hierarchy, collapsed),
     levels = new Map<number, TraceSpan[]>(),
-    rows = new Map<string, number>();
-  for (const source of sources) {
-    const depth = compiled.hierarchy.depth.get(source.id)!,
-      values = levels.get(depth) ?? [];
-    values.push(source);
-    levels.set(depth, values);
-  }
-  let rowCount = 0;
+    rows = new Map<string, number>(),
+    options = compiled.document.options,
+    waterfall = options?.layout === 'waterfall',
+    critical = options?.showCriticalPath ?? waterfall,
+    dim = !!highlighted?.size;
+  // Waterfall: one row per visible span in DFS pre-order; lanes pack each depth.
+  if (waterfall) for (const [row, source] of sources.entries()) rows.set(source.id, row);
+  else
+    for (const source of sources) {
+      const depth = compiled.hierarchy.depth.get(source.id)!,
+        values = levels.get(depth) ?? [];
+      values.push(source);
+      levels.set(depth, values);
+    }
+  let rowCount = waterfall ? sources.length : 0;
   for (const [, values] of [...levels].sort(([a], [b]) => a - b)) {
     values.sort((a, b) =>
       compiled.timings.get(a.id)!.start < compiled.timings.get(b.id)!.start
@@ -230,15 +316,18 @@ export function createTraceView(
     values.push(issue);
     issuesById.set(issue.id, values);
   }
-  const locale = compiled.document.options?.locale;
+  const locale = options?.locale;
   const items: HierarchyItem<TraceSpan>[] = sources.map((source) => {
     const timing = compiled.timings.get(source.id)!,
-      color =
-        source.status === 'error'
-          ? 'var(--color-chart-semantic-error)'
-          : entityColor(source.service ?? source.name);
+      error = source.status === 'error',
+      color = error
+        ? 'var(--color-chart-semantic-error)'
+        : entityColor(source.service ?? source.name),
+      onPath = critical && compiled.criticalPath.has(source.id),
+      events = source.events ?? [];
     const sourceIssues = issuesById.get(source.id) ?? [];
     const annotations: InspectionRow[] = [
+      ...(onPath ? [{ label: 'Critical path', value: 'Yes' }] : []),
       ...(source.status
         ? [
             {
@@ -260,14 +349,56 @@ export function createTraceView(
                 .join('; ')
             }
           ]
+        : []),
+      ...(events.length
+        ? [
+            {
+              label: 'Events',
+              value: formatInteger(BigInt(events.length), locale),
+              format: 'number' as const
+            },
+            ...events.map((event) => ({
+              label: event.name,
+              value: event.timeNs,
+              format: 'code' as const,
+              ...(event.status === 'error' ? { tone: 'danger' as const } : {})
+            }))
+          ]
         : [])
     ];
+    const at = (value: bigint) => ratio(value - compiled.startTimeNs, compiled.durationNs);
     return {
       id: source.id,
-      start: ratio(timing.start - compiled.startTimeNs, compiled.durationNs),
-      end: ratio(timing.end - compiled.startTimeNs, compiled.durationNs),
+      start: at(timing.start),
+      end: at(timing.end),
       row: rows.get(source.id)!,
       color,
+      ...(waterfall
+        ? {
+            depth: compiled.hierarchy.depth.get(source.id)!,
+            label: source.service ? `${source.service} · ${source.name}` : source.name,
+            parent: !!compiled.hierarchy.children.get(source.id)?.length,
+            note: formatNanoseconds(timing.duration, 1n, locale)
+          }
+        : {}),
+      ...(onPath
+        ? {
+            accent: error ? 'var(--color-chart-semantic-error-line)' : 'var(--color-text-brand)'
+          }
+        : {}),
+      ...(events.length
+        ? {
+            events: events.map((event) => ({
+              at: at(BigInt(event.timeNs)),
+              fill:
+                event.status === 'error'
+                  ? 'var(--color-chart-semantic-error-line)'
+                  : 'var(--color-surface)',
+              stroke: 'var(--color-text-primary)'
+            }))
+          }
+        : {}),
+      ...(dim && !highlighted!.has(source.id) ? { dimmed: true } : {}),
       interaction: {
         key: `trace:${source.id}`,
         sources: [source],
@@ -311,7 +442,8 @@ export function createTraceView(
     issues: compiled.issues,
     domainSize: compiled.durationNs,
     formatValue: (value, resolution) => formatNanoseconds(value, resolution, locale),
-    axisTitle: 'Elapsed time from earliest supplied span'
+    axisTitle: 'Elapsed time from earliest supplied span',
+    ...(waterfall ? { tree: true } : {})
   });
 }
 export function layoutTrace(

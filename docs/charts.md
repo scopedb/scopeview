@@ -22,10 +22,11 @@ Open the [examples gallery](examples.md#live-gallery) to try charts and copy the
 | <ChartThumb family="ranked" /> | [Top list](/examples.html?family=ranked#live-gallery) | Rows in supplied rank order | `top-list` | `/chart/top-list` |
 | <ChartThumb family="treemap" /> | [Treemap](/examples.html?family=treemap#live-gallery) | Non-negative weights as proportional cells | `treemap` | `/chart/treemap` |
 | <ChartThumb family="heatmap" /> | [Heatmap](/examples.html?family=heatmap#live-gallery) | 2D category matrix with sequential/diverging color scale | `heatmap` | `/chart/heatmap` |
+| <ChartThumb family="ranked" /> | Multi-column table | Multi-measure entity rows with bars, trends and sorting | `table` | `/chart/table` |
 | <ChartThumb family="value" /> | [Value](/examples.html?family=value#live-gallery) | One-row aggregate quantities | `big-number` | `/scalar` for direct values; `/chart` for documents |
 
 ::: info Subpath imports
-Paths are relative to `@scopedb/scopeview`. Horizontal category bars also use `/chart/top-list`. `/report` chooses and loads a layout when the type is not known ahead of time.
+Paths are relative to `@scopedb/scopeview`. Horizontal category bars also use `/chart/top-list`. `/report` chooses and loads a layout when the type is not known ahead of time. Use `/infer` to normalize database query results and infer a `ChartSpec`, or `/svg` to render standalone SVG without a browser DOM.
 :::
 
 ## Traces and profiles

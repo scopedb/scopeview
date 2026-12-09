@@ -7,15 +7,15 @@ import {
   semanticPaint,
   semanticSortRank
 } from '../../theme/colors.js';
-import { type ChartDataset, type ChartColumn, chartColumn, chartValue } from './dataset.js';
-import { type ChartMapping, fieldRef } from './spec.js';
+import { type ChartColumn, type ChartDataset, chartColumn, chartValue } from './dataset.js';
 import {
-  prepareAxisData,
   groupSeriesName,
-  prepareScatterData,
+  prepareAggregateValues,
+  prepareAxisData,
   prepareDistributionData,
-  prepareAggregateValues
+  prepareScatterData
 } from './prepared.js';
+import { type ChartMapping, fieldRef } from './spec.js';
 
 /** Color identity includes derived column semantics, independently of document serialization. */
 function colorField(dataset: ChartDataset, id: ChartColumn['id']) {
@@ -374,4 +374,60 @@ export function buildSeriesInfo(
       )
     )
   );
+}
+
+export interface SeriesArrangement {
+  order?: readonly string[];
+  limit?: { max: number; otherLabel?: string };
+}
+
+/**
+ * Apply an explicit series order, then keep the `max` largest grouped series by absolute
+ * total and fold the rest into a residual series pinned last. Kept series are recolored
+ * among themselves so folding never leaves visible palette collisions.
+ */
+export function arrangeAxisSeries(
+  dataset: ChartDataset,
+  mapping: ChartMapping,
+  series: SeriesInfo[],
+  { order = [], limit }: SeriesArrangement,
+  colorOverrides?: ReadonlyMap<string, string>,
+  strategy: ChartColorStrategy = 'auto'
+): { series: SeriesInfo[]; folded?: { names: ReadonlySet<string>; label: string } } {
+  const ranks = new Map<string, number>();
+  for (const name of order) if (!ranks.has(name)) ranks.set(name, ranks.size);
+  const rank = (item: SeriesInfo) => ranks.get(item.name) ?? ranks.size;
+  const arrange = (items: SeriesInfo[]) =>
+    items
+      .map((item, index) => ({ item, index }))
+      .sort((a, b) => rank(a.item) - rank(b.item) || a.index - b.index)
+      .map(({ item }) => item);
+  if (!limit || mapping.kind !== 'axis' || !mapping.groupBy || series.length <= limit.max)
+    return { series: arrange(series) };
+  const label = limit.otherLabel ?? 'Other';
+  const magnitude = new Map<string, number>();
+  for (const row of prepareAxisData(dataset, mapping).rows)
+    magnitude.set(row.series, (magnitude.get(row.series) ?? 0) + Math.abs(row.y));
+  const size = (item: SeriesInfo) => magnitude.get(item.name) ?? 0;
+  const kept = new Set(
+    series
+      .filter((item) => item.name !== label)
+      .sort((a, b) => rank(a) - rank(b) || size(b) - size(a))
+      .slice(0, limit.max)
+      .map((item) => item.name)
+  );
+  const sums = new Map<string, number>();
+  let other = 0;
+  for (const item of series)
+    if (kept.has(item.name)) sums.set(item.name, item.sum);
+    else other += item.sum;
+  sums.set(label, other);
+  const overrides = new Map(colorOverrides);
+  if (!overrides.has(label)) overrides.set(label, 'var(--color-chart-semantic-unknown)');
+  const recolored = seriesContext(dataset, mapping, overrides, strategy).fromSums(sums);
+  const residual = recolored.find((item) => item.name === label)!;
+  return {
+    series: [...arrange(recolored.filter((item) => item !== residual)), residual],
+    folded: { names: new Set(series.flatMap((s) => (kept.has(s.name) ? [] : [s.name]))), label }
+  };
 }

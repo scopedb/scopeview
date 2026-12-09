@@ -1,7 +1,7 @@
 import type { CompiledChart } from './document.js';
 import { sparseTicks } from '../../core/axes.js';
 import { layoutAxisLabels, layoutDataLabels, type DataLabel } from '../../core/labels.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import type {
   AxisMode,
   ChartInteraction,

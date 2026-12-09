@@ -140,7 +140,7 @@ export function formatQuantity(
   if (raw === null) return ABSENCE_NULL;
   const loc = normalizedLocale(locale);
   const trimmed = raw.trim();
-  if (!display) {
+  if (!display || display.divisor === undefined) {
     if (!trimmed) return '0';
     if (/^[+-]?\d+$/.test(trimmed)) return formatInteger(BigInt(trimmed), loc);
     if (/^0(?:x[\da-f]+|o[0-7]+|b[01]+)$/i.test(trimmed))

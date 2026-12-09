@@ -1,7 +1,8 @@
 import type { CompiledChart } from './document.js';
 import type { ChartScene, SceneInteraction } from '../../core/scene.js';
 import { ABSENCE_NULL } from '../../data/absence.js';
-import { formatQuantity, formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
+import { formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import { chartColumn } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
 import type { ResultRow } from '../../data/result.js';

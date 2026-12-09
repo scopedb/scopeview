@@ -2,12 +2,16 @@ import { ChartSession } from '../core/session.js';
 import type { ChartInteraction, ChartScene } from '../core/scene.js';
 import { RuntimeLifecycle } from './lifecycle.js';
 import type { ReadingOptions } from './types.js';
+import type { LinkedHighlight } from '../core/link-group.js';
+import type { TimeWindow } from '../data/time.js';
 
 /** Report lifecycle and transient reading. Range, links and viewport controllers stay optional. */
 export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
   protected declare readonly options: ReadingOptions<Source>;
   readonly session = new ChartSession<Source>('compare');
   selectable = false;
+  /** Optional controllers project range and linked-cursor overlays without owning layout. */
+  readonly overlay: { range?: TimeWindow | null; linked?: LinkedHighlight | null } = {};
 
   constructor(canvas: HTMLElement, decoration: HTMLElement, options: ReadingOptions<Source>) {
     super(
@@ -46,7 +50,9 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
         inspectionPinned: this.session.pinned,
         inspectionSeries: this.session.series,
         selectedKey: this.session.selected?.key ?? null,
-        range: null
+        linkedInspectionKey: this.overlay.linked?.inspectionKey,
+        linkedCursor: this.overlay.linked?.cursor,
+        range: this.overlay.range ?? null
       },
       style,
       deferPixels

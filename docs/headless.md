@@ -10,14 +10,17 @@ A headless view owns a chart inside your element. It includes Canvas drawing, re
 
 Every path below is relative to `@scopedb/scopeview`.
 
-| Entry       | Export                | Accepted input                                                      |
-| ----------- | --------------------- | ------------------------------------------------------------------- |
-| `/chart`    | `createChart`         | Default metric entry: every layout, including HTML aggregate values |
-| `/trace`    | `createTrace`         | Trace documents                                                     |
-| `/flame`    | `createFlame`         | Profile documents                                                   |
-| `/headless` | `createVisualization` | Any document family, synchronously                                  |
-| `/report`   | `createReport`        | Any document family, with asynchronous layout loading               |
-| `/scalar`   | `createScalar`        | A numeric value or list of values                                   |
+| Entry          | Export                | Accepted input                                                      |
+| -------------- | --------------------- | ------------------------------------------------------------------- |
+| `/chart`       | `createChart`         | Default metric entry: every layout, including HTML aggregate values |
+| `/chart/table` | `createTable`         | Multi-column summary tables with bars, trends, links and sorting    |
+| `/trace`       | `createTrace`         | Trace documents                                                     |
+| `/flame`       | `createFlame`         | Profile documents                                                   |
+| `/headless`    | `createVisualization` | Any document family, synchronously                                  |
+| `/report`      | `createReport`        | Any document family, with asynchronous layout loading               |
+| `/scalar`      | `createScalar`        | A numeric value or list of values                                   |
+| `/infer`       | `inferChartSpec`      | DOM-free database result normalization and chart spec inference     |
+| `/svg`         | `renderDocumentToSvg` | DOM-free standalone SVG rendering for Node, Workers, SSR and CLI    |
 
 Start with `/chart` for metrics. Changing a vertical bar to horizontal or switching another metric layout uses the same view and import. `/report` loads layouts as needed.
 
@@ -31,7 +34,7 @@ Synchronous factories return a `ChartView`:
 
 | Member          | Behavior                                                                    |
 | --------------- | --------------------------------------------------------------------------- |
-| `update(input)` | Validate and replace data within the mounted family                         |
+| `update(input, options?)` | Validate and replace data within the mounted family (`{ preserveViewState: true }` retains compatible hidden series and pinned selection) |
 | `theme`         | Read or replace a mode shortcut or strict [theme object](styling.md#themes) |
 | `loading`       | Toggle the built-in shimmer loading state (`Loading chart…`)                |
 | `error`         | Display or clear an error alert (`role="alert"`) in `--color-text-danger`   |
@@ -136,7 +139,7 @@ disable();
 chart.dispose();
 ```
 
-The add-on enables click/Enter selection with neutral emphasis. Another source remains hoverable. Trace/profile views also gain drag pan, scrolling, Ctrl/Command-wheel zoom, `+`/`-`, `0` to reset, Shift+arrows to pan and PageUp/PageDown to scroll.
+The add-on enables click/Enter selection with neutral emphasis. Another source remains hoverable. Trace/profile views also gain drag pan, scrolling, Ctrl/Command-wheel zoom, `+`/`-`, `0` to reset, Shift+arrows to pan and PageUp/PageDown to scroll. `@scopedb/scopeview/interactions` also exports `enableRangeSelection(view, binding)` for headless bucket-snapped time brushing, `enableChartLinks(view, group, options)` for zero-boilerplate multi-chart cursor projection and live `onLinkedInspect` dashboard readouts, and `setHiddenSeries` / `getHiddenSeries` / `toggleSeriesVisibility` / `getSeriesSummaries` for custom host legends.
 
 Disabling clears selection and restores the fitted report. Disposing the chart also releases the add-on. It works with ESM plot views, not scalars or the standalone script. Switching an aggregate metric view to a plot creates a new inner view; enable interactions again after that transition. The add-on supplies input behavior, not controls or panels.
 

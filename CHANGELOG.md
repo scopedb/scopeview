@@ -4,6 +4,19 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+## v0.3.0 (2026-12-09)
+
+### New features
+
+- Add auto-scaling semantic unit families (`unitFamily`: `'bytes-iec'`, `'bytes-si'`, `'duration-ns'`, `'duration-ms'`, `'duration-s'`, `'percent'`, `'percent-ratio'`, `'currency-usd'`, `'rate'`) on `options.values` across all metric charts and tables so axis ticks and exact readings scale coherently across orders of magnitude while preserving raw source strings.
+- Add explicit `options.timeZone` (`'UTC'` or any valid IANA time zone) for deterministic timezone-aligned temporal axis stepping, captions, tooltips, and bucket-centered discrete daily/monthly bar labels without trailing exclusive-end ticks.
+- Add `options.yAxis` (`scale: 'linear' | 'log' | 'symlog'`, `min`, `max`, `softMax`) and `options.stack: 'percent'` (`0%–100%` normalized stacked bars and areas retaining exact source quantities alongside share percentages).
+- Add dashboard axis analytical marks and series controls: horizontal SLO lines and shaded zones (`options.thresholds`), shaded time-range event intervals (`options.annotations[].endTime`), secondary right-hand value axes (`spec.encoding.y2`) with per-series mark overrides (`options.seriesMarks` for `bar + line` combo panels), shaded quantile/confidence envelopes (`spec.encoding.bands`), time-shifted baseline ghost lines with signed delta tooltips (`options.compare`), explicit series ordering (`options.seriesOrder`), and automatic Top-N + residual `"Other"` folding (`options.seriesLimit`).
+- Add a dedicated `@scopedb/scopeview/chart/table` (`createTable`) multi-column summary table entry with tabular numeric alignment, proportional bar meters (`barFields`), semantic status tone dots, inline `rowSparklines`, validated `rowLinks`, and interactive `aria-sort` column sorting.
+- Add headless dashboard coordination and interaction hooks in `@scopedb/scopeview/interactions`: `enableRangeSelection` for pointer/keyboard bucket-snapped time brushing, `enableChartLinks` for zero-boilerplate `ChartLinkGroup` cursor projection and live `onLinkedInspect` panel readouts, `setHiddenSeries` / `getHiddenSeries` / `toggleSeriesVisibility` / `getSeriesSummaries` for custom host legends, and `view.update(document, { preserveViewState: true })`.
+- Add classic DFS parent-child waterfall layout (`options.layout: 'waterfall'`), `bigint` critical-path computation (`showCriticalPath`), and span event/exception markers (`spans[].events`) to `/trace`, differential flame-graph coloring (`frames[].baselineSelfWeight`) and bottom-up flame orientation (`options.orientation: 'flame'`) to `/flame`, and `searchHierarchy` across both hierarchy families.
+- Add DOM-free SQL/ScopeDB result normalization and chart specification inference in `@scopedb/scopeview/infer` (`normalizeDataType`, `fromQueryResult`, `inferChartSpec`, `availableVisualizations`, `coerceChartSpec`) and DOM-free standalone SVG rendering in `@scopedb/scopeview/svg` (`renderSceneToSvg`, `renderDocumentToSvg`, `createApproxMeasureText`) plus CLI `scopeview render --format svg`.
+
 ## v0.2.0 (2026-12-07)
 
 ### New features

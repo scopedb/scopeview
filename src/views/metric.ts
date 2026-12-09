@@ -60,10 +60,10 @@ export function createMetric(
   };
   inner = mount();
   const handle: ChartView = {
-    update(document) {
+    update(document, options) {
       if (disposed) throw new Error('This chart has been disposed.');
       const next = compile(document);
-      replace(next);
+      replace(next, layout, options?.preserveViewState === true);
     },
     get theme() {
       return theme;
@@ -96,10 +96,10 @@ export function createMetric(
   };
   function bind() {
     const binding = interactionHosts.get(inner);
-    if (binding) interactionHosts.set(handle, binding);
+    if (binding) interactionHosts.set(handle, { ...binding, chart: () => compiled });
     else interactionHosts.delete(handle);
   }
-  function replace(next: CompiledChart, nextLayout: MetricLayout = layout) {
+  function replace(next: CompiledChart, nextLayout: MetricLayout = layout, preserve = false) {
     if (disposed) throw new Error('This chart has been disposed.');
     const current = ++revision;
     layout = nextLayout;
@@ -120,6 +120,10 @@ export function createMetric(
           (compiled.axisModel.gapIntervals?.length ?? 0) > 0;
         view.status(compiled.document.data.rows.length || hasTimeGapFrame ? null : ABSENCE_EMPTY);
         if (disposed || current !== revision) return;
+        // Hidden series reset with a new snapshot unless the host keeps compatible names.
+        const { session } = view.runtime;
+        const names = new Set(preserve ? next.series.map((series) => series.name) : []);
+        session.setHidden([...session.hidden].filter((name) => names.has(name)));
         view.changed();
       } else inner.update(compiled);
     }

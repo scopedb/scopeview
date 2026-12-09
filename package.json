@@ -1,6 +1,6 @@
 {
   "name": "@scopedb/scopeview",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -82,6 +82,18 @@
     "./chart/heatmap": {
       "types": "./dist/chart-heatmap.d.ts",
       "import": "./dist/chart-heatmap.js"
+    },
+    "./chart/table": {
+      "types": "./dist/chart-table.d.ts",
+      "import": "./dist/chart-table.js"
+    },
+    "./infer": {
+      "types": "./dist/infer.d.ts",
+      "import": "./dist/infer.js"
+    },
+    "./svg": {
+      "types": "./dist/svg.d.ts",
+      "import": "./dist/svg.js"
     },
     "./trace": {
       "types": "./dist/trace.d.ts",

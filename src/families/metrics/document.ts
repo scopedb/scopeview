@@ -6,9 +6,12 @@ import { validateChartConfig, validateMapping } from './validation.js';
 export { parseChartDocument, DOCUMENT_LIMITS } from './parse.js';
 export type {
   ChartAnnotation,
+  ChartCompare,
   ChartDocument,
   ChartDocumentInput,
-  ChartOptions
+  ChartOptions,
+  ChartThreshold,
+  ChartYAxisOptions
 } from './parse.js';
 export type { CompiledChart } from './compile.js';
 

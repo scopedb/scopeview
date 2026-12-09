@@ -1,5 +1,6 @@
 import type { ChartFieldRef } from './result.js';
 import type { TimeWindow } from './time.js';
+import type { UnitFamily } from './unit-format.js';
 export { formatQuantity } from './number-format.js';
 
 export type ChartPresentation = 'full' | 'sparkline';
@@ -72,9 +73,10 @@ export interface ResultSemantics<F = ChartFieldRef> {
 /** Declarative geometry/display conversion. Source values never change. */
 export interface QuantityDisplay<F = ChartFieldRef> {
   field: F;
-  divisor: string;
+  divisor?: string;
   unit?: string;
   decimals?: number;
+  unitFamily?: UnitFamily;
 }
 
 /** Ordered tuples retain NULL, empty strings and separators without merging groups. */

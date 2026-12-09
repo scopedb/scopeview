@@ -51,6 +51,25 @@
       "minItems": 1,
       "maxItems": 64
     },
+    "axisBand": {
+      "type": "object",
+      "properties": {
+        "low": {
+          "$ref": "#/$defs/field"
+        },
+        "high": {
+          "$ref": "#/$defs/field"
+        },
+        "label": {
+          "$ref": "#/$defs/text"
+        },
+        "series": {
+          "$ref": "#/$defs/text"
+        }
+      },
+      "required": ["low", "high"],
+      "additionalProperties": false
+    },
     "axisEncoding": {
       "type": "object",
       "properties": {
@@ -60,8 +79,19 @@
         "y": {
           "$ref": "#/$defs/fieldList"
         },
+        "y2": {
+          "$ref": "#/$defs/fieldList"
+        },
         "series": {
           "$ref": "#/$defs/field"
+        },
+        "bands": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/axisBand"
+          },
+          "minItems": 0,
+          "maxItems": 16
         }
       },
       "required": ["x", "y"],
@@ -216,6 +246,18 @@
             }
           ]
         },
+        "endTime": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            {
+              "type": "integer",
+              "minimum": -8640000000000000,
+              "maximum": 8640000000000000
+            }
+          ]
+        },
         "label": {
           "$ref": "#/$defs/text"
         },
@@ -291,10 +333,118 @@
           "enum": ["auto", "none"]
         },
         "stack": {
-          "type": "boolean"
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "const": "percent"
+            }
+          ]
         },
         "orientation": {
           "enum": ["vertical", "horizontal"]
+        },
+        "timeZone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "yAxis": {
+          "type": "object",
+          "properties": {
+            "scale": {
+              "enum": ["linear", "log", "symlog"]
+            },
+            "min": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "max": {
+              "$ref": "#/$defs/nonemptyText"
+            },
+            "softMax": {
+              "$ref": "#/$defs/nonemptyText"
+            }
+          },
+          "additionalProperties": false
+        },
+        "seriesOrder": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/text"
+          },
+          "minItems": 0,
+          "maxItems": 64
+        },
+        "seriesLimit": {
+          "type": "object",
+          "properties": {
+            "max": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50
+            },
+            "otherLabel": {
+              "$ref": "#/$defs/nonemptyText"
+            }
+          },
+          "required": ["max"],
+          "additionalProperties": false
+        },
+        "thresholds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "$ref": "#/$defs/nonemptyText"
+              },
+              "to": {
+                "$ref": "#/$defs/nonemptyText"
+              },
+              "label": {
+                "$ref": "#/$defs/text"
+              },
+              "tone": {
+                "enum": ["info", "warning", "danger", "success", "neutral"]
+              }
+            },
+            "required": ["value"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 16
+        },
+        "seriesMarks": {
+          "type": "object",
+          "maxProperties": 10000,
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
+            "enum": ["bar", "line", "area"]
+          }
+        },
+        "compare": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "field": {
+                "$ref": "#/$defs/field"
+              },
+              "baseline": {
+                "$ref": "#/$defs/field"
+              },
+              "label": {
+                "$ref": "#/$defs/text"
+              }
+            },
+            "required": ["field", "baseline"],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 16
         },
         "values": {
           "type": "array",
@@ -309,6 +459,19 @@
                 "maxLength": 4096,
                 "pattern": "^[1-9]\\d*$"
               },
+              "unitFamily": {
+                "enum": [
+                  "bytes-iec",
+                  "bytes-si",
+                  "duration-ns",
+                  "duration-ms",
+                  "duration-s",
+                  "percent",
+                  "percent-ratio",
+                  "currency-usd",
+                  "rate"
+                ]
+              },
               "unit": {
                 "$ref": "#/$defs/text"
               },
@@ -318,7 +481,18 @@
                 "maximum": 8
               }
             },
-            "required": ["field", "divisor"],
+            "required": ["field"],
+            "oneOf": [
+              {
+                "required": ["divisor"]
+              },
+              {
+                "required": ["unitFamily"],
+                "not": {
+                  "required": ["unit"]
+                }
+              }
+            ],
             "additionalProperties": false
           },
           "minItems": 0,
@@ -406,6 +580,49 @@
           "type": "number",
           "minimum": 18,
           "maximum": 64
+        }
+      },
+      "additionalProperties": false
+    },
+    "traceOptions": {
+      "type": "object",
+      "properties": {
+        "interactive": {
+          "type": "boolean"
+        },
+        "locale": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "rowHeight": {
+          "type": "number",
+          "minimum": 18,
+          "maximum": 64
+        },
+        "layout": {
+          "enum": ["lanes", "waterfall"]
+        },
+        "showCriticalPath": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    },
+    "profileOptions": {
+      "type": "object",
+      "properties": {
+        "interactive": {
+          "type": "boolean"
+        },
+        "locale": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "rowHeight": {
+          "type": "number",
+          "minimum": 18,
+          "maximum": 64
+        },
+        "orientation": {
+          "enum": ["icicle", "flame"]
         }
       },
       "additionalProperties": false
@@ -578,6 +795,40 @@
       ],
       "unevaluatedProperties": false
     },
+    "spanEvent": {
+      "type": "object",
+      "properties": {
+        "timeNs": {
+          "type": "string",
+          "pattern": "^-?\\d{1,40}$"
+        },
+        "name": {
+          "$ref": "#/$defs/nonemptyText"
+        },
+        "status": {
+          "enum": ["unset", "ok", "error"]
+        },
+        "attributes": {
+          "type": "object",
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "#/$defs/text"
+          },
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/text"
+              },
+              {
+                "type": ["number", "boolean", "null"]
+              }
+            ]
+          }
+        }
+      },
+      "required": ["timeNs", "name"],
+      "additionalProperties": false
+    },
     "span": {
       "allOf": [
         {
@@ -599,6 +850,14 @@
             },
             "status": {
               "enum": ["unset", "ok", "error"]
+            },
+            "events": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/spanEvent"
+              },
+              "minItems": 0,
+              "maxItems": 64
             }
           },
           "required": ["startTimeNs", "endTimeNs"]
@@ -615,6 +874,10 @@
           "type": "object",
           "properties": {
             "selfWeight": {
+              "type": "string",
+              "pattern": "^\\d{1,40}$"
+            },
+            "baselineSelfWeight": {
               "type": "string",
               "pattern": "^\\d{1,40}$"
             },
@@ -655,7 +918,7 @@
               "enum": ["complete", "partial", "unknown"]
             },
             "options": {
-              "$ref": "#/$defs/entityOptions"
+              "$ref": "#/$defs/traceOptions"
             }
           },
           "required": ["kind", "spans"]
@@ -686,7 +949,7 @@
               "maxItems": 100000
             },
             "options": {
-              "$ref": "#/$defs/entityOptions"
+              "$ref": "#/$defs/profileOptions"
             }
           },
           "required": ["kind", "unit", "frames"]

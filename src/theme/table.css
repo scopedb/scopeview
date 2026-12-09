@@ -1,0 +1,139 @@
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  font-family: var(--font-sans);
+  font-size: var(--scope-chart-font-size-body);
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+.wrap {
+  overflow: auto;
+  max-width: 100%;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+th,
+td {
+  padding: var(--scope-chart-space-inline) var(--scope-chart-space-control);
+  border-bottom: 1px solid var(--color-border-light);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+th {
+  color: var(--color-text-secondary);
+  font-size: var(--scope-chart-font-size-control);
+  font-weight: var(--scope-chart-font-weight-strong);
+  border-bottom-color: var(--color-border);
+}
+.num {
+  text-align: right;
+}
+th button {
+  all: inherit;
+  display: inline-flex;
+  gap: var(--scope-chart-space-micro);
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+.glyph {
+  min-width: 0.75em;
+  color: var(--color-text-tertiary);
+}
+tbody tr:hover,
+tr[data-selected] {
+  background: var(--color-surface-hover);
+}
+tr[data-selected] {
+  box-shadow: inset 2px 0 var(--color-text-secondary);
+}
+th button:focus-visible,
+tr:focus-visible {
+  outline: var(--scope-chart-focus-width) solid var(--color-text-brand);
+  outline-offset: -2px;
+}
+tr[data-href] {
+  cursor: pointer;
+}
+.link {
+  color: var(--color-text-brand);
+}
+.time {
+  font-family: var(--font-mono);
+  font-size: var(--scope-chart-font-size-control);
+}
+.null {
+  color: var(--color-text-tertiary);
+}
+.bar {
+  background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--color-chart-series-1) 16%, transparent) var(--bar),
+      transparent var(--bar)
+    )
+    no-repeat;
+}
+.dot,
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--scope-chart-space-inline);
+  border-radius: 50%;
+  background: var(--tone);
+}
+.swatch {
+  border-radius: 2px;
+}
+.value-sparkline {
+  display: block;
+  width: 64px;
+  height: 20px;
+  overflow: visible;
+}
+.value-sparkline-empty {
+  stroke: var(--color-chart-absence-border);
+  stroke-width: 1;
+  stroke-dasharray: var(--scope-chart-dash-absence);
+}
+.status {
+  padding: var(--scope-chart-space-large);
+  text-align: center;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.status.error {
+  color: var(--color-text-danger);
+}
+.status.loading {
+  background-image: linear-gradient(
+    100deg,
+    var(--color-surface-hover),
+    var(--color-surface),
+    var(--color-surface-hover)
+  );
+  background-size: 200% 100%;
+  animation: sweep var(--scope-chart-motion-loading) ease-in-out infinite;
+}
+@keyframes sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status.loading {
+    animation: none;
+  }
+}

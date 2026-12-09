@@ -119,7 +119,7 @@ const valueField: ChartFieldRef = {
 
 | Visualization                | Required roles                                                       |
 | ---------------------------- | -------------------------------------------------------------------- |
-| `line`, `area`, `bar`        | `x`, one or more numeric `y`; optional categorical `series`          |
+| `line`, `area`, `bar`        | `x`, one or more numeric `y`; optional numeric `y2` (secondary right axis when `series` is omitted), categorical `series`, and quantile `bands` (`{ low, high, label?, series? }[]`) |
 | `scatter`                    | Numeric `x` and `y`; optional numeric `size` and categorical `color` |
 | `pie`, `treemap`, `top-list` | `category`, numeric `value`                                          |
 | `heatmap`                    | Categorical `x` and `y`, numeric `value`; optional numeric `sampleSize` |
@@ -129,7 +129,7 @@ const valueField: ChartFieldRef = {
 
 ### Time display
 
-Temporal axes and inspection display instants in the viewer browser's local time zone. An input's `Z` or explicit offset identifies the instant; it does not select the display time zone. For example, `2026-10-27T00:02:00Z` displays as `08:02` in `Asia/Singapore` (`GMT+8`). Axes include date/time-zone context, and inspection retains the original timestamp string.
+Temporal axes and inspection display instants in the viewer browser's local time zone unless `options.timeZone` (`'UTC'` or a valid IANA time zone such as `'Asia/Shanghai'`) is set on the document. An input's `Z` or explicit offset identifies the instant; it does not by itself select the display time zone. For example, without `options.timeZone`, `2026-10-27T00:02:00Z` displays as `08:02` in `Asia/Singapore` (`GMT+8`); with `options: { timeZone: 'UTC' }`, it displays as `00:02` in `UTC` across all browsers. Axes include date/time-zone context, discrete daily/monthly bar buckets center their date ticks without a trailing exclusive-end tick, and inspection retains the original timestamp string.
 
 The same exported HTML can show different clock labels in different viewing time zones. Export preserves the source timestamps and does not fix the display to the exporting machine's time zone. `--lang` sets HTML language metadata and does not select a time zone or date/time locale.
 
@@ -191,7 +191,7 @@ export const trace: TraceDocument = {
 };
 ```
 
-Each span needs a unique `id`, a `name`, and signed integer-string `startTimeNs` and `endTimeNs`. End must be at or after start. Optional fields are `parentId`, `service`, `status: 'unset' | 'ok' | 'error'` and flat `attributes`. Coverage defaults to `unknown`; `partial` is also supported.
+Each span needs a unique `id`, a `name`, and signed integer-string `startTimeNs` and `endTimeNs`. End must be at or after start. Optional fields are `parentId`, `service`, `status: 'unset' | 'ok' | 'error'`, flat `attributes`, and `events` (up to 64 timestamped span events `{ timeNs, name, status?, attributes? }` plotted as markers along the span bar). Coverage defaults to `unknown`; `partial` is also supported. Set `options.layout: 'waterfall'` for a parent-child DFS indented waterfall with critical-path highlighting, or keep the default `'lanes'` depth-packed timeline.
 
 Intervals use nanoseconds. Duration and supplied-child coverage use `bigint`; only relative coordinates are converted for drawing. Overlapping spans receive separate lanes. Missing parents and children outside a parent produce relationship warnings without changing the supplied timestamps. Uncovered time subtracts the union of supplied direct-child intervals; it is not a claim of complete exclusive time.
 
@@ -211,7 +211,7 @@ export const profile: ProfileDocument = {
 };
 ```
 
-Each frame needs a unique `id`, a `name` and a non-negative integer-string `selfWeight`. Supply **self weights**. Inclusive weight is self plus descendants; repeated names are not merged. Roots partition the total weight, and sibling order follows the input. `unit` is required. Optional fields are `parentId`, `file`, positive `line` and flat `attributes`. Missing parents remain separate roots with warnings.
+Each frame needs a unique `id`, a `name` and a non-negative integer-string `selfWeight`. Supply **self weights**. Inclusive weight is self plus descendants; repeated names are not merged. Roots partition the total weight, and sibling order follows the input. `unit` is required. Optional fields are `parentId`, `file`, positive `line`, flat `attributes`, and `baselineSelfWeight` (non-negative integer string enabling differential diverging flame-graph coloring and signed delta readings against a baseline profile). Missing parents remain separate roots with warnings. Set `options.orientation: 'flame'` for bottom-up stacks or omit it for top-down `'icicle'` layout.
 
 For both hierarchy families, `parentId: null` or an omitted parent means root. Attributes are string, finite number, boolean or `null` values. Zero-duration spans and zero-weight frames remain available to keyboard inspection without invented width.
 

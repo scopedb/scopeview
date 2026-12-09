@@ -1,6 +1,7 @@
 import { layoutContext, add, type MetricLayout } from './layout-common.js';
 import { compactFormat, formatInspectionNumber } from '../../data/compact-format.js';
-import { formatQuantity, formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
+import { formatShare, SHARE_DECIMALS } from '../../data/number-format.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import type { ResultRow } from '../../data/result.js';
 import { fitLabel } from '../../core/labels.js';
 import type { MeasureText, PlotRect, SceneMark } from '../../core/scene.js';

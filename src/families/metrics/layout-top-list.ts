@@ -2,7 +2,7 @@ import { layoutContext, type MetricLayout } from './layout-common.js';
 import { categoryContext } from './categories.js';
 import { fitLabel } from '../../core/labels.js';
 import { ABSENCE_MISSING } from '../../data/absence.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import { linear } from './scale.js';
 import { buildSparklineSceneMarks } from '../../data/sparkline.js';
 import { sparklineGap as tokenSparklineGap } from '../../theme/visual-tokens.js';

@@ -1,11 +1,63 @@
-import { fail } from '../../data/validation.js';
+import type { ResultRow } from '../../data/result.js';
 import type { QuantityDisplay } from '../../data/semantics.js';
-import { resolveChartSpec, resolveField, type ChartConfig } from './spec.js';
-import { compileAxisChartModel, type TimeSeriesSource } from './model.js';
-import { buildChartDataset, type ChartDataset } from './dataset.js';
+import { fail } from '../../data/validation.js';
+import { buildChartDataset, type ChartDataset, chartColumn } from './dataset.js';
+import { type AxisChartModel, compileAxisChartModel, type TimeSeriesSource } from './model.js';
 import type { ChartDocument } from './parse.js';
-import type { buildSeriesInfo } from './series.js';
+import { axisPositionKey, type CategoricalAxisDatum, type TemporalAxisDatum } from './prepared.js';
+import { arrangeAxisSeries, type buildSeriesInfo } from './series.js';
+import { type AxisMapping, type ChartConfig, resolveChartSpec, resolveField } from './spec.js';
 import type { ValidationResult } from './validation.js';
+
+/** A residual datum keeps the exact summed reading and every original source row. */
+export type FoldedAxisDatum = (TemporalAxisDatum | CategoricalAxisDatum) & {
+  foldedSources?: readonly ResultRow[];
+};
+
+/** Sum folded series per position and metric into one residual series. */
+function foldAxisModel(
+  model: AxisChartModel,
+  dataset: ChartDataset,
+  mapping: AxisMapping,
+  { names, label }: { names: ReadonlySet<string>; label: string }
+): AxisChartModel {
+  const group = chartColumn(dataset, mapping.groupBy!)!;
+  const rows: FoldedAxisDatum[] = [];
+  const residual = new Map<string, FoldedAxisDatum & { foldedSources: ResultRow[] }>();
+  for (const row of model.rows as FoldedAxisDatum[]) {
+    if (!names.has(row.series)) {
+      rows.push(row);
+      continue;
+    }
+    const key = `${axisPositionKey(row.x)}\u0000${row.metric}`;
+    let item = residual.get(key);
+    if (!item) {
+      item = { ...row, id: `fold:${key}`, series: label, y: 0, foldedSources: [] };
+      residual.set(key, item);
+      rows.push(item);
+    }
+    item.y += row.y;
+    item.foldedSources.push(row.source);
+  }
+  for (const item of residual.values()) {
+    const index = dataset.columns.find((c) => c.label === item.metric)!.columnIndex;
+    const raw = item.foldedSources.map((source) => source[index]!);
+    const source = [...item.source];
+    source[index] = raw.every((v) => /^[+-]?\d+$/.test(v))
+      ? String(raw.reduce((sum, v) => sum + BigInt(v), 0n))
+      : String(Number(raw.reduce((sum, v) => sum + Number(v), 0).toPrecision(15)));
+    source[group.columnIndex] = label;
+    item.source = source;
+  }
+  if (model.kind === 'categorical') return { ...model, rows: rows as CategoricalAxisDatum[] };
+  return {
+    ...model,
+    rows: rows as TemporalAxisDatum[],
+    samples: model.samples.map((sample) =>
+      names.has(sample.series) ? { ...sample, series: label } : sample
+    )
+  };
+}
 
 /** Shared semantic checks and exact source snapshots, independent of supported chart types. */
 export function compileMetric(
@@ -29,14 +81,36 @@ export function compileMetric(
           ...row,
           values: row.values.map((value, index) => {
             const display = displays.get(original.columns[index].id);
-            return display && typeof value === 'number' ? value / Number(display.divisor) : value;
+            return display?.divisor !== undefined && typeof value === 'number'
+              ? value / Number(display.divisor)
+              : value;
           })
         }))
       }
     : original;
   const resolved = resolveChartSpec(dataset, document.spec);
   if (!resolved.config) fail('spec.encoding', resolved.error);
-  const config = { ...resolved.config, stack: document.options?.stack };
+  const options = document.options;
+  const config = { ...resolved.config, stack: options?.stack };
+  const axisMapping = config.mapping.kind === 'axis' ? config.mapping : null;
+  if (axisMapping?.y2 && options?.stack === 'percent')
+    fail('options.stack', 'Percent stacks require a single value axis.');
+  const numericRef = (ref: { data_type: string }, path: string) => {
+    if (ref.data_type !== 'number') fail(path, 'Expected a numeric field.');
+  };
+  if ('bands' in document.spec.encoding)
+    document.spec.encoding.bands?.forEach((band, i) => {
+      numericRef(band.low, `spec.encoding.bands[${i}].low`);
+      numericRef(band.high, `spec.encoding.bands[${i}].high`);
+    });
+  options?.compare?.forEach((item, i) => {
+    const path = `options.compare[${i}]`;
+    if (!axisMapping || axisMapping.groupBy)
+      fail(path, 'Comparison baselines require an ungrouped axis chart.');
+    const id = resolveField(dataset, item.field);
+    if (!id || !axisMapping.y.includes(id)) fail(`${path}.field`, 'Expected a plotted measure.');
+    numericRef(item.baseline, `${path}.baseline`);
+  });
   const xId = config.mapping.kind === 'axis' ? config.mapping.x : null;
   if (
     document.options?.orientation === 'horizontal' &&
@@ -94,17 +168,28 @@ export function compileMetric(
         fail('semantics.time.valueKind', 'Counts require non-negative integer source values.');
     }
   }
-  const axisModel =
-    config.mapping.kind === 'axis'
-      ? compileAxisChartModel(dataset, config.mapping, timeSource)
-      : undefined;
-  const series = buildSeries(
+  let axisModel = axisMapping ? compileAxisChartModel(dataset, axisMapping, timeSource) : undefined;
+  const colors = options?.colors ? new Map(Object.entries(options.colors)) : undefined;
+  let series = buildSeries(
     dataset,
     config.mapping,
-    document.options?.colors ? new Map(Object.entries(document.options.colors)) : undefined,
-    document.options?.colorStrategy,
+    colors,
+    options?.colorStrategy,
     ['top-list', 'treemap'].includes(config.displayType)
   );
+  if (axisMapping && (options?.seriesOrder || options?.seriesLimit)) {
+    const arranged = arrangeAxisSeries(
+      dataset,
+      axisMapping,
+      series,
+      { order: options.seriesOrder, limit: options.seriesLimit },
+      colors,
+      options.colorStrategy
+    );
+    series = arranged.series;
+    if (arranged.folded && axisModel)
+      axisModel = foldAxisModel(axisModel, dataset, axisMapping, arranged.folded);
+  }
   return { document, dataset, config, series, axisModel, displays };
 }
 export type CompiledChart = ReturnType<typeof compileMetric>;

@@ -24,6 +24,7 @@
   --color-chart-series-10: light-dark(#7880de, #7f88e6);
   --color-chart-semantic-error: light-dark(#dd5652, #e45d58);
   --color-chart-semantic-error-line: light-dark(#bc3737, #ff8d85);
+  --color-chart-semantic-unknown: light-dark(#917f6d, #a08e7c);
   --scope-chart-space-micro: 2px;
   --scope-chart-space-inline: 6px;
   --scope-chart-space-control: 8px;
@@ -74,4 +75,7 @@
   --color-chart-absence-border: color-mix(in srgb, var(--color-text-primary) 32%, transparent);
   --color-chart-absence-partial: color-mix(in srgb, var(--color-text-primary) 7%, transparent);
   --color-chart-absence-omitted: color-mix(in srgb, var(--color-text-primary) 4%, transparent);
+  --color-chart-heatmap-div-low: light-dark(#b5452d, #d9684e);
+  --color-chart-heatmap-div-mid: light-dark(#e7ebf0, #2e3846);
+  --color-chart-heatmap-div-high: light-dark(#0e6e63, #38bfa8);
 }

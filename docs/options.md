@@ -61,7 +61,14 @@ These fields belong to metric documents, in addition to the shared options.
 | `labels`        | `'auto'` or `'none'`; omission uses the host's automatic policy               | `auto` fits optional labels for applicable families; `none` hides them. With no explicit value, small single-series headless category bars may show direct values; other optional labels are not forced on. |
 | `presentation`  | `'full'` or `'sparkline'`; default `'full'`                                   | Selects the metric layout treatment. See [presentation](#presentation).                                                                                                                                     |
 | `orientation`   | `'vertical'` or `'horizontal'`; default `'vertical'`                          | Horizontal bars require categorical `x`, one numeric `y` field and no series breakdown.                                                                                                                     |
-| `stack`         | Boolean; bars stack unless `false`                                            | `false` groups bars side by side or overlays areas. Area stacking requires one `y` field; multiple `y` fields remain overlaid. Line connections stay unchanged.                                             |
+| `stack`         | `true`, `false` or `'percent'`; bars stack unless `false`                     | `false` groups bars side by side or overlays areas; `'percent'` normalizes each positive stack to `0%–100%` while preserving exact source quantities in readings.                                           |
+| `timeZone`      | Optional `'UTC'` or IANA time zone tag; default viewer local time zone        | Aligns temporal axis ticks, date captions, tooltips and discrete daily/monthly bucket centers to the specified time zone instead of the browser's local clock.                                              |
+| `yAxis`         | Optional `{ scale?: 'linear' \| 'log' \| 'symlog', min?, max?, softMax? }`    | Selects linear, base-10 logarithmic (positive data) or symmetric-log value scaling and optional explicit numeric-string bounds (`softMax` guarantees a minimum upper bound without clipping spikes).        |
+| `seriesOrder`   | Optional array of up to 64 series names; default natural order                | Pins listed series first in stack, bar-group and legend order; unlisted series retain their natural order.                                                                                                  |
+| `seriesLimit`   | Optional `{ max: 1..50, otherLabel?: string }`; default unlimited             | Retains the top `max` grouped axis series by total magnitude and folds remaining series into a neutral `--color-chart-semantic-unknown` residual series (`'Other'` by default) pinned last.                 |
+| `thresholds`    | Optional array of up to 16 `{ value, to?, label?, tone? }` entries            | Draws horizontal reference rules (or shaded bands when `to > value`) in `'info' \| 'warning' \| 'danger' \| 'success' \| 'neutral'` semantic tones with optional right-aligned labels.                      |
+| `seriesMarks`   | Optional map from series name to `'bar' \| 'line' \| 'area'`                  | Overrides individual series marks on axis charts (for example, pairing left-axis request volume bars with a right-axis `y2` latency or error-rate line).                                                    |
+| `compare`       | Optional array of up to 16 `{ field, baseline, label? }` entries              | Plots `baseline` as a dashed ghost curve aligned to `field`'s value axis and appends baseline readings plus signed deltas (`▲ +44.9%`, `▼ −12.0%`) to tooltips.                                             |
 | `colors`        | A record from series/category name to a supported color; default no overrides | Accepts hex colors with 3, 4, 6 or 8 digits and palette tokens wrapped in `var(...)`. See [color assignment](#color-assignment).                                                                            |
 | `colorStrategy` | `'auto'`, `'consistent'`, `'ranked'` or `'semantic'`; default `'auto'`        | Selects palette assignment. Explicit `colors` entries take precedence. See [color assignment](#color-assignment).                                                                                           |
 | `colorScale`    | `'sequential'` or `'diverging'`; default `'sequential'` (or `'diverging'` when `midpoint` is set) | Selects the continuous color ramp for `heatmap` charts: a monotonic blue sequential scale or a colorblind-safe terracotta ↔ neutral ↔ teal diverging scale.                                    |
@@ -79,6 +86,7 @@ Each `options.annotations` entry accepts:
 | Field         | Type                                         | Behavior                                                                                                          |
 | ------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `time`        | ISO timestamp string or safe epoch ms integer | Required event timestamp; entries outside the visible time domain are omitted.                                    |
+| `endTime`     | Optional ISO timestamp string or epoch ms     | Optional interval end after `time`; draws a shaded vertical time-range band (such as a rollout or incident window). |
 | `label`       | Optional string                              | Short regular-weight label drawn beside the marker in `--color-text-secondary` and used as the hover tooltip heading. |
 | `description` | Optional string                              | Hover explanation shown in the tooltip body.                                                                      |
 | `kind`        | `'line'` or `'point'`; default `'line'`      | Draws a vertical dashed rule or a circular point marker.                                                          |
@@ -120,10 +128,11 @@ Each `values` entry accepts:
 
 | Field      | Accepted values and default                                                                                  |
 | ---------- | ------------------------------------------------------------------------------------------------------------ |
-| `field`    | Required numeric field reference or unique field name. See [field references](data.md#fields-and-encodings). |
-| `divisor`  | Required finite positive integer string, such as `'1000'`.                                                   |
-| `unit`     | Optional string appended to formatted readings.                                                              |
-| `decimals` | Integer from 0 to 8; default 2 when a display policy is supplied.                                            |
+| `field`      | Required numeric field reference or unique field name. See [field references](data.md#fields-and-encodings). |
+| `divisor`    | Finite positive integer string, such as `'1000'`. Mutually exclusive with `unitFamily`.                      |
+| `unitFamily` | Auto-scaling semantic family: `'bytes-iec'`, `'bytes-si'`, `'duration-ns'`, `'duration-ms'`, `'duration-s'`, `'percent'`, `'percent-ratio'`, `'currency-usd'`, or `'rate'`. |
+| `unit`       | Optional string appended to formatted readings when `divisor` is used.                                       |
+| `decimals`   | Integer from 0 to 8; default 2 when `divisor` is supplied, or up to 2 significant decimals for `unitFamily`. |
 
 Division changes plotted quantities as well as displayed values. Original source strings remain available. Omitting `values` retains the default source-reading formatter.
 
@@ -143,8 +152,11 @@ Assign this object to a compatible document with a numeric `latency` field. Opti
 
 These fields belong to trace/profile documents, in addition to the shared options.
 
-| Option      | Accepted values and default                          | Behavior                                                                                                                                          |
-| ----------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `rowHeight` | A finite number from 18 to 64 CSS pixels; default 24 | Preferred hierarchy row height. Fitted headless reports may compress rows to show every depth; navigation-enabled views use the preferred height. |
+| Option             | Accepted values and default                          | Behavior                                                                                                                                          |
+| ------------------ | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rowHeight`        | A finite number from 18 to 64 CSS pixels; default 24 | Preferred hierarchy row height. Fitted headless reports may compress rows to show every depth; navigation-enabled views use the preferred height. |
+| `layout`           | Trace only; `'lanes'` or `'waterfall'`; default `'lanes'` | `'lanes'` packs non-overlapping spans horizontally by tree depth; `'waterfall'` renders a classic parent-child DFS row per span with a left tree column. |
+| `showCriticalPath` | Trace only; boolean; default `true` in `'waterfall'` | Highlights spans on the `bigint` latency-determining critical path and adds a `Critical path` inspection row.                                     |
+| `orientation`      | Profile only; `'icicle'` or `'flame'`; default `'icicle'` | `'icicle'` places root frames at the top growing downward; `'flame'` places root frames at the bottom growing upward.                             |
 
 Use [trace documents](data.md#trace-documents) and [profile documents](data.md#profile-documents) for their source schemas. Persistence, linked views and controlled ranges are described in [view state and coordination](view-state.md).
