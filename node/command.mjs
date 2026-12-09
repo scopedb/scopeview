@@ -9,7 +9,7 @@ const options = {
   json: option('boolean', 'Print a JSON receipt or error'),
   'max-input-bytes': option('string', `Input byte cap (default ${DEFAULT_MAX_INPUT_BYTES})`),
   output: option('string', 'Output path, or - for stdout', { short: 'o' }),
-  format: option('string', 'Output format (default html)', { values: ['html', 'fragment'] }),
+  format: option('string', 'Output format (default html)', { values: ['html', 'fragment', 'svg'] }),
   theme: option('string', 'light, dark, system, or a theme JSON file (default light)'),
   'no-caption': option('boolean', 'Hide the document caption'),
   'no-legend': option('boolean', 'Hide the series legend'),
@@ -171,8 +171,6 @@ export async function runCLI(args = process.argv.slice(2)) {
         diagnostics: result.diagnostics
       };
     } else {
-      const { buildHTML } = await import('./html.mjs');
-      const { describeDocument } = await import('./document.mjs');
       const format = options.format ?? 'html';
       let theme = options.theme;
       if (theme !== undefined && !['light', 'dark', 'system'].includes(theme)) {
@@ -187,19 +185,33 @@ export async function runCLI(args = process.argv.slice(2)) {
         receipt.theme = themeInput.receipt;
         theme = themeInput.document;
       }
-      result = await buildHTML(input.document, {
-        format,
-        theme,
-        fonts: options.fonts,
-        lang: options.lang,
-        caption: !options['no-caption'],
-        legend: !options['no-legend'],
-        tooltip: !options['no-tooltip']
-      });
-      Object.assign(result, describeDocument(result.compiled, input.document));
-      if (options.output === '-') await writeStream(process.stdout, result.html);
+      let payload;
+      if (format === 'svg') {
+        const { prepareDocument } = await import('./document.mjs');
+        const { renderDocumentToSvg } = await import('../dist/svg.js');
+        result = await prepareDocument(input.document);
+        payload = `${renderDocumentToSvg(input.document, {
+          theme,
+          includeHeader: !options['no-caption']
+        })}\n`;
+      } else {
+        const { buildHTML } = await import('./html.mjs');
+        const { describeDocument } = await import('./document.mjs');
+        result = await buildHTML(input.document, {
+          format,
+          theme,
+          fonts: options.fonts,
+          lang: options.lang,
+          caption: !options['no-caption'],
+          legend: !options['no-legend'],
+          tooltip: !options['no-tooltip']
+        });
+        Object.assign(result, describeDocument(result.compiled, input.document));
+        payload = result.html;
+      }
+      if (options.output === '-') await writeStream(process.stdout, payload);
       else {
-        const staged = await stageOutput(options.output, result.html, input, options.force);
+        const staged = await stageOutput(options.output, payload, input, options.force);
         const output = await staged.publish();
         success = {
           ...receipt,

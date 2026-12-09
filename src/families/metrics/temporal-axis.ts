@@ -1,4 +1,12 @@
-import { localTimeZone, formatLocalTime, formatDate, zoneLabel } from '../../data/date-time.js';
+import { formatDate, formatLocalTime, localTimeZone, zoneLabel } from '../../data/date-time.js';
+import {
+  addZonedDays,
+  addZonedMonths,
+  resolveTimeZone,
+  startOfZonedDay,
+  startOfZonedMonth,
+  startOfZonedYear
+} from '../../data/time-zone.js';
 
 const MINUTE_MS = 60_000;
 
@@ -99,56 +107,145 @@ export function temporalStep(spanMs: number, splitNumber: number): TemporalStep 
 /** Bound the render loop even if a caller asks for a denser grid than the axis shows. */
 const MAX_TEMPORAL_TICKS = 240;
 
-function startOfLocalDay(value: number): number {
-  const date = new Date(value);
-  date.setHours(0, 0, 0, 0);
-  return date.getTime();
+/** Calendar arithmetic for one stepping zone: the viewer's local zone or an explicit one. */
+interface CalendarOps {
+  startOfDay(value: number): number;
+  addDays(value: number, count: number): number;
+  startOfMonth(value: number): number;
+  startOfYear(value: number): number;
+  addMonths(value: number, count: number): number;
 }
 
-function addLocalDays(value: number, count: number): number {
-  const date = new Date(value);
-  date.setDate(date.getDate() + count);
-  return date.getTime();
+const LOCAL_CALENDAR: CalendarOps = {
+  startOfDay(value) {
+    const date = new Date(value);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  },
+  addDays(value, count) {
+    const date = new Date(value);
+    date.setDate(date.getDate() + count);
+    return date.getTime();
+  },
+  startOfMonth(value) {
+    const date = new Date(value);
+    date.setDate(1);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  },
+  startOfYear(value) {
+    const date = new Date(value);
+    date.setMonth(0, 1);
+    date.setHours(0, 0, 0, 0);
+    return date.getTime();
+  },
+  addMonths(value, count) {
+    const date = new Date(value);
+    date.setMonth(date.getMonth() + count);
+    return date.getTime();
+  }
+};
+
+function zonedCalendar(timeZone: string): CalendarOps {
+  return {
+    startOfDay: (value) => startOfZonedDay(value, timeZone),
+    addDays: (value, count) => addZonedDays(value, count, timeZone),
+    startOfMonth: (value) => startOfZonedMonth(value, timeZone),
+    startOfYear: (value) => startOfZonedYear(value, timeZone),
+    addMonths: (value, count) => addZonedMonths(value, count, timeZone)
+  };
 }
 
-/**
- * Every tick of one step inside `[start, end]`, each on the local boundary its unit names:
- * clock times inside a local day, local midnights for day steps, and the first of the month
- * or year for calendar steps. Local stepping keeps daylight-saving days intact.
- */
-export function temporalTicks(start: number, end: number, step: TemporalStep): number[] {
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+export interface TemporalTickOptions {
+  /** Step on wall-clock boundaries of `UTC` or an IANA zone instead of the viewer's zone. */
+  timeZone?: string;
+  /** Width of one data bucket; with `alignBuckets`, day-or-wider buckets center their ticks. */
+  bucketIntervalMs?: number;
+  /** Treat `[start, end)` as half-open buckets and place each tick at its bucket's center. */
+  alignBuckets?: boolean;
+}
+
+const AVERAGE_MONTH_MS = STEP_UNIT_MS.month;
+
+/** Exclusive end of the bucket starting at `tick`, stepping calendar days or months. */
+function bucketEnd(
+  tick: number,
+  interval: number,
+  step: TemporalStep,
+  calendar: CalendarOps
+): number {
+  if ((step.unit === 'month' || step.unit === 'year') && interval >= 28 * DAY_MS)
+    return calendar.addMonths(tick, Math.max(1, Math.round(interval / AVERAGE_MONTH_MS)));
+  if (interval % DAY_MS === 0) return calendar.addDays(tick, interval / DAY_MS);
+  return tick + interval;
+}
+
+function steppedTicks(
+  start: number,
+  end: number,
+  step: TemporalStep,
+  calendar: CalendarOps
+): number[] {
   const ticks: number[] = [];
   const add = (value: number) => {
     if (value >= start && value <= end && ticks.length < MAX_TEMPORAL_TICKS) ticks.push(value);
   };
   if (step.unit === 'month' || step.unit === 'year') {
-    const anchor = new Date(start);
-    if (step.unit === 'month') anchor.setDate(1);
-    else anchor.setMonth(0, 1);
-    anchor.setHours(0, 0, 0, 0);
-    for (let value = anchor.getTime(); value <= end; ) {
-      add(value);
-      const next = new Date(value);
-      if (step.unit === 'month') next.setMonth(next.getMonth() + step.count);
-      else next.setFullYear(next.getFullYear() + step.count);
-      value = next.getTime();
-    }
+    const months = step.unit === 'month' ? step.count : step.count * 12;
+    const anchor =
+      step.unit === 'month' ? calendar.startOfMonth(start) : calendar.startOfYear(start);
+    for (let value = anchor; value <= end; value = calendar.addMonths(value, months)) add(value);
     return ticks;
   }
   if (step.unit === 'day') {
-    for (let value = startOfLocalDay(start); value <= end; value = addLocalDays(value, step.count))
+    for (
+      let value = calendar.startOfDay(start);
+      value <= end;
+      value = calendar.addDays(value, step.count)
+    )
       add(value);
     return ticks;
   }
   const size = temporalStepMilliseconds(step);
-  for (let day = startOfLocalDay(start); day <= end; day = addLocalDays(day, 1)) {
-    const nextDay = addLocalDays(day, 1),
+  for (let day = calendar.startOfDay(start); day <= end; day = calendar.addDays(day, 1)) {
+    const nextDay = calendar.addDays(day, 1),
       // Skip the wall-clock values before the window so dense steps never walk a whole day.
       first = day + Math.max(0, Math.ceil((start - day) / size)) * size;
     for (let value = first; value < nextDay && value <= end; value += size) add(value);
   }
   return ticks;
+}
+
+/**
+ * Every tick of one step inside `[start, end]`, each on the boundary its unit names: clock
+ * times inside a day, midnights for day steps, and the first of the month or year for
+ * calendar steps. Without a zone ticks follow the viewer's local calendar; a `timeZone`
+ * (string or option) steps that zone's wall clock, so `UTC` ticks land on 00:00Z everywhere.
+ * Either way daylight-saving days stay intact. With `alignBuckets` and a bucket of at least
+ * one day, `[start, end)` is half-open: ticks move to bucket centers and a tick whose bucket
+ * would end after `end` (including the exclusive end itself) is dropped.
+ */
+export function temporalTicks(
+  start: number,
+  end: number,
+  step: TemporalStep,
+  options?: string | TemporalTickOptions
+): number[] {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+  const settings: TemporalTickOptions =
+    typeof options === 'string' ? { timeZone: options } : (options ?? {});
+  const timeZone = resolveTimeZone(settings.timeZone);
+  const calendar = timeZone === undefined ? LOCAL_CALENDAR : zonedCalendar(timeZone);
+  const ticks = steppedTicks(start, end, step, calendar);
+  const interval = settings.bucketIntervalMs;
+  if (!settings.alignBuckets || interval === undefined || !(interval >= DAY_MS)) return ticks;
+  if (!Number.isFinite(interval)) return ticks;
+  const centered: number[] = [];
+  for (const tick of ticks) {
+    const close = bucketEnd(tick, interval, step, calendar);
+    if (close <= end) centered.push(tick + (close - tick) / 2);
+  }
+  return centered;
 }
 
 /** Keep date/year context visible even when the ticks only need hours or seconds. */

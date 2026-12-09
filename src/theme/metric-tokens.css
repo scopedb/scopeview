@@ -22,18 +22,14 @@
   --color-chart-semantic-debug-line: light-dark(#5c6f84, #a0b5cc);
   --color-chart-semantic-trace: light-dark(#8493a3, #9facba);
   --color-chart-semantic-trace-line: light-dark(#636f7c, #a7b4c2);
-  --color-chart-semantic-unknown: light-dark(#917f6d, #a08e7c);
   --color-chart-semantic-unknown-line: light-dark(#6c5c4c, #c4b3a1);
   --color-chart-leader: light-dark(#18181b, #cbd5e1);
   --color-chart-annotation: color-mix(in srgb, var(--color-text-primary) 70%, var(--color-surface));
   --color-chart-heatmap-seq-low: light-dark(#dfeefc, #1c314b);
   --color-chart-heatmap-seq-mid: light-dark(#6ba7e8, #2f6bb0);
   --color-chart-heatmap-seq-high: light-dark(#144a90, #7cb6ff);
-  --color-chart-heatmap-div-low: light-dark(#b5452d, #d9684e);
   --color-chart-heatmap-div-low-mid: light-dark(#e5a48f, #7a3c36);
-  --color-chart-heatmap-div-mid: light-dark(#e7ebf0, #2e3846);
   --color-chart-heatmap-div-high-mid: light-dark(#82cbc0, #1e6661);
-  --color-chart-heatmap-div-high: light-dark(#0e6e63, #38bfa8);
   --color-chart-heatmap-missing-fill: transparent;
   --color-chart-heatmap-missing-border: light-dark(
     rgba(71, 85, 105, 0.58),

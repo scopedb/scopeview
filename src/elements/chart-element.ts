@@ -38,7 +38,8 @@ import {
   type ViewStateChangeDetail
 } from '../core/view-state.js';
 import { parseLinkedHighlight, type LinkedHighlight } from '../core/link-group.js';
-import { formatQuantity, type DataProvenance } from '../data/semantics.js';
+import type { DataProvenance } from '../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from '../families/metrics/quantity.js';
 import { SCOPE_CHART_STYLES } from '../theme/styles.js';
 import {
   renderInspection,

@@ -1,26 +1,28 @@
-import {
-  fail,
-  object,
-  text as string,
-  choice,
-  boolean,
-  TEXT_LIMIT
-} from '../../data/validation.js';
-import type { ChartColorStrategy } from '../../theme/colors.js';
-import type { ChartSpec } from './spec.js';
+import { resolveLocale } from '../../data/number-format.js';
 import type { ChartFieldInput, ChartFieldRef, ResultField, ResultSet } from '../../data/result.js';
 import { CHART_DATA_TYPES } from '../../data/result.js';
 import {
-  normalizeGapIntervals,
   type ChartPresentation,
+  normalizeGapIntervals,
   type QuantityDisplay,
   type ResultSemantics,
   type TimeGapInterval
 } from '../../data/semantics.js';
-import { resolveLocale } from '../../data/number-format.js';
-
-import { parseResultTimestamp } from '../../data/time.js';
 import { parseSafeColor, parseSparklineInput, type SparklineInput } from '../../data/sparkline.js';
+import { parseResultTimestamp } from '../../data/time.js';
+import { resolveTimeZone } from '../../data/date-time.js';
+import { resolveUnitFamily } from '../../data/unit-format.js';
+import type { ScaleKind } from './scale.js';
+import {
+  boolean,
+  choice,
+  fail,
+  object,
+  text as string,
+  TEXT_LIMIT
+} from '../../data/validation.js';
+import type { ChartColorStrategy } from '../../theme/colors.js';
+import type { AxisBand, ChartSpec, ChartType } from './spec.js';
 /**
  * Data and presentation travel together; queries, credentials and network access do not.
  * Parsed documents always contain full field references. Author with ChartDocumentInput to
@@ -42,6 +44,8 @@ export type ChartDocumentInput = ChartDocument<ChartFieldInput>;
 export interface ChartAnnotation {
   /** Timestamp as an ISO/date string or epoch milliseconds. */
   time: string | number;
+  /** Optional range end after `time`; draws a shaded interval instead of a single rule. */
+  endTime?: string | number;
   /** Short label drawn next to the marker and as the hover heading. */
   label?: string;
   /** Optional hover explanation shown in the tooltip. */
@@ -52,6 +56,31 @@ export interface ChartAnnotation {
   value?: string;
   /** Optional hex color or ScopeView palette token. */
   color?: string;
+}
+
+/** Horizontal reference value, or a band when `to` is set, on the primary value axis. */
+export interface ChartThreshold {
+  /** Finite numeric string. */
+  value: string;
+  /** Optional finite numeric band end greater than `value`. */
+  to?: string;
+  label?: string;
+  tone?: 'info' | 'warning' | 'danger' | 'success' | 'neutral';
+}
+
+/** Pairs a plotted measure with a time-shifted baseline column drawn as a quiet ghost line. */
+export interface ChartCompare<F = ChartFieldRef> {
+  field: F;
+  baseline: F;
+  label?: string;
+}
+
+/** Value-axis scale and optional explicit domain bounds. */
+export interface ChartYAxisOptions {
+  scale?: ScaleKind;
+  min?: string;
+  max?: string;
+  softMax?: string;
 }
 
 export interface ChartOptions<F = ChartFieldRef> {
@@ -65,8 +94,18 @@ export interface ChartOptions<F = ChartFieldRef> {
   orientation?: 'vertical' | 'horizontal';
   values?: QuantityDisplay<F>[];
   colors?: Record<string, string>;
-  stack?: boolean;
+  stack?: boolean | 'percent';
   annotations?: readonly ChartAnnotation[];
+  /** Explicit display and stack order; unlisted series keep their natural order. */
+  seriesOrder?: readonly string[];
+  /** Keep the largest grouped series and fold the rest into one residual series. */
+  seriesLimit?: { max: number; otherLabel?: string };
+  thresholds?: readonly ChartThreshold[];
+  /** Per-series mark override on axis charts. */
+  seriesMarks?: Record<string, ChartType>;
+  compare?: readonly ChartCompare<F>[];
+  yAxis?: ChartYAxisOptions;
+  timeZone?: string;
   rowSparklines?: Record<string, SparklineInput>;
   rowLinks?: Record<string, string>;
   locale?: string;
@@ -134,6 +173,29 @@ function refs(value: unknown, path: string, fields: readonly ResultField[]): Cha
 
 const isEpochMs = (value: unknown): value is number =>
   Number.isSafeInteger(value) && Math.abs(value as number) <= 8.64e15;
+
+function timestamp(value: unknown, path: string): number {
+  const time = isEpochMs(value)
+    ? value
+    : typeof value === 'string'
+      ? parseResultTimestamp(string(value, path, true))
+      : null;
+  if (time === null) fail(path, 'Expected a valid timestamp string or epoch milliseconds.');
+  return time;
+}
+
+function numeric(value: unknown, path: string): string {
+  const text = string(value, path, true);
+  if (!text.trim() || !Number.isFinite(Number(text)))
+    fail(path, 'Expected a finite numeric string.');
+  return text;
+}
+
+function list(value: unknown, path: string, max: number): unknown[] {
+  if (!Array.isArray(value) || value.length > max)
+    fail(path, `Expected an array of at most ${max} items.`);
+  return value;
+}
 
 function recordMap<T>(
   value: unknown,
@@ -240,7 +302,7 @@ export function parseChartDocument(value: unknown): ChartDocument {
             : 'axis';
   const kind = expected;
   const roles = {
-    axis: ['x', 'y', 'series'],
+    axis: ['x', 'y', 'series', 'y2', 'bands'],
     scatter: ['x', 'y', 'size', 'color'],
     distribution: ['category', 'value'],
     aggregate: ['values'],
@@ -256,6 +318,27 @@ export function parseChartDocument(value: unknown): ChartDocument {
         y: refs(e.y, 'spec.encoding.y', fields),
         ...(e.series === undefined ? {} : { series: field('series') })
       };
+      if (e.y2 !== undefined) {
+        if (e.series !== undefined)
+          fail('spec.encoding.y2', 'A secondary axis requires an ungrouped encoding.');
+        const y2 = refs(e.y2, 'spec.encoding.y2', fields);
+        const key = (r: ChartFieldRef) => JSON.stringify([r.name, r.data_type, r.occurrence]);
+        const primary = new Set(encoding.y.map(key));
+        if (y2.some((r) => primary.has(key(r))) || new Set(y2.map(key)).size !== y2.length)
+          fail('spec.encoding.y2', 'Each measure belongs to exactly one value axis.');
+        encoding.y2 = y2;
+      }
+      if (e.bands !== undefined)
+        encoding.bands = list(e.bands, 'spec.encoding.bands', 16).map((value, i) => {
+          const path = `spec.encoding.bands[${i}]`,
+            band = object(value, path, ['low', 'high', 'label', 'series']);
+          return {
+            low: ref(band.low, `${path}.low`, fields),
+            high: ref(band.high, `${path}.high`, fields),
+            ...(band.label === undefined ? {} : { label: string(band.label, `${path}.label`) }),
+            ...(band.series === undefined ? {} : { series: string(band.series, `${path}.series`) })
+          } satisfies AxisBand;
+        });
       break;
     case 'scatter':
       encoding = {
@@ -304,13 +387,45 @@ export function parseChartDocument(value: unknown): ChartDocument {
       'annotations',
       'rowSparklines',
       'rowLinks',
-      'locale'
+      'locale',
+      'seriesOrder',
+      'seriesLimit',
+      'thresholds',
+      'seriesMarks',
+      'compare',
+      'yAxis',
+      'timeZone'
     ]);
     const out: ChartOptions = {};
     result.options = out;
     if (options.interactive !== undefined)
       out.interactive = boolean(options.interactive, 'options.interactive');
     if (options.locale !== undefined) out.locale = resolveLocale(options.locale, 'options.locale');
+    if (options.timeZone !== undefined)
+      out.timeZone = resolveTimeZone(options.timeZone, 'options.timeZone');
+    if (options.yAxis !== undefined) {
+      const y = object(options.yAxis, 'options.yAxis', ['scale', 'min', 'max', 'softMax']);
+      const scale =
+        y.scale === undefined
+          ? undefined
+          : choice(y.scale, ['linear', 'log', 'symlog'], 'options.yAxis.scale');
+      const min = y.min === undefined ? undefined : numeric(y.min, 'options.yAxis.min');
+      const max = y.max === undefined ? undefined : numeric(y.max, 'options.yAxis.max');
+      const softMax =
+        y.softMax === undefined ? undefined : numeric(y.softMax, 'options.yAxis.softMax');
+      if (min !== undefined && max !== undefined && !(Number(min) < Number(max)))
+        fail('options.yAxis.max', 'Expected max greater than min.');
+      if (scale === 'log' && min !== undefined && !(Number(min) > 0))
+        fail('options.yAxis.min', 'Logarithmic scale requires positive min.');
+      if (scale === 'log' && max !== undefined && !(Number(max) > 0))
+        fail('options.yAxis.max', 'Logarithmic scale requires positive max.');
+      out.yAxis = {
+        ...(scale === undefined ? {} : { scale }),
+        ...(min === undefined ? {} : { min }),
+        ...(max === undefined ? {} : { max }),
+        ...(softMax === undefined ? {} : { softMax })
+      };
+    }
     if (options.colorStrategy !== undefined)
       out.colorStrategy = choice(
         options.colorStrategy,
@@ -345,7 +460,63 @@ export function parseChartDocument(value: unknown): ChartDocument {
       );
     if (options.labels !== undefined)
       out.labels = choice(options.labels, ['auto', 'none'], 'options.labels');
-    if (options.stack !== undefined) out.stack = boolean(options.stack, 'options.stack');
+    if (options.stack !== undefined)
+      out.stack = options.stack === 'percent' ? 'percent' : boolean(options.stack, 'options.stack');
+    if (options.seriesOrder !== undefined)
+      out.seriesOrder = list(options.seriesOrder, 'options.seriesOrder', 64).map((name, i) =>
+        string(name, `options.seriesOrder[${i}]`)
+      );
+    if (options.seriesLimit !== undefined) {
+      const limit = object(options.seriesLimit, 'options.seriesLimit', ['max', 'otherLabel']);
+      if (!Number.isInteger(limit.max) || Number(limit.max) < 1 || Number(limit.max) > 50)
+        fail('options.seriesLimit.max', 'Expected an integer between 1 and 50.');
+      out.seriesLimit = {
+        max: Number(limit.max),
+        ...(limit.otherLabel === undefined
+          ? {}
+          : { otherLabel: string(limit.otherLabel, 'options.seriesLimit.otherLabel', true) })
+      };
+    }
+    if (options.thresholds !== undefined)
+      out.thresholds = list(options.thresholds, 'options.thresholds', 16).map((entry, i) => {
+        const path = `options.thresholds[${i}]`,
+          t = object(entry, path, ['value', 'to', 'label', 'tone']),
+          value = numeric(t.value, `${path}.value`),
+          to = t.to === undefined ? undefined : numeric(t.to, `${path}.to`);
+        if (to !== undefined && !(Number(to) > Number(value)))
+          fail(`${path}.to`, 'Expected a band end greater than value.');
+        return {
+          value,
+          ...(to === undefined ? {} : { to }),
+          ...(t.label === undefined ? {} : { label: string(t.label, `${path}.label`) }),
+          ...(t.tone === undefined
+            ? {}
+            : {
+                tone: choice(
+                  t.tone,
+                  ['info', 'warning', 'danger', 'success', 'neutral'],
+                  `${path}.tone`
+                )
+              })
+        };
+      });
+    if (options.seriesMarks !== undefined)
+      out.seriesMarks = recordMap(
+        options.seriesMarks,
+        'options.seriesMarks',
+        'Too many series marks.',
+        (value, path) => choice(value, ['bar', 'line', 'area'], path)
+      );
+    if (options.compare !== undefined)
+      out.compare = list(options.compare, 'options.compare', 16).map((entry, i) => {
+        const path = `options.compare[${i}]`,
+          c = object(entry, path, ['field', 'baseline', 'label']);
+        return {
+          field: ref(c.field, `${path}.field`, fields),
+          baseline: ref(c.baseline, `${path}.baseline`, fields),
+          ...(c.label === undefined ? {} : { label: string(c.label, `${path}.label`) })
+        };
+      });
     if (options.orientation !== undefined)
       out.orientation = choice(
         options.orientation,
@@ -357,10 +528,23 @@ export function parseChartDocument(value: unknown): ChartDocument {
         fail('options.values', 'Expected a bounded display list.');
       out.values = options.values.map((value, i) => {
         const path = `options.values[${i}]`,
-          item = object(value, path, ['field', 'divisor', 'unit', 'decimals']),
+          item = object(value, path, ['field', 'divisor', 'unit', 'decimals', 'unitFamily']);
+        if (item.divisor === undefined && item.unitFamily === undefined)
+          fail(path, 'Expected divisor or unitFamily.');
+        if (item.divisor !== undefined && item.unitFamily !== undefined)
+          fail(path, 'Specify either divisor or unitFamily, not both.');
+        let divisor: string | undefined;
+        if (item.divisor !== undefined) {
           divisor = string(item.divisor, `${path}.divisor`);
-        if (!/^[1-9]\d*$/.test(divisor) || !Number.isFinite(Number(divisor)))
-          fail(`${path}.divisor`, 'Expected a finite positive integer string.');
+          if (!/^[1-9]\d*$/.test(divisor) || !Number.isFinite(Number(divisor)))
+            fail(`${path}.divisor`, 'Expected a finite positive integer string.');
+        }
+        const unitFamily =
+          item.unitFamily === undefined
+            ? undefined
+            : resolveUnitFamily(item.unitFamily, `${path}.unitFamily`);
+        if (unitFamily !== undefined && item.unit !== undefined)
+          fail(`${path}.unit`, 'unitFamily selects units automatically.');
         if (
           item.decimals !== undefined &&
           (!Number.isInteger(item.decimals) ||
@@ -370,7 +554,8 @@ export function parseChartDocument(value: unknown): ChartDocument {
           fail(`${path}.decimals`, 'Expected an integer between 0 and 8.');
         return {
           field: ref(item.field, `${path}.field`, fields),
-          divisor,
+          ...(divisor === undefined ? {} : { divisor }),
+          ...(unitFamily === undefined ? {} : { unitFamily }),
           ...(item.unit === undefined ? {} : { unit: string(item.unit, `${path}.unit`) }),
           ...(item.decimals === undefined ? {} : { decimals: Number(item.decimals) })
         };
@@ -384,23 +569,24 @@ export function parseChartDocument(value: unknown): ChartDocument {
         fail('options.annotations', 'Expected an array of at most 500 annotations.');
       out.annotations = options.annotations.map((entry, i) => {
         const path = `options.annotations[${i}]`;
-        const a = object(entry, path, ['time', 'label', 'description', 'kind', 'value', 'color']);
-        const validNum = isEpochMs(a.time);
-        const validStr =
-          typeof a.time === 'string' &&
-          parseResultTimestamp(string(a.time, `${path}.time`, true)) !== null;
-        if (!validNum && !validStr)
-          fail(`${path}.time`, 'Expected a valid timestamp string or epoch milliseconds.');
+        const a = object(entry, path, [
+          'time',
+          'endTime',
+          'label',
+          'description',
+          'kind',
+          'value',
+          'color'
+        ]);
+        const start = timestamp(a.time, `${path}.time`);
         const time = a.time as string | number;
-        let value: string | undefined;
-        if (a.value !== undefined) {
-          value = string(a.value, `${path}.value`, true);
-          if (!value.trim() || !Number.isFinite(Number(value)))
-            fail(`${path}.value`, 'Expected a finite numeric string.');
-        }
+        if (a.endTime !== undefined && !(timestamp(a.endTime, `${path}.endTime`) > start))
+          fail(`${path}.endTime`, 'Expected a range end after time.');
+        const value = a.value === undefined ? undefined : numeric(a.value, `${path}.value`);
         const color = a.color === undefined ? undefined : parseSafeColor(a.color, `${path}.color`);
         return {
           time,
+          ...(a.endTime === undefined ? {} : { endTime: a.endTime as string | number }),
           ...(a.label === undefined ? {} : { label: string(a.label, `${path}.label`) }),
           ...(a.description === undefined
             ? {}

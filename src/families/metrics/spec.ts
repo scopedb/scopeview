@@ -1,11 +1,11 @@
 import type {
-  ChartFieldRef,
-  ChartFieldInput,
   ChartColumnKind,
-  ResultField,
-  ResultColumnId
+  ChartFieldInput,
+  ChartFieldRef,
+  ResultColumnId,
+  ResultField
 } from '../../data/result.js';
-import { object, choice, boolean } from '../../data/validation.js';
+import { boolean, choice, object } from '../../data/validation.js';
 
 export type ChartType = 'bar' | 'line' | 'area';
 export type ChartDisplayType =
@@ -17,11 +17,24 @@ export type ChartDisplayType =
   | 'treemap'
   | 'heatmap';
 
+/** Shaded envelope between two measures, such as a p5–p95 quantile band. */
+export interface AxisBand<F = ChartFieldRef> {
+  low: F;
+  high: F;
+  label?: string;
+  /** Series whose identity paints the envelope. */
+  series?: string;
+}
+
 export interface AxisMapping {
   kind: 'axis';
   x: ResultColumnId;
+  /** Every plotted measure, including those listed in `y2`. */
   y: ResultColumnId[];
   groupBy?: ResultColumnId;
+  /** Measures from `y` projected against the secondary right-hand value axis. */
+  y2?: ResultColumnId[];
+  bands?: AxisBand<ResultColumnId>[];
 }
 
 export interface ScatterMapping {
@@ -67,13 +80,16 @@ export interface ChartConfig {
   mapping: ChartMapping;
   displayType: ChartDisplayType;
   /** Temporal bars stack by default. Independent usage series set `false` to group side by side. */
-  stack?: boolean;
+  stack?: boolean | 'percent';
 }
 
 export interface AxisEncoding<F = ChartFieldRef> {
   x: F;
   y: F[];
   series?: F;
+  /** Secondary right-hand value axis measures; requires an ungrouped encoding. */
+  y2?: F[];
+  bands?: readonly AxisBand<F>[];
 }
 
 export interface ScatterEncoding<F = ChartFieldRef> {
@@ -175,10 +191,11 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
     ['line', 'area', 'bar', 'scatter', 'pie', 'big-number', 'top-list', 'treemap', 'heatmap'],
     'config.displayType'
   );
-  if (config.stack !== undefined) boolean(config.stack, 'config.stack');
+  if (config.stack !== undefined && config.stack !== 'percent')
+    boolean(config.stack, 'config.stack');
   const { mapping } = config;
   const roles = {
-    axis: ['kind', 'x', 'y', 'groupBy'],
+    axis: ['kind', 'x', 'y', 'groupBy', 'y2', 'bands'],
     scatter: ['kind', 'x', 'y', 'size', 'color'],
     distribution: ['kind', 'category', 'value'],
     aggregate: ['kind', 'values'],
@@ -196,8 +213,18 @@ export function createChartSpec(dataset: ChartSpecDataset, config: ChartConfig):
     case 'axis':
       encoding = {
         x: fieldRef(dataset, mapping.x),
-        y: mapping.y.map((id) => fieldRef(dataset, id)),
-        series: mapping.groupBy ? fieldRef(dataset, mapping.groupBy) : undefined
+        y: mapping.y.filter((id) => !mapping.y2?.includes(id)).map((id) => fieldRef(dataset, id)),
+        series: mapping.groupBy ? fieldRef(dataset, mapping.groupBy) : undefined,
+        ...(mapping.y2?.length ? { y2: mapping.y2.map((id) => fieldRef(dataset, id)) } : {}),
+        ...(mapping.bands?.length
+          ? {
+              bands: mapping.bands.map((band) => ({
+                ...band,
+                low: fieldRef(dataset, band.low),
+                high: fieldRef(dataset, band.high)
+              }))
+            }
+          : {})
       };
       break;
     case 'scatter':
@@ -246,11 +273,22 @@ export function resolveChartSpec(dataset: ChartSpecDataset, spec: ChartSpec): Ch
     case 'area':
     case 'bar': {
       const { encoding } = spec;
+      const y2 = encoding.y2?.map(resolve);
       mapping = {
         kind: 'axis',
         x: resolve(encoding.x),
-        y: encoding.y.map(resolve),
-        groupBy: optional(encoding.series)
+        y: [...encoding.y.map(resolve), ...(y2 ?? [])],
+        groupBy: optional(encoding.series),
+        ...(y2?.length ? { y2 } : {}),
+        ...(encoding.bands?.length
+          ? {
+              bands: encoding.bands.map((band) => ({
+                ...band,
+                low: resolve(band.low),
+                high: resolve(band.high)
+              }))
+            }
+          : {})
       };
       break;
     }

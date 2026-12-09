@@ -14,7 +14,8 @@ export const ENTITY_LIMITS = Object.freeze({
   nodes: 100_000,
   text: TEXT_LIMIT,
   integerDigits: 40,
-  attributes: 64
+  attributes: 64,
+  events: 64
 });
 export interface Entity {
   readonly id: string;
@@ -50,26 +51,27 @@ export function integer(value: unknown, path: string, signed = false): string {
     );
   return result;
 }
+export function attributes(value: unknown, path: string): Entity['attributes'] {
+  const pairs = Object.entries(object(value, path));
+  if (pairs.length > ENTITY_LIMITS.attributes) fail(path, 'Too many attributes.');
+  return Object.fromEntries(
+    pairs.map(([key, value]) => {
+      text(key, `${path} key`);
+      if (typeof value === 'string') text(value, `${path}.${key}`);
+      else if (
+        value !== null &&
+        typeof value !== 'boolean' &&
+        !(typeof value === 'number' && Number.isFinite(value))
+      )
+        fail(`${path}.${key}`, 'Expected text, a finite number, boolean or null.');
+      return [key, value as string | number | boolean | null];
+    })
+  );
+}
 export function entity(value: unknown, path: string, extra: readonly string[]): Entity {
   const input = object(value, path, ['id', 'name', 'parentId', 'attributes', ...extra]);
-  let attributes: Entity['attributes'];
-  if (input.attributes !== undefined) {
-    const pairs = Object.entries(object(input.attributes, `${path}.attributes`));
-    if (pairs.length > ENTITY_LIMITS.attributes) fail(`${path}.attributes`, 'Too many attributes.');
-    attributes = Object.fromEntries(
-      pairs.map(([key, value]) => {
-        text(key, `${path}.attributes key`);
-        if (typeof value === 'string') text(value, `${path}.attributes.${key}`);
-        else if (
-          value !== null &&
-          typeof value !== 'boolean' &&
-          !(typeof value === 'number' && Number.isFinite(value))
-        )
-          fail(`${path}.attributes.${key}`, 'Expected text, a finite number, boolean or null.');
-        return [key, value as string | number | boolean | null];
-      })
-    );
-  }
+  const values =
+    input.attributes !== undefined ? attributes(input.attributes, `${path}.attributes`) : undefined;
   return {
     id: text(input.id, `${path}.id`, true),
     name: text(input.name, `${path}.name`, true),
@@ -78,17 +80,32 @@ export function entity(value: unknown, path: string, extra: readonly string[]): 
           parentId: input.parentId === null ? null : text(input.parentId, `${path}.parentId`, true)
         }
       : {}),
-    ...(attributes ? { attributes } : {})
+    ...(values ? { attributes: values } : {})
   };
 }
-export function documentHeader(input: Record<string, unknown>): EntityDocument {
+/** `choices` admits family options whose values must be one of the listed literals. */
+export function documentHeader(
+  input: Record<string, unknown>,
+  choices: Readonly<Record<string, readonly unknown[]>> = {}
+): EntityDocument {
   if (input.version !== 1) fail('version', 'Only document version 1 is supported.');
   const result: EntityDocument = { version: 1 };
   if (input.title !== undefined) result.title = text(input.title, 'title');
   if (input.description !== undefined) result.description = text(input.description, 'description');
   if (input.options !== undefined) {
-    const options = object(input.options, 'options', ['interactive', 'rowHeight', 'locale']);
+    const options = object(input.options, 'options', [
+      'interactive',
+      'rowHeight',
+      'locale',
+      ...Object.keys(choices)
+    ]);
     result.options = {};
+    for (const [key, values] of Object.entries(choices))
+      if (options[key] !== undefined) {
+        if (!values.includes(options[key]))
+          fail(`options.${key}`, `Expected ${values.join(' or ')}.`);
+        (result.options as Record<string, unknown>)[key] = options[key];
+      }
     if (options.interactive !== undefined)
       result.options.interactive = boolean(options.interactive, 'options.interactive');
     if (options.locale !== undefined)

@@ -3,12 +3,13 @@ import type {
   ChartInteraction,
   ChartScene,
   MeasureText,
-  RenderModel
+  RenderModel,
+  SceneMark
 } from '../../core/scene.js';
 import type { ViewportState } from '../../core/viewport.js';
 import { fitLabel, layoutAxisLabels } from '../../core/labels.js';
 import { sparseTicks } from '../../core/axes.js';
-import { compactFormat } from '../../data/compact-format.js';
+import { compactFormat, formatShareBigInt } from '../../data/compact-format.js';
 import {
   entityLabelInset as tokenEntityLabelInset,
   entityLabelInsetY as tokenEntityLabelInsetY,
@@ -20,6 +21,8 @@ import {
   reportInset as tokenReportInset
 } from '../../theme/visual-tokens.js';
 import { ratio, type Entity, type EntityDocument, type HierarchyIssue } from './model.js';
+import type { CompiledTrace } from '../trace.js';
+import type { CompiledProfile } from '../profile.js';
 
 export interface HierarchyItem<Source extends Entity> {
   id: string;
@@ -28,6 +31,18 @@ export interface HierarchyItem<Source extends Entity> {
   row: number;
   color: string;
   interaction: ChartInteraction<Source>;
+  /** Tree column (waterfall): indentation depth, label and child disclosure. */
+  depth?: number;
+  label?: string;
+  parent?: boolean;
+  /** Compact reading beside the interval when the pane leaves room. */
+  note?: string;
+  /** 2px critical-path accent paint along the top edge. */
+  accent?: string;
+  /** Point events as domain fractions. */
+  events?: readonly { at: number; fill: string; stroke: string }[];
+  /** Outside an active search match; painted subdued. */
+  dimmed?: boolean;
 }
 /** Row intervals are nonoverlapping; query only viewport rows and intersecting intervals. */
 export class RowIntervalIndex<Source extends Entity> {
@@ -97,6 +112,10 @@ export interface HierarchyView<Source extends Entity> {
   domainSize: bigint;
   formatValue(value: bigint, resolution: bigint): string;
   axisTitle: string;
+  /** One row per source with a tree column when wide enough (trace waterfall). */
+  tree?: boolean;
+  /** Roots at the bottom with stacks growing upward. */
+  flame?: boolean;
 }
 export function createView<Source extends Entity>(
   input: Omit<HierarchyView<Source>, 'index' | 'byId' | 'navigation' | 'rowHeight'>
@@ -149,10 +168,13 @@ export function layoutHierarchy<Source extends Entity>(
     viewport.scrollOffset < 0
   )
     throw new RangeError('Invalid scene size or viewport.');
+  const gutter =
+    view.tree && width >= 360 && axes !== 'none' ? Math.min(220, Math.round(width * 0.32)) : 0;
+  const left0 = HIERARCHY_PADDING.left;
   const rect = {
-    x: HIERARCHY_PADDING.left,
+    x: left0 + gutter,
     y: axes === 'full' ? HIERARCHY_PADDING.top : tokenReportInset,
-    width: Math.max(1, width - HIERARCHY_PADDING.left - HIERARCHY_PADDING.right),
+    width: Math.max(1, width - left0 - HIERARCHY_PADDING.right - gutter),
     height: hierarchyViewportHeight(height, axes)
   };
   const rowHeight = fitRows
@@ -169,7 +191,7 @@ export function layoutHierarchy<Source extends Entity>(
     width,
     height,
     rect,
-    clipRect: rect,
+    clipRect: gutter ? { ...rect, x: left0, width: rect.width + gutter } : rect,
     marks: [],
     xTicks: [],
     yTicks: [],
@@ -192,13 +214,66 @@ export function layoutHierarchy<Source extends Entity>(
       view.rowCount - 1,
       Math.ceil((viewport.scrollOffset + rect.height) / rowHeight)
     );
-  for (const item of view.index.query(viewport.start, viewport.end, first, last)) {
+  const textFits = markHeight >= labelSize + tokenEntityLabelInsetY * 2,
+    paneEnd = rect.x + rect.width;
+  if (gutter)
+    scene.marks.push({
+      kind: 'rect',
+      x: rect.x - 5,
+      y: rect.y,
+      width: 1,
+      height: rect.height,
+      fill: 'var(--color-chart-grid)'
+    });
+  // A tree column lists every row in range, including intervals outside the horizontal zoom.
+  for (const item of view.index.query(
+    gutter ? 0 : viewport.start,
+    gutter ? 1 : viewport.end,
+    first,
+    last
+  )) {
     const left = Math.max(rect.x, x(item.start)),
-      right = Math.min(rect.x + rect.width, x(item.end));
-    const y = rect.y + item.row * rowHeight - viewport.scrollOffset;
+      right = Math.min(paneEnd, x(item.end));
+    const y = view.flame
+      ? rect.y + rect.height - (item.row + 1) * rowHeight + viewport.scrollOffset
+      : rect.y + item.row * rowHeight - viewport.scrollOffset;
     const key = item.interaction.key;
-    if (right > left) {
+    const push = (mark: SceneMark) =>
+      scene.marks.push(item.dimmed ? ({ ...mark, opacity: 0.28 } as SceneMark) : mark);
+    const middle = y + markHeight / 2;
+    // The tree cell is an invisible keyed target: tiny and zero-width spans stay reachable
+    // from their label, and hover/pin contour the cell without inventing interval paint.
+    if (gutter)
       scene.marks.push({
+        kind: 'rect',
+        key,
+        x: left0,
+        y,
+        width: rect.x - 10 - left0,
+        height: markHeight,
+        fill: 'transparent'
+      });
+    if (gutter && textFits) {
+      const prefix = view.collapsed.has(item.id) ? '▸ ' : item.parent ? '▾ ' : '';
+      const indent = left0 + Math.min((item.depth ?? 0) * 10, gutter / 2);
+      const label = fitLabel(
+        prefix + item.label,
+        rect.x - 10 - indent,
+        measureLabel,
+        4 + prefix.length
+      );
+      if (label)
+        push({
+          kind: 'text',
+          x: indent,
+          y: middle,
+          text: label,
+          fontSize: labelSize,
+          fill: 'var(--color-text-primary)'
+        });
+    }
+    if (right > left) {
+      push({
         kind: 'rect',
         key,
         x: left,
@@ -207,7 +282,9 @@ export function layoutHierarchy<Source extends Entity>(
         height: markHeight,
         fill: item.color
       });
-      if (markHeight >= labelSize + tokenEntityLabelInsetY * 2) {
+      if (item.accent)
+        push({ kind: 'rect', x: left, y, width: right - left, height: 2, fill: item.accent });
+      if (!gutter && textFits) {
         const prefix = view.collapsed.has(item.id) ? '▸ ' : '';
         const label = fitLabel(
           prefix + item.interaction.tooltip.title!,
@@ -222,10 +299,10 @@ export function layoutHierarchy<Source extends Entity>(
           right - left >= tokenEntityOverflowInset * 2 &&
           right - left >= measureLabel('…') + tokenEntityOverflowInset * 2;
         if (label || overflow)
-          scene.marks.push({
+          push({
             kind: 'text',
             x: label ? left + labelInset : (left + right - measureLabel('…')) / 2,
-            y: y + markHeight / 2,
+            y: middle,
             text: label || '…',
             fontSize: labelSize,
             fill: 'var(--color-chart-entity-label-dark)',
@@ -237,11 +314,43 @@ export function layoutHierarchy<Source extends Entity>(
           });
       }
     }
+    const end = x(item.end);
+    if (
+      gutter &&
+      item.note &&
+      textFits &&
+      end >= rect.x &&
+      end + 4 + measureLabel(item.note) <= paneEnd
+    )
+      push({
+        kind: 'text',
+        x: end + 4,
+        y: middle,
+        text: item.note,
+        fontSize: labelSize,
+        fill: 'var(--color-text-secondary)'
+      });
+    for (const event of item.events ?? []) {
+      const at = x(event.at);
+      if (at >= rect.x && at <= paneEnd)
+        push({
+          kind: 'circle',
+          x: at,
+          y: middle,
+          radius: 2.5,
+          fill: event.fill,
+          stroke: event.stroke
+        });
+    }
     const interaction = {
       ...item.interaction,
-      anchor: { x: (left + right) / 2, y: y + markHeight / 2 },
+      anchor: { x: (left + right) / 2, y: middle },
       points: [],
-      ...(right > left ? { hitRect: { x: left, y, width: right - left, height: rowHeight } } : {}),
+      ...(gutter
+        ? { hitRect: { x: left0, y, width: paneEnd - left0, height: rowHeight } }
+        : right > left
+          ? { hitRect: { x: left, y, width: right - left, height: rowHeight } }
+          : {}),
       ...(view.kind === 'trace'
         ? {
             interval: {
@@ -323,3 +432,66 @@ function fractionInteger(fraction: number, total: bigint): bigint {
   const denominator = 1n << BigInt(-shift);
   return (mantissa * total + denominator / 2n) / denominator;
 }
+
+export interface HierarchySearch {
+  query: string;
+  matchedIds: Set<string>;
+  matchedCount: number;
+  totalCount: number;
+  /** Profiles: inclusive weight of matched frames, never counting a nested match twice. */
+  matchedWeight?: bigint;
+  totalWeight?: bigint;
+  matchedShare?: string;
+}
+/** Case-insensitive match on name, service, file and text/number attribute values. */
+export function searchHierarchy(
+  compiled: CompiledTrace | CompiledProfile,
+  query: string
+): HierarchySearch {
+  const needle = query.trim().toLowerCase(),
+    tree = compiled.hierarchy,
+    matchedIds = new Set<string>();
+  if (needle)
+    for (const source of tree.sources) {
+      const values: unknown[] = [
+        source.name,
+        'service' in source ? source.service : 'file' in source ? source.file : undefined,
+        ...Object.values(source.attributes ?? {})
+      ];
+      if (
+        values.some(
+          (value) =>
+            (typeof value === 'string' || typeof value === 'number') &&
+            String(value).toLowerCase().includes(needle)
+        )
+      )
+        matchedIds.add(source.id);
+    }
+  const result: HierarchySearch = {
+    query,
+    matchedIds,
+    matchedCount: matchedIds.size,
+    totalCount: tree.sources.length
+  };
+  if (compiled.kind === 'profile') {
+    const inside = new Set<string>();
+    let matchedWeight = 0n;
+    // Pre-order visits parents first, so nested matches are already inside a counted frame.
+    for (const source of compiled.hierarchy.order)
+      if (source.parentId && inside.has(source.parentId)) inside.add(source.id);
+      else if (matchedIds.has(source.id)) {
+        inside.add(source.id);
+        matchedWeight += compiled.weights.get(source.id)!.total;
+      }
+    result.matchedWeight = matchedWeight;
+    result.totalWeight = compiled.totalWeight;
+    result.matchedShare = formatShareBigInt(
+      matchedWeight,
+      compiled.totalWeight,
+      undefined,
+      compiled.document.options?.locale
+    );
+  }
+  return result;
+}
+export const searchHierarchyView = searchHierarchy;

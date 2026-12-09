@@ -73,7 +73,7 @@ Updates carry `origin`, `changed` and a copied full state. A new connection rece
 
 A `LinkedHighlight` has `inspectionKey: string | null` and `cursor: number | null`. The cursor is a fraction of the current plot width. Convert shared nanoseconds using the current chart domain and return `null` outside it. Profile width measures weight, so it needs an entity mapping rather than a time projection.
 
-The binding reprojects on `scope-ready` and guards synchronous feedback. Call its returned `disconnect()` on unmount. Passive highlights do not pin, open an inspector or move focus; local hover and selection take precedence. The same `linkedHighlight` property is available on `ChartRuntime` for custom hosts. See the complete consumer in [`examples/linked-analysis.html`](../examples/linked-analysis.html).
+The binding reprojects on `scope-ready` and guards synchronous feedback. When `project` is omitted on a temporal `<scope-chart>`, `bindChartLinks` projects `cursorTimeNs` automatically using `projectTimeCursorNs` against the chart's compiled time domain. For headless views (`createChart`, `createTrace`), use `enableChartLinks(view, group, { onLinkedInspect })` from `@scopedb/scopeview/interactions` to synchronize cursors, windows and live panel readouts across multi-panel dashboards without floating-tooltip clutter, and `enableRangeSelection(view, binding)` for headless time brushing. Call its returned `disconnect()` on unmount. Passive highlights do not pin, open an inspector or move focus; local hover and selection take precedence. The same `linkedHighlight` property is available on `ChartRuntime` for custom hosts. See the complete consumer in [`examples/linked-analysis.html`](../examples/linked-analysis.html).
 
 ## Controlled metric ranges
 

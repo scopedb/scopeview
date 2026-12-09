@@ -537,3 +537,24 @@ test('unsupported Node is a process-level runtime failure before reading the doc
   );
   diagnostic(result, 4, 'ERR_SCOPEVIEW_NODE_VERSION');
 });
+
+test('render --format svg emits pure standalone SVG to stdout and files across themes', async (t) => {
+  const { root, run } = await fixture(t);
+  const stdoutResult = run(['render', 'document.json', '--format', 'svg', '-o', '-']);
+  assert.equal(stdoutResult.status, 0, stdoutResult.stderr);
+  assert.match(stdoutResult.stdout.trim(), /^<svg[\s>][\s\S]*<\/svg>$/);
+
+  const fileResult = run([
+    'render',
+    'document.json',
+    '--format=svg',
+    '--theme=dark',
+    '-o',
+    'bar.svg',
+    '--json'
+  ]);
+  assert.equal(fileResult.status, 0, fileResult.stderr);
+  assert.equal(JSON.parse(fileResult.stdout).format, 'svg');
+  const svgFile = await readFile(join(root, 'bar.svg'), 'utf8');
+  assert.match(svgFile.trim(), /^<svg[\s>][\s\S]*<\/svg>$/);
+});

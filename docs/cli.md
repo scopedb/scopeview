@@ -46,7 +46,7 @@ bunx @scopedb/scopeview render chart.json --output chart.html
 
 :::
 
-To select a specific release, append its version to the package name, for example `bunx @scopedb/scopeview@0.2.0 --help`.
+To select a specific release, append its version to the package name, for example `bunx @scopedb/scopeview@0.3.0 --help`.
 
 All three commands run the same CLI with Node.js; `bunx` respects its Node.js shebang. The package contains the library and CLI resources and needs no install script or separate binary download.
 
@@ -101,8 +101,8 @@ The document is required. Rendering validates it before export; running `validat
 
 | Option                         | Required? | Default    | Contract                                                        |
 | ------------------------------ | --------- | ---------- | --------------------------------------------------------------- |
-| `--output <path>`, `-o <path>` | Yes       | None       | Destination file; `-` writes HTML to stdout                     |
-| `--format html\|fragment`      | No        | `html`     | Complete HTML document or embeddable fragment                   |
+| `--output <path>`, `-o <path>` | Yes       | None       | Destination file; `-` writes HTML or SVG to stdout              |
+| `--format html\|fragment\|svg` | No        | `html`     | Complete HTML document, embeddable HTML fragment, or standalone SVG |
 | `--theme <mode\|path>`         | No        | `light`    | `light`, `dark`, `system`, or a theme JSON file path            |
 | `--fonts`                      | No        | Off        | Embed Inter Latin font bytes at weights 400 and 600             |
 | `--no-caption`                 | No        | Off        | Hide the authored title/description and caption legend          |

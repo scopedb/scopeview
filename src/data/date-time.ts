@@ -1,7 +1,32 @@
+import { fail } from './validation.js';
+
 /** UI presentation only. Never use these labels as query literals or raw result values. */
 type Instant = Date | number | string;
 const cache = new Map<string, Intl.DateTimeFormat>();
 const zoneCache = new Map<string, Intl.DateTimeFormat>();
+const resolvedZones = new Map<string, string>();
+
+/** Validate an explicit zone, canonicalizing `utc` to `UTC`; omitted zones stay undefined. */
+export function resolveTimeZone(timeZone?: unknown, path = 'options.timeZone'): string | undefined {
+  if (timeZone === undefined) return undefined;
+  const message = 'Expected UTC or a valid IANA time zone.';
+  if (typeof timeZone !== 'string') fail(path, message);
+  const trimmed = timeZone.trim();
+  if (!trimmed || trimmed.length > 64) fail(path, message);
+  if (trimmed.toUpperCase() === 'UTC') return 'UTC';
+  let canonical = resolvedZones.get(trimmed);
+  if (canonical === undefined) {
+    try {
+      canonical = new Intl.DateTimeFormat('en-US', { timeZone: trimmed }).resolvedOptions()
+        .timeZone;
+    } catch {
+      fail(path, message);
+    }
+    if (resolvedZones.size >= 64) resolvedZones.clear();
+    resolvedZones.set(trimmed, canonical);
+  }
+  return canonical;
+}
 let cachedLocalZone: string | undefined;
 let cachedLocalOffset: number | undefined;
 export function localTimeZone(): string {

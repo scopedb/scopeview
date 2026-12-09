@@ -1,7 +1,7 @@
 import { layoutContext, type MetricLayout } from './layout-common.js';
 import { categoryContext } from './categories.js';
 import { fitLabel } from '../../core/labels.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import type { PlotRect } from '../../core/scene.js';
 import {
   labelSize as tokenLabelSize,

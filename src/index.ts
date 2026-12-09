@@ -9,9 +9,12 @@ export { compileChart, parseChartDocument, DOCUMENT_LIMITS } from './families/me
 export { ChartValidationError } from './data/validation.js';
 export type {
   ChartAnnotation,
+  ChartCompare,
   ChartDocument,
   ChartDocumentInput,
   ChartOptions,
+  ChartThreshold,
+  ChartYAxisOptions,
   CompiledChart
 } from './families/metrics/document.js';
 export type { SparklineInput, SparklineSpec } from './data/sparkline.js';
@@ -23,8 +26,9 @@ export type {
   ToolbarOptions,
   ScopeChartAction
 } from './families/component-options.js';
-export { createChartSpec, fieldRef } from './families/metrics/spec.js';
+export { createChartSpec, fieldRef, resolveChartSpec } from './families/metrics/spec.js';
 export type {
+  AxisBand,
   ChartSpec,
   ChartSpecInput,
   ChartEncoding,
@@ -43,13 +47,22 @@ export type {
   QuantityDisplay
 } from './data/semantics.js';
 export type { TimeWindow } from './data/time.js';
+export type { UnitFamily } from './data/unit-format.js';
+export type { ScaleKind } from './families/metrics/scale.js';
 export {
   parseTraceDocument,
   compileTrace,
   createTraceView,
   layoutTrace
 } from './families/trace.js';
-export type { TraceSpan, TraceDocument, CompiledTrace, TraceView } from './families/trace.js';
+export type {
+  TraceSpan,
+  TraceSpanEvent,
+  TraceDocument,
+  CompiledTrace,
+  TraceView
+} from './families/trace.js';
+export { searchHierarchy } from './families/hierarchy/layout.js';
 export {
   parseProfileDocument,
   compileProfile,

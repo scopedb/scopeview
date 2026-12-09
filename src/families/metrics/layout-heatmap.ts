@@ -5,7 +5,7 @@ import { extent } from './scale.js';
 import { fitLabel } from '../../core/labels.js';
 import type { InspectionRow, PlotRect } from '../../core/scene.js';
 import { compactFormat, formatInspectionNumber } from '../../data/compact-format.js';
-import { formatQuantity } from '../../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import type { ResultRow } from '../../data/result.js';
 import { labelSize as tokenLabelSize } from '../../theme/visual-tokens.js';
 

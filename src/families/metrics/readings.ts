@@ -3,7 +3,8 @@ import type { LegendColumn } from '../component-options.js';
 import { chartColumn } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
 import { ABSENCE_MISSING, ABSENCE_NULL } from '../../data/absence.js';
-import { formatQuantity, type QuantityDisplay } from '../../data/semantics.js';
+import type { QuantityDisplay } from '../../data/semantics.js';
+import { formatMetricQuantity as formatQuantity } from './quantity.js';
 
 /** Source-domain summaries: NULLs are excluded from arithmetic, never converted to zero. */
 export function legendReadings(compiled: CompiledChart, columns: readonly LegendColumn[]) {

@@ -1,12 +1,13 @@
 # ScopeView
 
-A small Canvas chart library for metric charts (including 2D heatmaps and composite KPI scalars), trace timelines and flame graphs, with a CLI for exporting offline HTML. ScopeView preserves exact source readings, shares WCAG 2.1 AA contrast-verified light/dark tokens and has no runtime npm dependencies.
+A small Canvas and SVG chart library for metric charts (including 2D heatmaps, multi-column summary tables, and composite KPI scalars), trace waterfalls and differential flame graphs, with a CLI for exporting offline HTML or standalone SVG. ScopeView preserves exact source readings, shares WCAG 2.1 AA contrast-verified light/dark tokens and has no runtime npm dependencies.
 
 Read the full guides and interactive gallery at [scopeview.scopedb.io](https://scopeview.scopedb.io).
 
 ## Highlights
 
-- **Eleven tree-shaken views**: `line`, `area`, `bar` (`/chart/axis`), `scatter` (`/chart/scatter`), `heatmap` (`/chart/heatmap`), `pie` donut (`/chart/donut`), `top-list` (`/chart/top-list`), `treemap` (`/chart/treemap`), composite KPI scalars (`/scalar`), trace waterfalls (`/trace`), and CPU flame graphs (`/flame`).
+- **Modular tree-shaken views & utilities**: `line`, `area`, `bar` (`/chart/axis`), `scatter` (`/chart/scatter`), `heatmap` (`/chart/heatmap`), `pie` donut (`/chart/donut`), `top-list` (`/chart/top-list`), `treemap` (`/chart/treemap`), multi-column summary tables (`/chart/table`), composite KPI scalars (`/scalar`), trace waterfalls (`/trace`), flame graphs (`/flame`), SQL/ScopeDB result inference (`/infer`), and DOM-free SVG rendering (`/svg`).
+- **Dashboard & observability primitives**: auto-scaling semantic `unitFamily` formatting (`bytes-iec`, `bytes-si`, `duration-ns/ms/s`, `percent`, `currency-usd`, `rate`), `log`/`symlog` scales and explicit Y-axis bounds, explicit `'UTC'` and IANA `timeZone` alignment, horizontal SLO `thresholds` and time-range `annotations`, dual-axis `y2` combo marks, quantile `bands`, time-shifted `compare` ghost baselines, `seriesLimit` `"Other"` rollup, and zero-boilerplate multi-panel `ChartLinkGroup` cursor sync.
 - **String-backed exact readings**: 64-bit counters, nanosecond trace spans, and high-precision decimals stay encoded as strings from JSON input through interactive inspection.
 - **Honest absence grammar**: declared time-series outages (`semantics.time.gapIntervals`) render with 45° diagonal hatching, low-sample heatmap cells show diagonal hatch overlays, and real zeros (`0`), explicit `NULL`s, and missing observations (`—`) remain visually distinct.
 - **WCAG 2.1 AA light/dark tokens & two-weight typography**: automated contrast checks verify every text, outcome, semantic status, and series token across light and dark themes, paired with Inter `400`/`600` tabular figures (`tnum`) and unified tooltips.

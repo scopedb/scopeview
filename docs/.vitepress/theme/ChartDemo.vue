@@ -94,12 +94,13 @@ const optionsOpen = ref(false);
 const optionPatch = ref<DemoOptions>({});
 const source = computed(() => {
   const document = demoDocument(family.value);
-  return optionPatch.value.interactive === undefined
-    ? document
-    : {
-        ...document,
-        options: { ...document.options, interactive: optionPatch.value.interactive }
-      };
+  const interactive = optionPatch.value.interactive;
+  if (interactive === undefined) return document;
+  if (document.kind === 'trace')
+    return { ...document, options: { ...document.options, interactive } };
+  if (document.kind === 'profile')
+    return { ...document, options: { ...document.options, interactive } };
+  return { ...document, options: { ...document.options, interactive } };
 });
 const ui = computed(() => {
   const { interactive: _, ...patch } = optionPatch.value;

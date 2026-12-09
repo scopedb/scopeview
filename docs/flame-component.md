@@ -16,7 +16,7 @@ Follow [Run an example](examples.md#run-an-example) for project setup and the de
 
 ## Supply self weights
 
-Each frame needs `id`, `name` and a non-negative integer-string `selfWeight`. Supply **self weights**, not inclusive totals: ScopeView adds descendants to determine each frame's width. Use `parentId` to connect the tree, and `unit` for its weight unit, such as samples or bytes. Optional `file` and `line` fields preserve source locations. Repeated names stay distinct when their IDs differ. See [profile documents](data.md#profile-documents).
+Each frame needs `id`, `name` and a non-negative integer-string `selfWeight`. Supply **self weights**, not inclusive totals: ScopeView adds descendants to determine each frame's width. Use `parentId` to connect the tree, `unit` for its weight unit (such as samples or bytes), and optional `baselineSelfWeight` to render a differential flame graph colored on ScopeView's diverging regression scale with exact baseline and signed delta readings. Set `options: { orientation: 'flame' }` for bottom-up call stacks or omit it for top-down `'icicle'` trees. Optional `file` and `line` fields preserve source locations, and `searchHierarchy(compiled, query)` computes matched weight share. Repeated names stay distinct when their IDs differ. See [profile documents](data.md#profile-documents).
 
 Root widths partition the total supplied weight. Sibling order follows the input. Collapsing changes visibility without changing weight; zero-weight frames retain keyboard readings.
 

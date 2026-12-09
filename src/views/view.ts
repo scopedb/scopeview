@@ -17,9 +17,17 @@ import {
   themeProperties,
   type ChartTheme
 } from '../theme/config.js';
-import { ViewHost, type ChartView } from './host.js';
+import { ViewHost, type ChartView as HostView } from './host.js';
 import { interactionHosts, type ViewportDriver } from './interactions.js';
-export type { ChartTheme, ChartView, ThemeConfig, ThemeMode } from './host.js';
+export type { ChartTheme, ThemeConfig, ThemeMode } from './host.js';
+export interface ViewUpdateOptions {
+  /** Keep hidden series that still exist in the replacement snapshot. */
+  preserveViewState?: boolean;
+}
+export interface ChartView extends HostView {
+  /** Invalid input throws before replacing the current view. */
+  update(document: unknown, options?: ViewUpdateOptions): void;
+}
 import type { ViewOptions } from './options.js';
 export type { ViewOptions } from './options.js';
 
@@ -57,6 +65,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   #host: HTMLElement;
   #tokenNames: readonly string[];
   #applied = new Map<string, string>();
+  #watchers = new Set<(target: ChartInteraction<Source> | null) => void>();
   #notifications = new InspectionNotifications<Source>(() => {
     const session = this.runtime.session;
     return {
@@ -165,7 +174,26 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
         this.runtime.selectable = enabled;
         if (!enabled) this.clearInspection();
       },
-      cleanup: (callback) => this.cleanup(callback)
+      cleanup: (callback) => this.cleanup(callback),
+      canvas: this.canvas,
+      scene: () => this.runtime.model,
+      watch: (listener) => {
+        this.#watchers.add(listener);
+        return () => this.#watchers.delete(listener);
+      },
+      paint: (overlay) => {
+        Object.assign(this.runtime.overlay, overlay);
+        this.repaint();
+      },
+      quiet: () => this.hideReading(),
+      hidden: (names) => {
+        // Relayout reconciles selection: targets and series readings of hidden series disappear.
+        if (names && !this.disposed) {
+          this.runtime.session.setHidden(names);
+          this.changed();
+        }
+        return this.runtime.session.hidden;
+      }
     });
     const dismiss = (event: Event) => {
       if (event.composedPath().includes(this.element)) return;
@@ -188,6 +216,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     this.#readingVisible = true;
     const batch = this.#notifications.capture();
     const { target, series } = batch.state.inspect;
+    for (const watch of this.#watchers) watch(target);
     if (!target || this.options.tooltip === false) {
       hideInspection(this.#tooltip);
     } else {
@@ -231,6 +260,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     this.#position = null;
     this.#notifications.invalidate('inspect');
     hideInspection(this.#tooltip);
+    for (const watch of this.#watchers) watch(null);
     this.#report(this.#notifications.capture());
   }
   clearInspection() {
