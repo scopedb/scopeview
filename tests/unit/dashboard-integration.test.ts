@@ -1,7 +1,6 @@
 import Ajv2020 from 'ajv/dist/2020.js';
-import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
 import schema from '../../schemas/v1/document.schema.json';
 import { compileChart, compileProfile, compileTrace, layoutChart } from '../../src/index.js';
 import { fromQueryResult, inferChartSpec } from '../../src/infer.js';
@@ -207,7 +206,7 @@ describe('v0.3.0 dashboard & observability cross-module integration', () => {
     expect(renderDocumentToSvg(profileDoc)).toContain('<svg ');
   });
 
-  it('infers chart spec from raw ScopeDB query results and exports SVG via CLI', () => {
+  it('infers chart spec from raw ScopeDB query results and renders inferred document to SVG', () => {
     const result = fromQueryResult({
       columns: [
         { name: 'query_id', data_type: 'uuid' },
@@ -223,11 +222,11 @@ describe('v0.3.0 dashboard & observability cross-module integration', () => {
     expect(inferred.scenario).toBe('timeseries');
     expect(inferred.spec?.visualization).toBe('line');
 
-    const svgOut = execFileSync(
-      process.execPath,
-      ['node/cli.mjs', 'render', 'examples/documents/bar.json', '--format', 'svg', '-o', '-'],
-      { encoding: 'utf8' }
-    );
+    const svgOut = renderDocumentToSvg({
+      version: 1,
+      data: result,
+      spec: inferred.spec!
+    });
     expect(svgOut.trim().startsWith('<svg ')).toBe(true);
     expect(readFileSync('schemas/v1/document.schema.json', 'utf8')).toContain('"unitFamily"');
   });
