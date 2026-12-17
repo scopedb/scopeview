@@ -9,9 +9,6 @@ tail_consumers = [{ service = "scopedb-tail" }]
 pattern = "scopeview.scopedb.io"
 custom_domain = true
 
-[build]
-command = "pnpm docs:build"
-
 [assets]
 binding = "ASSETS"
 directory = ".local/docs-site"

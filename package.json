@@ -170,7 +170,7 @@
     "docs:build": "pnpm build && vitepress build docs",
     "docs:preview": "vitepress preview docs --host 127.0.0.1",
     "test:docs": "playwright test --config playwright.docs.config.ts",
-    "docs:deploy": "wrangler deploy",
+    "docs:deploy": "pnpm docs:build && wrangler deploy",
     "test:node": "node --test tests/node/*.test.mjs",
     "test:package": "node tests/package/run.mjs",
     "build:cli": "pnpm build && node scripts/distribution.mjs",
