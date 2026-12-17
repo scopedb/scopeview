@@ -8,7 +8,7 @@ Read [module ownership](development/architecture.md) before changing architectur
 
 ## Everyday commands
 
-Run `pnpm verify` before submitting a change. It checks formatting and types, runs unit tests, builds the package, and then tests the built Node API, consumer bundles, browser behavior and installed npm package. Run `pnpm docs:build` when changing documentation.
+Run `pnpm verify` before submitting a change. It checks formatting and types, runs unit tests, builds the package, and then tests the built Node API, consumer bundles, browser behavior and installed npm package. Run `pnpm docs:build` when changing documentation; Cloudflare Workers Builds (`scopeview-docs`) automatically uploads PR previews and deploys `https://scopeview.scopedb.io` on merges to `main`.
 
 | Command                             | Purpose                                                                                  |
 | ----------------------------------- | ---------------------------------------------------------------------------------------- |
