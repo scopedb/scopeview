@@ -387,6 +387,7 @@ test('supports toolbar search, double-click zoom with minimap scrubbing, and wat
       return g.viewport.end - g.viewport.start;
     })
     .toBeLessThan(0.95);
+  await settleRendering(page);
 
   const minimap = await page.locator('#trace').evaluate((node) => {
     const el = node as ScopeTraceElement;
@@ -406,7 +407,16 @@ test('supports toolbar search, double-click zoom with minimap scrubbing, and wat
     const doc = el.document!;
     el.document = { ...doc, options: { ...doc.options, layout: 'waterfall' } };
   });
+  await settleRendering(page);
   await expect(page.locator('#trace')).toHaveAttribute('data-state', 'ready');
+  await expect
+    .poll(() =>
+      page.locator('#trace').evaluate((node) => {
+        const el = node as ScopeTraceElement;
+        return el.scene?.interactions.some((i) => i.disclosureRect);
+      })
+    )
+    .toBe(true);
   const beforeCount = (await geometry(page, '#trace')).navigation;
   expect(beforeCount).toBeGreaterThan(1);
 
