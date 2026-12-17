@@ -5,12 +5,12 @@ workers_dev = false
 preview_urls = true
 tail_consumers = [{ service = "scopedb-tail" }]
 
+[previews]
+tail_consumers = []
+
 [[routes]]
 pattern = "scopeview.scopedb.io"
 custom_domain = true
-
-[build]
-command = "pnpm docs:build"
 
 [assets]
 binding = "ASSETS"
