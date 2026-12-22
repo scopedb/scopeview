@@ -6,7 +6,7 @@ Read the full guides and interactive gallery at [scopeview.scopedb.io](https://s
 
 ## Choose a starting point
 
-Try the [single-chart gallery](docs/examples.md) or run `pnpm docs:dev` and open `/playground` to inspect linked rows and export SVG. The [composed view preview](docs/composition.md) uses a local package build. For generated layouts, start with [agent handoff](docs/agents.md).
+Try the [single-chart gallery](https://scopeview.scopedb.io/examples.html) or open the [view playground](https://scopeview.scopedb.io/playground.html) to inspect linked rows and export SVG. Follow [composed views](https://scopeview.scopedb.io/composition.html) to build the example. For generated layouts, start with [agent handoff](https://scopeview.scopedb.io/agents.html).
 
 ## Highlights
 

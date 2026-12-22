@@ -7,7 +7,7 @@ export const sidebar = [
     items: [
       { text: 'Overview', link: '/overview' },
       { text: 'Getting started', link: '/getting-started' },
-      { text: 'Composed views · Preview', link: '/composition' },
+      { text: 'Composed views', link: '/composition' },
       { text: 'Agent handoff', link: '/agents' },
       { text: 'Chart families', link: '/charts' },
       { text: 'Data format', link: '/data' },
@@ -39,7 +39,7 @@ export const sidebar = [
     collapsed: true,
     items: [
       { text: 'Headless API', link: '/headless' },
-      { text: 'View API · Preview', link: '/view-api' },
+      { text: 'View API', link: '/view-api' },
       { text: 'Document options', link: '/options' },
       { text: 'CLI reference', link: '/cli' },
       { text: 'Web Components', link: '/api' },

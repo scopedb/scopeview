@@ -14,7 +14,7 @@ Choose a chart, try its options and copy the three files below it. **Docs** open
 
 ## Run an example
 
-These steps install the single-chart package. For linked views, follow [Install the preview](composition.md#install-the-preview) instead. The source tabs use npm package imports and JSON modules. Use a build tool that resolves both, such as Vite. The steps below create a small local application with Node.js 24+.
+For the linked chart and table example, follow [Composed views](composition.md#install) instead. The source tabs use npm package imports and JSON modules. Use a build tool that resolves both, such as Vite. The steps below create a small local application with Node.js 24+.
 
 ### Create a project
 

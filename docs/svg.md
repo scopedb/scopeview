@@ -8,7 +8,7 @@ Use SVG for a static figure. To preserve interactive inspection for one document
 
 ## One document
 
-Save this as `export.mjs` alongside a [chart document](data.md) named `chart.json`. Run `node export.mjs` with Node.js 24+ and a build containing `/svg`.
+Save this as `export.mjs` alongside a [chart document](data.md) named `chart.json`. Run `node export.mjs` with Node.js 24+ and `@scopedb/scopeview` installed.
 
 ```js
 import { writeFile } from 'node:fs/promises';
@@ -21,7 +21,7 @@ await writeFile('chart.svg', svg);
 
 ## Composed view
 
-The [preview](composition.md) exports the same bound view that the browser displays. After a successful update, read `ui.current` and `ui.theme` so the export matches the new data. Use the following line inside the update handler in [Inspect and update](composition.md#inspect-and-update). For a server render, pass the result of `bind` and a host theme directly.
+The [composed view API](composition.md) exports the same bound view that the browser displays. After a successful update, read `ui.current` and `ui.theme` so the export matches the new data. Use the following line inside the update handler in [Inspect and update](composition.md#inspect-and-update). For a server render, pass the result of `bind` and a host theme directly.
 
 ```ts
 const currentSvg = renderViewToSvg(ui.current, { width: 960, height: 300, theme: ui.theme });

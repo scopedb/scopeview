@@ -402,7 +402,7 @@ onBeforeUnmount(() => {
           <span class="sv-eyebrow">Integration</span>
           <h2 id="sv-workflows-title" class="sv-section__title">Choose an integration</h2>
           <p class="sv-section__lede">
-            For a single chart, start with a v1 document. For a linked report, <a class="sv-text-link" :href="withBase('/composition.html')">bind a ViewSpec to snapshots</a> in the preview.
+            For a single chart, start with a v1 document. For a linked report, <a class="sv-text-link" :href="withBase('/composition.html')">bind a ViewSpec to snapshots</a>.
           </p>
         </div>
 

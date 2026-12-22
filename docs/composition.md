@@ -6,17 +6,13 @@ description: Build a linked chart and table from a snapshot, update the data and
 
 In the [playground](playground.md), choose **13:00 UTC**, then **Load final counts**. The value moves from 91 to 295 while the same hour stays selected. This guide builds that example. For one chart with its data included, use [getting started](getting-started.md).
 
-## Install the preview
+## Install
 
-<p v-if="$frontmatter.previewDownload"><a :href="$frontmatter.previewDownload" download="scopeview.tgz">Download scopeview.tgz</a> for this preview. Save the file in a new folder.</p>
-
-Use Node.js 24+. The registry version 0.4.0 lacks `/browser`. If you have this development checkout, you can also build the tarball at its root with `pnpm install --frozen-lockfile` followed by `pnpm pack --out scopeview.tgz`. Install the file by path even if its version matches a registry release.
-
-Run these commands in the folder containing `scopeview.tgz`.
+Use Node.js 24+ in a new folder. Composed views require `@scopedb/scopeview` 0.5.0 or later. The same package includes the browser renderer and the DOM-free SVG exporter.
 
 ```sh
 npm init -y
-npm install ./scopeview.tgz
+npm install @scopedb/scopeview@0.5.0
 npm install --save-dev vite typescript
 ```
 

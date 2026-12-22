@@ -1,10 +1,10 @@
 ---
-description: Snapshot, ViewSpec, bind, readTime, mount and renderViewToSvg reference for the preview build.
+description: Snapshot, ViewSpec, bind, readTime, mount and renderViewToSvg reference for composed views.
 ---
 
 # View API
 
-Use the [preview setup](composition.md#install-the-preview). The root entry works without a DOM. Only import `/browser` on the client. The [playground](playground.md) exposes runnable code, the layout JSON and a table reading.
+Start with [installation](composition.md#install). The root entry works without a DOM. Only import `/browser` on the client. The [playground](playground.md) exposes runnable code, the layout JSON and a table reading.
 
 ## snapshot
 

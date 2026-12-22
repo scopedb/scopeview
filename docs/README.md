@@ -25,8 +25,6 @@ For multi-panel views, open the [playground](playground.md), follow [composed vi
 
 Follow [Run an example](examples.md#run-an-example) to create a project, save the source files and start or build it with Vite.
 
-To include a package download in a local preview, set `SCOPEVIEW_DOCS_PREVIEW_PACKAGE` to the absolute path of a matching development tarball when running `pnpm docs:build`. Run `pnpm docs:preview` to verify the result. Standard site builds omit the archive.
-
 ## Contribute
 
 The [contributor guide](../CONTRIBUTING.md) covers development, tests and architecture. The [release guide](../RELEASE.md) covers publication. Release history is in the [changelog](../CHANGELOG.md).

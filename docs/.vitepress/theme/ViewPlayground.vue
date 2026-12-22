@@ -118,7 +118,7 @@ function download() {
 
 <template>
   <div class="sv-lab" @keydown.esc="ui?.clearSelection()">
-    <div class="lab-path">ScopeView / Composed views · Preview</div>
+    <div class="lab-path">ScopeView / Composed views</div>
     <h1>Did checkout traffic drop?</h1>
     <p>Select <strong>13:00 UTC</strong> in the table, then load the final counts. Compare it with the zero at 10:00.</p>
     <section aria-label="View playground">
@@ -147,7 +147,7 @@ function download() {
       <a :href="withBase('/composition.html')">Build this view →</a>
     </div>
     <h2>Use this example</h2>
-    <p>Save <strong>main.ts</strong> in a Vite TypeScript project with the <a :href="withBase('/composition.html#install-the-preview')">preview package</a>. The code follows the controls above.</p>
+    <p>Save <strong>main.ts</strong> in a Vite TypeScript project with the <a :href="withBase('/composition.html#install')">ScopeView package</a>. The code follows the controls above.</p>
     <section aria-label="Example source">
       <div class="lab-tools">
         <button v-for="tab in (['main.ts','ViewSpec','Reading'] as const)" :key="tab" :aria-pressed="file === tab" @click="file = tab">{{ tab }}</button>

@@ -4,6 +4,8 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+## v0.5.0 (2026-12-22)
+
 ### Breaking changes
 
 - Metric pins based on row or annotation positions now clear on document replacement and are omitted from saved view state. Pie slices and uniquely labeled ranked categories follow their category across reordering. Discard old positional pins and treat new keys as opaque.
@@ -11,9 +13,7 @@ All significant changes to ScopeView are documented in this file.
 ### New features
 
 - Set `theme.colors.accent` to style actions, focus and time ranges independently of the chart palette.
-
 - Compose charts, tables and plain text from reusable result snapshots. Use `parseViewSpec` for external descriptions, `bind` to resolve host-provided sources, `mount` from `/browser` for linked time selections, and `renderViewToSvg` from `/svg` for static output.
-
 - Call `SceneHitIndex.pick(position, pathHit?)` to inspect targets, series and overlapping points without a browser. Custom hosts can restrict positional keys to one data snapshot with `identityScope`.
 - Use the host option `scatterId` with a unique source field name to retain the selected point across reordered snapshots. The chart document stays at version 1.
 
@@ -24,9 +24,7 @@ All significant changes to ScopeView are documented in this file.
 ### Bug fixes
 
 - Composed charts read inherited host styles on the first frame.
-
 - Import `resolveTheme` from `/theme` in TypeScript projects without DOM types.
-
 - Assign a declared gap's exclusive right edge to the next time bucket. Project time relative to the start of the domain to avoid shifting bucket boundaries at large timestamps.
 - Honor explicit SVG document heights below 48px, including header space. If the requested header leaves no plot area, increase the height or omit `includeHeader`.
 

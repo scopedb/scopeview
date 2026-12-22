@@ -4,7 +4,7 @@ description: Let an agent propose a ViewSpec using logical source names while th
 
 # Agent handoff
 
-A console and an agent can use the same [View API](view-api.md). The host owns the query, data access, theme and rendering. The agent can propose a layout using a source alias and a list of allowed fields. Use the [preview build](composition.md#install-the-preview) for this workflow.
+A console and an agent can use the same [View API](view-api.md). The host owns the query, data access, theme and rendering. The agent can propose a layout using a source alias and a list of allowed fields. Follow the [installation guide](composition.md#install) to run this workflow.
 
 ## Send a small contract
 

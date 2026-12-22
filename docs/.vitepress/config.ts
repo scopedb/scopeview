@@ -1,4 +1,4 @@
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitepress';
@@ -17,9 +17,6 @@ const base = process.env.SCOPEVIEW_DOCS_BASE || '/';
 if (!base.startsWith('/') || !base.endsWith('/')) {
   throw new Error('SCOPEVIEW_DOCS_BASE must start and end with a slash, for example /scopeview/.');
 }
-
-// Package downloads are opt-in for local preview bundles only.
-const previewPackage = process.env.SCOPEVIEW_DOCS_PREVIEW_PACKAGE;
 
 const landingFixtures = landingScenarios.map((scenario) => scenario.id);
 const embedModuleUrl = new URL('../../node/embed.mjs', import.meta.url).href;
@@ -121,12 +118,6 @@ export default defineConfig({
     ['meta', { name: 'twitter:image:alt', content: ogImageAlt }]
   ],
   transformPageData(pageData) {
-    if (
-      pageData.relativePath === 'composition.md' &&
-      previewPackage &&
-      process.env.NODE_ENV === 'production'
-    )
-      pageData.frontmatter.previewDownload = `${base}downloads/scopeview.tgz`;
     const pageTitle =
       !pageData.title || pageData.title === siteTitle
         ? siteTitle
@@ -200,7 +191,6 @@ export default defineConfig({
   async buildEnd(siteConfig) {
     const downloadsDir = join(siteConfig.outDir, 'downloads');
     await mkdir(downloadsDir, { recursive: true });
-    if (previewPackage) await copyFile(previewPackage, join(downloadsDir, 'scopeview.tgz'));
     await Promise.all(
       landingFixtures.map(async (name) => {
         const pair = await readFixturePair(name);
