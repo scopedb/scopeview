@@ -351,3 +351,20 @@ test('timestamp presentation preserves precision, offsets and exact raw readings
     rows: [['2026-12-22T03:00:00Z', '0']]
   });
 });
+
+test('the host can clear a composed selection once without disposing the surface', async ({
+  page
+}) => {
+  await page.evaluate(() => window.composed.ui.update(window.composed.pair));
+  await page.getByRole('button', { name: '0', exact: true }).press('Enter');
+  await expect(page.locator('tr[data-active]')).toHaveText('0');
+  await page.evaluate(() => {
+    window.composed.ui.clearSelection();
+    window.composed.ui.clearSelection();
+  });
+  await expect(page.locator('tr[data-active]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.composed.events)).toMatchObject([
+    { node: 'values' },
+    null
+  ]);
+});

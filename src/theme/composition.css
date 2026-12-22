@@ -83,6 +83,9 @@ td button {
   width: 100%;
   text-align: inherit;
 }
+tbody tr {
+  cursor: pointer;
+}
 tbody tr:hover {
   background: var(--color-surface-hover);
 }

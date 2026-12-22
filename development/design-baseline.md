@@ -45,7 +45,7 @@ Ordinary line/area comparison retains 35% of competing paint; scatter retains 65
 
 Composition adds a host around the existing chart surfaces. A column's initial text directly before a chart or table uses the title hierarchy to identify the data below it. Right-align numeric columns in left-to-right layouts. Use secondary header ink, a subtle header rule, and tabular numerals. Preserve exact readings. Only whole-minute UTC timestamps can drop zero seconds on screen, with the original timestamp available in the time element.
 
-The selected row pairs a neutral surface with a leading rule and stronger text. Keep keyboard focus and the linked time range distinct from data series. The default interaction color remains brand blue. Hosts may override this role via `colors.accent` without changing categorical, severity or KPI colors. Static SVG retains the table hierarchy and raw timestamps and omits interaction paint.
+All cells in a composed table row select the same reading with a pointer. The first cell supplies one keyboard stop per row. The selected row pairs a neutral surface with a leading rule and stronger text. Keep keyboard focus and the linked time range distinct from data series. The default interaction color remains brand blue. Hosts may override this role via `colors.accent` without changing categorical, severity or KPI colors. Static SVG retains the table hierarchy and raw timestamps and omits interaction paint.
 
 ## Typography and readings
 

@@ -17,6 +17,7 @@ export interface MountOptions {
 export interface MountedView {
   readonly current: BoundView;
   update(next: BoundView): Promise<boolean>;
+  clearSelection(): void;
   theme: ChartTheme;
   dispose(): void;
 }
@@ -82,12 +83,17 @@ function table(
     const end = Math.min(offset + pageSize, leaf.rows.length);
     for (const row of leaf.rows.slice(offset, end)) {
       const tr = body.insertRow();
+      const choose = () => select(leaf.reading([row]), leaf.at(row));
+      // One keyboard stop per row. Cell padding and numeric cells also accept taps.
+      tr.addEventListener('click', (event) => {
+        if (event.target instanceof Element && !event.target.closest('button')) choose();
+      });
       leaf.columns.forEach(({ index, field }, i) => {
         const td = tr.insertCell();
         td.className = field.data_type;
         const cell = row[index];
         const label = cell ?? 'NULL';
-        const target = i ? td : actionButton('', () => select(leaf.reading([row]), leaf.at(row)));
+        const target = i ? td : actionButton('', choose);
         if (target instanceof HTMLButtonElement) {
           target.type = 'button';
           td.append(target);
@@ -272,6 +278,9 @@ export function mount(host: HTMLElement, view: BoundView, options: MountOptions 
       if (disposed) throw new Error('Disposed view.');
       theme = defineTheme(value);
       active.setTheme(theme);
+    },
+    clearSelection() {
+      select(null);
     },
     async update(next) {
       const ticket = ++revision;

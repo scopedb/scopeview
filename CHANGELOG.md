@@ -19,7 +19,7 @@ All significant changes to ScopeView are documented in this file.
 
 ### Improvements
 
-- Composed views distinguish leading titles, align numeric columns and highlight the selected table row. Whole-minute UTC timestamps keep the original value for inspection and export.
+- Composed views distinguish leading titles, align numeric columns and highlight the selected table row. Click any cell to select its row and use `clearSelection()` to dismiss a linked selection from host controls. Whole-minute UTC timestamps keep the original value for inspection and export.
 
 ### Bug fixes
 
