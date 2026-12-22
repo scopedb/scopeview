@@ -1,3 +1,4 @@
+import { localScope } from './identity.js';
 import { add, frame, layoutContext, yTicks, type MetricLayout } from './layout-common.js';
 import { chartColumn, chartValue } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
@@ -303,6 +304,7 @@ export const layoutWaterfall: MetricLayout = (
         model,
         {
           key,
+          identityScope: localScope(compiled),
           sources: [step.source],
           anchor: { x: centerX, y: yEnd },
           points: [],
@@ -380,6 +382,7 @@ export const layoutWaterfall: MetricLayout = (
       model,
       {
         key,
+        identityScope: localScope(compiled),
         sources: [step.source],
         anchor: { x: centerX, y: topPx },
         points: [{ x: centerX, y: yEnd, color: paint.swatch }],

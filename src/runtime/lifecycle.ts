@@ -7,7 +7,8 @@ import type {
   RenderModel
 } from '../core/scene.js';
 import { inspectionText } from '../core/labels.js';
-import { CanvasRenderer } from '../renderers/canvas/renderer.js';
+import { SceneInput } from './scene-input.js';
+import { CanvasPainter } from '../renderers/canvas/renderer.js';
 import { canvasFont } from '../renderers/canvas/typography.js';
 import type { SceneLayout } from './types.js';
 
@@ -124,7 +125,16 @@ export abstract class RuntimeLifecycle<Source> {
     readonly active: ChartInteraction<Source> | null;
     setModel(model: RenderModel<Source> | null): void;
   };
-  protected readonly painter: CanvasRenderer<Source>;
+  protected readonly painter: CanvasPainter<Source>;
+  protected readonly input: SceneInput<Source>;
+  get model() {
+    return this.input.scene;
+  }
+  protected present(...args: Parameters<CanvasPainter<Source>['render']>) {
+    if (this.signal.aborted) return;
+    this.painter.render(...args);
+    this.input.update(args[0]);
+  }
   #events = new AbortController();
   protected readonly signal = this.#events.signal;
   #resize: ResizeObserver;
@@ -140,7 +150,8 @@ export abstract class RuntimeLifecycle<Source> {
     inspect: Inspect<Source>,
     protected options: LifecycleOptions<Source>
   ) {
-    this.painter = new CanvasRenderer(canvas, decoration, inspect);
+    this.painter = new CanvasPainter(canvas, decoration);
+    this.input = new SceneInput(this.painter.root, inspect, this.painter.paths.hit);
     this.painter.onBeforeExport = () => this.#flushForOutput();
     const signal = this.signal;
     this.#resize = new ResizeObserver(() => {
@@ -202,7 +213,7 @@ export abstract class RuntimeLifecycle<Source> {
     this.#visible = visible;
     if (!visible) {
       if (
-        this.painter.model !== null &&
+        this.model !== null &&
         this.#measurement !== null &&
         scheduled.delete(this as unknown as RuntimeLifecycle<unknown>)
       ) {
@@ -220,7 +231,7 @@ export abstract class RuntimeLifecycle<Source> {
   /** @internal */
   _measureForFrame(): FrameMeasurement | null {
     if (this.signal.aborted || !this.options.layout) return null;
-    if (!this.#visible && this.painter.model !== null && this.#measurement !== null) {
+    if (!this.#visible && this.model !== null && this.#measurement !== null) {
       this.#pixelsDirty = true;
       return null;
     }
@@ -231,11 +242,12 @@ export abstract class RuntimeLifecycle<Source> {
   /** @internal */
   _flushPaint(measurement: FrameMeasurement) {
     try {
-      const deferPixels = !this.#visible && this.painter.model !== null;
+      const deferPixels = !this.#visible && this.model !== null;
       this.paint(this.options.layout, 'paint', measurement, deferPixels);
     } catch (error) {
       this.#measurement = null;
       this.#pixelsDirty = false;
+      this.input.update(null);
       this.painter.model = null;
       this.session.setModel(null);
       this.canvas.replaceChildren();
@@ -265,7 +277,7 @@ export abstract class RuntimeLifecycle<Source> {
   }
   #invalidate(reason: PaintInvalidation = 'layout') {
     if (reason === 'layout') this.#measurement = null;
-    if (reason === 'paint' && !this.#visible && this.painter.model !== null && this.#measurement) {
+    if (reason === 'paint' && !this.#visible && this.model !== null && this.#measurement) {
       this.#pixelsDirty = true;
       return;
     }
@@ -276,7 +288,7 @@ export abstract class RuntimeLifecycle<Source> {
   refresh(reason: PaintInvalidation = 'layout') {
     if (this.signal.aborted) return;
     if (reason === 'layout') this.#measurement = null;
-    if (reason === 'paint' && !this.#visible && this.painter.model !== null && this.#measurement) {
+    if (reason === 'paint' && !this.#visible && this.model !== null && this.#measurement) {
       this.#pixelsDirty = true;
       return;
     }
@@ -298,7 +310,7 @@ export abstract class RuntimeLifecycle<Source> {
     if (width <= 0 || height <= 0) return;
     const style = preMeasured ? preMeasured.style : getComputedStyle(this.canvas);
     const font = canvasFont(this.canvas, style);
-    let scene = this.painter.model;
+    let scene = this.model;
     if (
       !scene ||
       width !== this.#measurement?.width ||
@@ -323,13 +335,11 @@ export abstract class RuntimeLifecycle<Source> {
     this.options.onRender?.(scene);
   }
   anchor(target: ChartInteraction<Source>) {
-    return this.painter.anchor(target);
+    return this.model?.interactionByKey.get(target.key)?.anchor ?? null;
   }
   protected announce() {
     const active = this.session.active;
-    const label = active
-      ? inspectionText(active)
-      : (this.painter.model?.ariaLabel ?? 'ScopeDB chart');
+    const label = active ? inspectionText(active) : (this.model?.ariaLabel ?? 'ScopeDB chart');
     if (label !== this.#lastAriaLabel) {
       this.#lastAriaLabel = label;
       this.canvas.setAttribute('aria-label', label);
@@ -346,6 +356,7 @@ export abstract class RuntimeLifecycle<Source> {
     this.#resize.disconnect();
     unobserveVisibility(this.canvas);
     this.release();
+    this.input.dispose();
     this.painter.dispose();
   }
 }

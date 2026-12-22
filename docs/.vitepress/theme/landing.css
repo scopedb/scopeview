@@ -9,7 +9,7 @@
   --sv-fg-strong: #11161d;
   --sv-fg: #252e3a;
   --sv-fg-muted: #596575;
-  --sv-fg-subtle: #7a8696;
+  --sv-fg-subtle: #596575;
   --sv-accent: #1e54e0;
   --sv-action-bg: #1e54e0;
   --sv-action-bg-hover: #1744ba;
@@ -34,7 +34,7 @@
   --sv-fg-strong: #f0f3f8;
   --sv-fg: #d7dee8;
   --sv-fg-muted: #98a3b3;
-  --sv-fg-subtle: #6e7989;
+  --sv-fg-subtle: #a3aec1;
   --sv-accent: #689bff;
   --sv-action-bg: #2c63f5;
   --sv-action-bg-hover: #3f73ff;
@@ -160,7 +160,7 @@
 
 .sv-hero__title {
   margin: 1.15rem 0 0;
-  font-size: clamp(2.35rem, 1.65rem + 3.4vw, 4rem);
+  font-size: clamp(2.35rem, 1.45rem + 2.6vw, 3.4rem);
   line-height: 1.06;
   font-weight: 700;
   letter-spacing: -0.03em;
@@ -183,6 +183,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
+  align-items: center;
   margin-top: 1.75rem;
 }
 
@@ -198,6 +199,7 @@
 .sv-hero__stat {
   display: flex;
   flex-direction: column-reverse;
+  justify-content: flex-end;
   gap: 2px;
   min-width: 0;
 }
@@ -411,7 +413,7 @@
 
 /* Shared Section Rhythm */
 .sv-section {
-  padding-block: clamp(3.5rem, 2.2rem + 5vw, 5.75rem);
+  padding-block: clamp(2.5rem, 1.8rem + 3vw, 4rem);
   border-top: 1px solid var(--sv-border);
 }
 
@@ -478,6 +480,13 @@
   background: var(--sv-surface);
 }
 
+.sv-principle:hover,
+.sv-principle:focus-visible {
+  background: var(--sv-surface-hover);
+}
+.sv-principle:hover .sv-principle__title {
+  color: var(--sv-accent);
+}
 .sv-principle__index {
   font-family: var(--vp-font-family-mono);
   font-size: 0.75rem;
@@ -893,6 +902,7 @@
   flex-wrap: wrap;
   justify-content: center;
   gap: 0.75rem;
+  align-items: center;
   margin-top: 1.75rem;
 }
 

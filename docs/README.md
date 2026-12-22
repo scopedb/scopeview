@@ -4,6 +4,8 @@ Read the [overview](overview.md) to choose an interface, or follow [getting star
 
 ## Start here
 
+For multi-panel views, open the [playground](playground.md), follow [composed views](composition.md), and use the [View API](view-api.md) for reference. See [agent handoff](agents.md) for generated layouts and [SVG export](svg.md) for static reports.
+
 1. [Overview](overview.md): understand the chart families, interfaces and source readings.
 2. [Getting started](getting-started.md): install, mount, update and dispose a chart.
 3. [Data format](data.md): prepare metric rows, trace spans or profile frames.

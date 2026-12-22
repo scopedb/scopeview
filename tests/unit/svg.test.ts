@@ -91,6 +91,21 @@ describe('renderDocumentToSvg', () => {
     }
   });
 
+  it('respects miniature sizes and reserves header space inside the requested height', () => {
+    const doc = example('line.json');
+    const mini = { width: 112, height: 35, axes: 'none' } as const;
+    const size = 'width="112" height="35" viewBox="0 0 112 35"';
+    expect(renderDocumentToSvg(doc, mini)).toContain(size);
+    expect(renderSceneToSvg(scene({ width: 112, height: 35 }))).toContain(size);
+    expect(renderDocumentToSvg(example('big-number.json'), mini)).toContain(size);
+    expect(renderDocumentToSvg(doc)).toContain('width="640" height="240"');
+    const titled = { ...doc, title: 'Requests', description: undefined };
+    expect(renderDocumentToSvg(titled, { ...mini, height: 65, includeHeader: true })).toContain(
+      'height="65"'
+    );
+    expect(() => renderDocumentToSvg(titled, { ...mini, includeHeader: true })).toThrow(RangeError);
+  });
+
   it('is deterministic', () => {
     const document = example('line.json');
     expect(renderDocumentToSvg(document)).toBe(renderDocumentToSvg(example('line.json')));

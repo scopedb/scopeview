@@ -177,6 +177,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
       cleanup: (callback) => this.cleanup(callback),
       canvas: this.canvas,
       scene: () => this.runtime.model,
+      flush: () => this.runtime.paint(),
       watch: (listener) => {
         this.#watchers.add(listener);
         return () => this.#watchers.delete(listener);

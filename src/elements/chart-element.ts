@@ -1,4 +1,5 @@
-import { object, boolean } from '../data/validation.js';
+import { identifyScatter } from '../families/metrics/identity.js';
+import { object, boolean, text } from '../data/validation.js';
 import {
   compileChart,
   type ChartDocument,
@@ -189,10 +190,16 @@ export class ScopeChartElement extends HTMLElement {
     this.refresh();
   }
   /** Replace data explicitly; preservation requires compatible family-owned identities. */
-  updateDocument(value: unknown, options: DocumentUpdateOptions = {}) {
-    object(options, 'options', ['preserveViewState']);
+  updateDocument(value: unknown, options: DocumentUpdateOptions & { scatterId?: string } = {}) {
+    object(options, 'options', ['preserveViewState', 'scatterId']);
+    if (options.scatterId !== undefined) text(options.scatterId, 'options.scatterId');
     if (options.preserveViewState !== undefined)
       boolean(options.preserveViewState, 'options.preserveViewState');
+    // Validate a host-provided identity rule before invalidating the displayed selection.
+    const keyed =
+      value !== null && options.scatterId !== undefined
+        ? identifyScatter(compileChart(value), options.scatterId)
+        : null;
     const previous = options.preserveViewState ? this.viewState : null;
     this.#stateTransaction = true;
     this.#propertySet = true;
@@ -203,7 +210,7 @@ export class ScopeChartElement extends HTMLElement {
     this.rangeSelection = null;
     this.#page = 0;
     try {
-      this.#compiled = value === null ? null : compileChart(value);
+      this.#compiled = value === null ? null : (keyed ?? compileChart(value));
       this.#error = null;
     } catch (error) {
       this.#compiled = null;
@@ -222,7 +229,11 @@ export class ScopeChartElement extends HTMLElement {
       version: 1,
       kind: 'metric',
       pinnedKey:
-        this.#pendingPin !== undefined ? this.#pendingPin : (this.#session.selected?.key ?? null),
+        this.#pendingPin !== undefined
+          ? this.#pendingPin
+          : this.#session.selected?.identityScope
+            ? null
+            : (this.#session.selected?.key ?? null),
       hiddenSeries: [...this.#session.hidden].sort()
     };
   }

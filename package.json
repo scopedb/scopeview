@@ -1,6 +1,6 @@
 {
   "name": "@scopedb/scopeview",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -10,7 +10,7 @@
   "bugs": {
     "url": "https://github.com/scopedb/scopeview/issues"
   },
-  "description": "Lightweight Canvas charts and HTML scalars with exact readings and no runtime dependencies.",
+  "description": "Interactive Canvas charts, linked tables and SVG reports with exact source readings and no runtime dependencies.",
   "keywords": [
     "canvas",
     "charts",
@@ -140,6 +140,10 @@
     "./theme": {
       "types": "./dist/theme.d.ts",
       "import": "./dist/theme.js"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
     }
   },
   "sideEffects": [

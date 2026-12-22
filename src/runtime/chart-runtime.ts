@@ -146,10 +146,11 @@ export class ChartRuntime<Source = ResultRow>
       );
     }
   }
-  get model() {
-    return this.painter.model;
+  override get model() {
+    return super.model;
   }
-  set model(value: ChartScene<Source> | null) {
+  override set model(value: ChartScene<Source> | null) {
+    this.input.update(value);
     this.painter.model = value;
   }
   get diagnostics() {
@@ -162,7 +163,7 @@ export class ChartRuntime<Source = ResultRow>
     deferPixels = false
   ) {
     const external = this.options.inspection;
-    this.painter.render(
+    this.present(
       scene,
       state ?? {
         inspectionKey: (external ? this.#focused : this.session.active)?.key ?? null,

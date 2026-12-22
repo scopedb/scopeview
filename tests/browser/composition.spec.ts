@@ -1,0 +1,370 @@
+import { test, expect } from '@playwright/test';
+import type { BoundView, Reading } from '../../src/index.js';
+import type { MountedView } from '../../src/browser.js';
+
+declare global {
+  interface Window {
+    composed: {
+      ui: MountedView;
+      first: BoundView;
+      pair: BoundView;
+      other: BoundView;
+      events: (Reading | null)[];
+    };
+  }
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto('/tests/browser/fixtures/blank.html');
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts',
+      browser = '/src/browser.ts';
+    const { bind, snapshot, parseViewSpec } = await import(entry);
+    const { mount } = await import(browser);
+    const host = document.createElement('div');
+    host.id = 'app';
+    document.body.append(host);
+    const make = (scope: string, revision: string, tail?: string) =>
+      snapshot(
+        {
+          fields: [
+            { name: 'time', data_type: 'timestamp' },
+            { name: 'count', data_type: 'number' }
+          ],
+          rows: Array.from({ length: tail ? 4 : 3 }, (_, i) => [
+            new Date(i * 3600000).toISOString(),
+            i === 3 ? tail : String(i)
+          ])
+        },
+        {
+          scope,
+          revision,
+          semantics: {
+            time: {
+              kind: 'buckets',
+              field: 'time',
+              intervalMs: 3600000,
+              window: { start: 0, end: 14400000 },
+              coverage: 'unknown',
+              gapIntervals: tail ? [] : [{ start: 10800000, end: 14400000 }]
+            }
+          }
+        }
+      );
+    const trend = (id: string) => ({
+      id,
+      kind: 'chart',
+      source: id,
+      linkTime: 'events',
+      spec: { visualization: 'line', encoding: { x: 'time', y: ['count'] } }
+    });
+    const first = bind(
+      { version: 1, root: trend('github') },
+      { github: make('github', '1', '10') }
+    );
+    const spec = parseViewSpec({
+      version: 1,
+      root: {
+        id: 'desk',
+        kind: 'group',
+        direction: 'column',
+        children: [
+          { id: 'title', kind: 'text', text: '<img> & charts' },
+          {
+            id: 'compare',
+            kind: 'group',
+            direction: 'row',
+            children: [trend('github'), trend('bluesky')]
+          },
+          { id: 'values', kind: 'table', source: 'github', linkTime: 'events', fields: ['count'] }
+        ]
+      }
+    });
+    const paired = (scope: string) =>
+      bind(spec, { github: make(scope, '2', '9007199254740993'), bluesky: make('bluesky', '1') });
+    const pair = paired('github'),
+      other = paired('different');
+    const events: (Reading | null)[] = [];
+    const ui = mount(host, first, { onSelect: (r: Reading | null) => events.push(r) });
+    window.composed = { ui, first, pair, other, events };
+  });
+});
+test('reparents a selected chart and links exact data across chart and table without replaying user events', async ({
+  page
+}) => {
+  const canvas = page.locator('[data-node=github] .canvas');
+  await canvas.press('End');
+  await canvas.press('Enter');
+  const out = page.locator('[data-node=github] output');
+  await expect(out).toContainText('03:00');
+  expect(
+    await page.evaluate(async () => {
+      const { ui, pair, first } = window.composed;
+      const next = ui.update(pair);
+      return [ui.current === first, await next, ui.current === pair];
+    })
+  ).toEqual([true, true, true]);
+  await expect(canvas).toBeFocused();
+  await expect(out).toHaveText('1970-01-01 03:00 UTC · count 9007199254740993');
+  await expect(page.locator('[data-node=values] output')).toBeHidden();
+  await expect(page.locator('[data-node=bluesky] output')).toContainText('Missing data');
+  await expect(page.locator('tr[data-active]')).toHaveText('9007199254740993');
+  await expect(page.locator('#app img')).toHaveCount(0);
+  await page.evaluate(() => {
+    window.composed.ui.theme = 'dark';
+  });
+  await expect(out).toContainText('03:00');
+  expect(await page.evaluate(() => window.composed.events.length)).toBe(1);
+  await page.evaluate(() => window.composed.ui.update(window.composed.other));
+  await expect(out).toBeHidden();
+  expect(await page.evaluate(() => window.composed.events)).toMatchObject([
+    { revision: '1', rows: [[expect.any(String), '10']] },
+    null
+  ]);
+  await page.getByRole('button', { name: '0', exact: true }).click();
+  await expect(out).toContainText('count 0');
+  await page.keyboard.press('Escape');
+  await expect(out).toBeHidden();
+});
+test('newer updates win, failure preserves the last commit and disposal cancels pending work', async ({
+  page
+}) => {
+  expect(
+    await page.evaluate(async () => {
+      const { ui, first, pair, other } = window.composed;
+      const winners = await Promise.all([ui.update(other), ui.update(pair)]);
+      let failed = false;
+      try {
+        await ui.update({} as BoundView);
+      } catch {
+        failed = true;
+      }
+      return [...winners, failed, ui.current === pair, ui.current !== first];
+    })
+  ).toEqual([false, true, true, true, true]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('#app .canvas')).toHaveCount(2);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(
+    await page.evaluate(() => {
+      const { ui, first } = window.composed;
+      const pending = ui.update(first);
+      ui.dispose();
+      ui.dispose();
+      return pending;
+    })
+  ).toBe(false);
+  await expect(page.locator('#app > *')).toHaveCount(0);
+});
+
+test('independent mounts page large tables and link the hidden time column across page boundaries', async ({
+  page
+}) => {
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts',
+      browser = '/src/browser.ts';
+    const { bind, snapshot } = await import(entry);
+    const { mount } = await import(browser);
+    const data = snapshot(
+      {
+        fields: [
+          { name: 't', data_type: 'timestamp' },
+          { name: 'v', data_type: 'number' }
+        ],
+        rows: Array.from({ length: 101 }, (_, i) => [new Date(i * 1000).toISOString(), String(i)])
+      },
+      {
+        scope: 'x',
+        revision: '1',
+        semantics: { time: { kind: 'buckets', intervalMs: 1000, field: 't', coverage: 'unknown' } }
+      }
+    );
+    const view = bind(
+      {
+        version: 1,
+        root: {
+          id: 'group',
+          kind: 'group',
+          direction: 'column',
+          children: [
+            {
+              id: 'plot',
+              kind: 'chart',
+              linkTime: 't',
+              source: 'data',
+              spec: { visualization: 'line', encoding: { x: 't', y: ['v'] } }
+            },
+            { id: 'data', kind: 'table', linkTime: 't', source: 'data', fields: ['v'] }
+          ]
+        }
+      },
+      { data }
+    );
+    for (const id of ['left', 'right']) {
+      const el = document.createElement('section');
+      el.id = id;
+      document.body.append(el);
+      mount(el, view);
+    }
+  });
+  const left = page.locator('#left'),
+    right = page.locator('#right');
+  await expect(left.locator('tbody tr')).toHaveCount(100);
+  await left.locator('.canvas').press('End');
+  await left.locator('.canvas').press('Enter');
+  await expect(left.locator('tbody tr[data-active]')).toHaveText('100');
+  await expect(right.locator('tbody tr')).toHaveCount(100);
+  await expect(right.locator('tbody tr[data-active]')).toHaveCount(0);
+  await left.getByRole('button', { name: 'Previous' }).click();
+  await expect(left.locator('tbody tr')).toHaveCount(100);
+});
+
+test('host controls can add a second chart without dismissing the selected hour', async ({
+  page
+}) => {
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.textContent = 'Compare';
+    button.addEventListener('click', () => window.composed.ui.update(window.composed.pair));
+    document.body.append(button);
+  });
+  const plot = page.locator('[data-node=github] .canvas');
+  await plot.press('End');
+  await plot.press('Enter');
+  await page.getByRole('button', { name: 'Compare' }).click();
+  await expect(page.locator('[data-node=bluesky] output')).toContainText('Missing data');
+  expect(await page.evaluate(() => window.composed.events.length)).toBe(1);
+});
+
+test('composed defaults, accent and inherited tokens keep the same data and keyboard selection', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.evaluate(async () => {
+    const { ui, pair } = window.composed;
+    const app = document.getElementById('app')!;
+    app.style.setProperty('--color-text-brand', '#114488');
+    app.style.setProperty('--scope-chart-height', '188px');
+    await ui.update(pair);
+  });
+  const canvas = page.locator('[data-node=github] .canvas');
+  const output = page.locator('[data-node=github] output');
+  await expect(canvas).toHaveCSS('height', '188px');
+  await canvas.press('End');
+  await canvas.press('Enter');
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(17, 68, 136)');
+  const current = page.locator('[data-node=values] tr[data-active] td');
+  await expect(current).toHaveCSS('text-align', 'end');
+  await expect(current).toHaveCSS('font-weight', '600');
+  await expect(current).toHaveText('9007199254740993');
+  await page.evaluate(() => {
+    window.composed.ui.theme = {
+      mode: 'dark',
+      colors: { accent: '#f0c370', mutedText: '#ead9bd', surface: '#151619' },
+      fontSize: 15
+    };
+  });
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(240, 195, 112)');
+  await expect(page.locator('#app th')).toHaveCSS('color', 'rgb(234, 217, 189)');
+  await expect(canvas).toHaveCSS('outline-color', 'rgb(240, 195, 112)');
+  await expect(current).toHaveCSS('font-size', '15px');
+  expect(
+    await output.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+    )
+  ).toBe(true);
+  expect(
+    await page.evaluate(() => {
+      const { ui, events } = window.composed;
+      const before = ui.theme;
+      try {
+        ui.theme = { colors: { accent: 'invalid' } };
+      } catch {
+        return ui.theme === before && events.length === 1;
+      }
+      return false;
+    })
+  ).toBe(true);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => {
+    window.composed.ui.theme = 'system';
+  });
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(17, 68, 136)');
+  await expect(page.locator('#app > .scopeview-view')).toHaveCSS(
+    'background-color',
+    'rgb(26, 32, 41)'
+  );
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('#app > .scopeview-view')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)'
+  );
+  await expect(current).toHaveText('9007199254740993');
+});
+test('timestamp presentation preserves precision, offsets and exact raw readings', async ({
+  page
+}) => {
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts';
+    const { snapshot, bind } = await import(entry);
+    const data = snapshot(
+      {
+        fields: [
+          { name: 'timestamp', data_type: 'timestamp' },
+          { name: 'value', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-12-22T03:00:00Z', '0'],
+          ['2026-12-22T03:00:00.000123Z', null],
+          ['2026-12-22T08:00:00+05:00', '9']
+        ]
+      },
+      { scope: 'test', revision: 'v1' }
+    );
+    await window.composed.ui.update(
+      bind(
+        {
+          version: 1,
+          root: {
+            kind: 'group',
+            direction: 'column',
+            id: 'summary',
+            children: [
+              { kind: 'text', text: 'Observed', id: 'heading' },
+              { kind: 'table', id: 'log', source: 'data', fields: ['timestamp', 'value'] }
+            ]
+          }
+        },
+        { data }
+      )
+    );
+  });
+  await expect(page.locator('[data-node=heading]')).toHaveCSS('font-size', '14px');
+  const times = page.locator('#app tbody button');
+  await expect(times).toHaveText([
+    '2026-12-22 03:00 UTC',
+    '2026-12-22T03:00:00.000123Z',
+    '2026-12-22T08:00:00+05:00'
+  ]);
+  await expect(times.first().locator('time')).toHaveAttribute('datetime', '2026-12-22T03:00:00Z');
+  await times.first().click();
+  expect(await page.evaluate(() => window.composed.events[0])).toMatchObject({
+    rows: [['2026-12-22T03:00:00Z', '0']]
+  });
+});
+
+test('the host can clear a composed selection once without disposing the surface', async ({
+  page
+}) => {
+  await page.evaluate(() => window.composed.ui.update(window.composed.pair));
+  await page.getByRole('button', { name: '0', exact: true }).press('Enter');
+  await expect(page.locator('tr[data-active]')).toHaveText('0');
+  await page.evaluate(() => {
+    window.composed.ui.clearSelection();
+    window.composed.ui.clearSelection();
+  });
+  await expect(page.locator('tr[data-active]')).toHaveCount(0);
+  expect(await page.evaluate(() => window.composed.events)).toMatchObject([
+    { node: 'values' },
+    null
+  ]);
+});

@@ -1,3 +1,4 @@
+import { localScope } from './identity.js';
 import { layoutContext, frame, yTicks, add, type MetricLayout } from './layout-common.js';
 import { extent, linear, numericAxis } from './scale.js';
 import { chartColumnLabel } from './dataset.js';
@@ -55,8 +56,12 @@ export const layoutScatter: MetricLayout = (compiled, hidden, width, height, mea
     model.yTitle = axisTitle(mapping.y);
   }
   const paints = new Map(visible.map((s) => [s.name, s.color]));
+  const fields = [mapping.x, mapping.y];
+  if (mapping.size) fields.push(mapping.size);
+  const keys = compiled.scatterKeys;
+  const identityScope = keys ? undefined : localScope(compiled);
   for (const row of rows) {
-    const key = `point:${row.id}`,
+    const key = `point:${keys?.[row.sourceIndex] ?? row.id}`,
       fill = paints.get(row.series)!;
     const anchor = { x: x(row.x), y: y(row.y) };
     const radius =
@@ -71,31 +76,15 @@ export const layoutScatter: MetricLayout = (compiled, hidden, width, height, mea
       opacity: tokenPointFillOpacity,
       key
     });
-    add(model, { key, anchor, points: [], sources: [row.source] }, () => ({
+    add(model, { key, identityScope, anchor, points: [], sources: [row.source] }, () => ({
       title: mapping.color ? row.series : undefined,
       context: mapping.color ? chartColumnLabel(dataset, mapping.color) : undefined,
       color: mapping.color ? fill : undefined,
-      rows: [
-        {
-          label: chartColumnLabel(dataset, mapping.x),
-          value: quantity(mapping.x, row.source),
-          format: 'number'
-        },
-        {
-          label: chartColumnLabel(dataset, mapping.y),
-          value: quantity(mapping.y, row.source),
-          format: 'number'
-        },
-        ...(mapping.size && row.size !== undefined
-          ? [
-              {
-                label: chartColumnLabel(dataset, mapping.size),
-                format: 'number' as const,
-                value: quantity(mapping.size, row.source)
-              }
-            ]
-          : [])
-      ]
+      rows: fields.map((id) => ({
+        label: chartColumnLabel(dataset, id),
+        value: quantity(id, row.source),
+        format: 'number' as const
+      }))
     }));
   }
   return finish(model);

@@ -147,10 +147,17 @@ export const DOCUMENT_LIMITS = Object.freeze({
   text: TEXT_LIMIT
 });
 
-function ref(value: unknown, path: string, fields: readonly ResultField[]): ChartFieldRef {
+export function ref(value: unknown, path: string, fields: readonly ResultField[]): ChartFieldRef;
+export function ref(value: unknown, path: string, fields?: readonly ResultField[]): ChartFieldInput;
+export function ref(
+  value: unknown,
+  path: string,
+  fields?: readonly ResultField[]
+): ChartFieldInput {
   if (typeof value === 'string') {
-    const name = string(value, path),
-      matches = fields.filter((field) => field.name === name);
+    const name = string(value, path);
+    if (!fields) return name;
+    const matches = fields.filter((field) => field.name === name);
     if (!matches.length) fail(path, `The chart field “${name}” is not available in this result.`);
     if (matches.length > 1)
       fail(
@@ -169,10 +176,10 @@ function ref(value: unknown, path: string, fields: readonly ResultField[]): Char
     occurrence: r.occurrence as number
   };
 }
-function refs(value: unknown, path: string, fields: readonly ResultField[]): ChartFieldRef[] {
+function refs(value: unknown, path: string, fields?: readonly ResultField[]): ChartFieldInput[] {
   if (!Array.isArray(value) || !value.length || value.length > DOCUMENT_LIMITS.columns)
     fail(path, 'Expected a nonempty field list.');
-  return value.map((v, i) => ref(v, `${path}[${i}]`, fields));
+  return Array.from(value, (v, i) => ref(v, `${path}[${i}]`, fields));
 }
 
 const isEpochMs = (value: unknown): value is number =>
@@ -217,28 +224,15 @@ function recordMap<T>(
   );
 }
 
-/** Decode untrusted JSON into an owned snapshot. No source object is retained. */
-export function parseChartDocument(value: unknown): ChartDocument {
-  const doc = object(value, 'document', [
-    'version',
-    'kind',
-    'title',
-    'description',
-    'data',
-    'spec',
-    'semantics',
-    'options'
-  ]);
-  if (doc.version !== 1) fail('version', 'Only document version 1 is supported.');
-  if (doc.kind !== undefined) choice(doc.kind, ['metric'], 'kind');
-  const input = object(doc.data, 'data', ['fields', 'rows']);
+export function parseResult(value: unknown): ResultSet {
+  const input = object(value, 'data', ['fields', 'rows']);
   if (
     !Array.isArray(input.fields) ||
     !input.fields.length ||
     input.fields.length > DOCUMENT_LIMITS.columns
   )
     fail('data.fields', `Expected 1–${DOCUMENT_LIMITS.columns} columns.`);
-  const fields = input.fields.map((value, i) => {
+  const fields = Array.from(input.fields, (value, i) => {
     const path = `data.fields[${i}]`,
       field = object(value, path, ['name', 'data_type']);
     return {
@@ -288,111 +282,211 @@ export function parseChartDocument(value: unknown): ChartDocument {
     }
     rows[i] = copy;
   }
-  const s = object(doc.spec, 'spec', ['visualization', 'encoding']);
-  const visualization = choice(
-    s.visualization,
-    [
-      'line',
-      'area',
-      'bar',
-      'scatter',
-      'pie',
-      'big-number',
-      'top-list',
-      'treemap',
-      'heatmap',
-      'waterfall'
-    ],
-    'spec.visualization'
-  );
-  const expected =
-    visualization === 'scatter'
-      ? 'scatter'
-      : visualization === 'heatmap'
-        ? 'heatmap'
-        : visualization === 'waterfall'
-          ? 'waterfall'
-          : ['pie', 'top-list', 'treemap'].includes(visualization)
-            ? 'distribution'
-            : visualization === 'big-number'
-              ? 'aggregate'
-              : 'axis';
-  const kind = expected;
+  return { fields, rows };
+}
+
+export function parseMetricSpec(value: unknown, fields: readonly ResultField[]): ChartSpec;
+export function parseMetricSpec(value: unknown): ChartSpec<ChartFieldInput>;
+export function parseMetricSpec(
+  value: unknown,
+  fields?: readonly ResultField[]
+): ChartSpec<ChartFieldInput> {
+  const s = object(value, 'spec', ['visualization', 'encoding']);
+  const axis = ['x', 'y', 'series', 'y2', 'bands'];
+  const distribution = ['category', 'value'];
   const roles = {
-    axis: ['x', 'y', 'series', 'y2', 'bands'],
+    line: axis,
+    area: axis,
+    bar: axis,
     scatter: ['x', 'y', 'size', 'color'],
-    distribution: ['category', 'value'],
-    aggregate: ['values'],
+    pie: distribution,
+    'big-number': ['values'],
+    'top-list': distribution,
+    treemap: distribution,
     heatmap: ['x', 'y', 'value', 'sampleSize'],
     waterfall: ['category', 'value', 'kind']
   };
-  const e = object(s.encoding, 'spec.encoding', roles[kind]);
+  const visualization = choice(
+    s.visualization,
+    Object.keys(roles) as (keyof typeof roles)[],
+    'spec.visualization'
+  );
+  const keys = roles[visualization];
+  const e = object(s.encoding, 'spec.encoding', keys);
   const field = (key: string) => ref(e[key], `spec.encoding.${key}`, fields);
-  let encoding: ChartSpec['encoding'];
-  switch (kind) {
-    case 'axis':
-      encoding = {
-        x: field('x'),
-        y: refs(e.y, 'spec.encoding.y', fields),
-        ...(e.series === undefined ? {} : { series: field('series') })
-      };
-      if (e.y2 !== undefined) {
-        if (e.series !== undefined)
-          fail('spec.encoding.y2', 'A secondary axis requires an ungrouped encoding.');
-        const y2 = refs(e.y2, 'spec.encoding.y2', fields);
-        const key = (r: ChartFieldRef) => JSON.stringify([r.name, r.data_type, r.occurrence]);
-        const primary = new Set(encoding.y.map(key));
-        if (y2.some((r) => primary.has(key(r))) || new Set(y2.map(key)).size !== y2.length)
-          fail('spec.encoding.y2', 'Each measure belongs to exactly one value axis.');
-        encoding.y2 = y2;
-      }
-      if (e.bands !== undefined)
-        encoding.bands = list(e.bands, 'spec.encoding.bands', 16).map((value, i) => {
-          const path = `spec.encoding.bands[${i}]`,
-            band = object(value, path, ['low', 'high', 'label', 'series']);
-          return {
-            low: ref(band.low, `${path}.low`, fields),
-            high: ref(band.high, `${path}.high`, fields),
-            ...(band.label === undefined ? {} : { label: string(band.label, `${path}.label`) }),
-            ...(band.series === undefined ? {} : { series: string(band.series, `${path}.series`) })
-          } satisfies AxisBand;
-        });
-      break;
-    case 'scatter':
-      encoding = {
-        x: field('x'),
-        y: field('y'),
-        ...(e.size === undefined ? {} : { size: field('size') }),
-        ...(e.color === undefined ? {} : { color: field('color') })
-      };
-      break;
-    case 'distribution':
-      encoding = { category: field('category'), value: field('value') };
-      break;
-    case 'aggregate':
-      encoding = { values: refs(e.values, 'spec.encoding.values', fields) };
-      break;
-    case 'heatmap':
-      encoding = {
-        x: field('x'),
-        y: field('y'),
-        value: field('value'),
-        ...(e.sampleSize === undefined ? {} : { sampleSize: field('sampleSize') })
-      };
-      break;
-    case 'waterfall':
-      encoding = {
-        category: field('category'),
-        value: field('value'),
-        ...(e.kind === undefined ? {} : { kind: field('kind') })
-      };
-      break;
+  let encoding: ChartSpec<ChartFieldInput>['encoding'] | Record<string, ChartFieldInput>;
+  if (keys === axis) {
+    encoding = {
+      x: field('x'),
+      y: refs(e.y, 'spec.encoding.y', fields),
+      ...(e.series === undefined ? {} : { series: field('series') })
+    };
+    if (e.y2 !== undefined) {
+      if (e.series !== undefined)
+        fail('spec.encoding.y2', 'A secondary axis requires an ungrouped encoding.');
+      const y2 = refs(e.y2, 'spec.encoding.y2', fields);
+      const key = (r: ChartFieldInput) => JSON.stringify(r);
+      const primary = new Set(encoding.y.map(key));
+      if (y2.some((r) => primary.has(key(r))) || new Set(y2.map(key)).size !== y2.length)
+        fail('spec.encoding.y2', 'Each measure belongs to exactly one value axis.');
+      encoding.y2 = y2;
+    }
+    if (e.bands !== undefined)
+      encoding.bands = Array.from(list(e.bands, 'spec.encoding.bands', 16), (value, i) => {
+        const path = `spec.encoding.bands[${i}]`,
+          band = object(value, path, ['low', 'high', 'label', 'series']);
+        return {
+          low: ref(band.low, `${path}.low`, fields),
+          high: ref(band.high, `${path}.high`, fields),
+          ...(band.label === undefined ? {} : { label: string(band.label, `${path}.label`) }),
+          ...(band.series === undefined ? {} : { series: string(band.series, `${path}.series`) })
+        } satisfies AxisBand<ChartFieldInput>;
+      });
+  } else if (visualization === 'big-number') {
+    encoding = { values: refs(e.values, 'spec.encoding.values', fields) };
+  } else {
+    // Other families bind exactly one field per role.
+    const optional = ['size', 'color', 'sampleSize', 'kind'];
+    const names = keys.filter((k) => e[k] !== undefined || !optional.includes(k));
+    encoding = Object.fromEntries(names.map((k) => [k, field(k)]));
   }
+  return { visualization, encoding } as ChartSpec<ChartFieldInput>;
+}
+
+export function parseSemantics(value: unknown, fields: readonly ResultField[]): ResultSemantics {
+  const semantics = object(value, 'semantics', ['time', 'provenance']);
+  const result: ResultSemantics = {};
+  if (semantics.time !== undefined) {
+    const kind = choice(
+      object(semantics.time, 'semantics.time').kind,
+      ['points', 'buckets'],
+      'semantics.time.kind'
+    );
+    const t = object(
+      semantics.time,
+      'semantics.time',
+      kind === 'points'
+        ? ['kind', 'field', 'window', 'gapIntervals']
+        : [
+            'kind',
+            'field',
+            'window',
+            'intervalMs',
+            'coverage',
+            'completeThrough',
+            'valueKind',
+            'gapIntervals'
+          ]
+    );
+    const epochRange = (value: unknown, path: string, keys: readonly string[], msg: string) => {
+      const r = object(value, path, keys);
+      if (!isEpochMs(r.start) || !isEpochMs(r.end) || r.start >= r.end) fail(path, msg);
+      return r as { start: number; end: number; label?: unknown };
+    };
+    let window: { start: number; end: number } | undefined;
+    if (t.window !== undefined) {
+      const w = epochRange(
+        t.window,
+        'semantics.time.window',
+        ['start', 'end'],
+        'Expected an ordered epoch-millisecond window.'
+      );
+      window = { start: w.start, end: w.end };
+    }
+    let gapIntervals: TimeGapInterval[] | undefined;
+    if (t.gapIntervals !== undefined) {
+      if (!Array.isArray(t.gapIntervals) || t.gapIntervals.length > DOCUMENT_LIMITS.rows)
+        fail(
+          'semantics.time.gapIntervals',
+          `Expected an array of at most ${DOCUMENT_LIMITS.rows} gap intervals.`
+        );
+      const parsedGaps: TimeGapInterval[] = Array.from(t.gapIntervals, (item, i) => {
+        const path = `semantics.time.gapIntervals[${i}]`;
+        const g = epochRange(
+          item,
+          path,
+          ['start', 'end', 'label'],
+          'Expected an ordered epoch-millisecond interval.'
+        );
+        return {
+          start: g.start,
+          end: g.end,
+          ...(g.label === undefined ? {} : { label: string(g.label, `${path}.label`) })
+        };
+      });
+      gapIntervals = normalizeGapIntervals(parsedGaps, window);
+    }
+    const field = ref(t.field, 'semantics.time.field', fields);
+    if (kind === 'buckets') {
+      if (!Number.isSafeInteger(t.intervalMs) || Number(t.intervalMs) < 1)
+        fail('semantics.time.intervalMs', 'Expected a positive integer interval.');
+      if (
+        t.completeThrough !== undefined &&
+        (!isEpochMs(t.completeThrough) ||
+          (window && (t.completeThrough < window.start || t.completeThrough > window.end)))
+      )
+        fail('semantics.time.completeThrough', 'Expected a watermark inside the time window.');
+      result.time = {
+        kind,
+        field,
+        intervalMs: Number(t.intervalMs),
+        coverage: choice(t.coverage, ['complete', 'limited', 'unknown'], 'semantics.time.coverage'),
+        ...(t.completeThrough === undefined ? {} : { completeThrough: Number(t.completeThrough) }),
+        ...(window ? { window } : {}),
+        ...(t.valueKind === undefined
+          ? {}
+          : { valueKind: choice(t.valueKind, ['count', 'number'], 'semantics.time.valueKind') }),
+        ...(gapIntervals === undefined ? {} : { gapIntervals })
+      };
+    } else
+      result.time = {
+        kind,
+        field,
+        ...(window ? { window } : {}),
+        ...(gapIntervals === undefined ? {} : { gapIntervals })
+      };
+  }
+  if (semantics.provenance !== undefined) {
+    const p = object(semantics.provenance, 'semantics.provenance', [
+      'kind',
+      'scope',
+      'approximate',
+      'description'
+    ]);
+    result.provenance = {
+      kind: choice(p.kind, ['rows', 'bins', 'entities'], 'semantics.provenance.kind'),
+      scope: choice(p.scope, ['returned', 'sample', 'matching'], 'semantics.provenance.scope'),
+      ...(p.approximate === undefined
+        ? {}
+        : { approximate: boolean(p.approximate, 'semantics.provenance.approximate') }),
+      ...(p.description === undefined
+        ? {}
+        : { description: string(p.description, 'semantics.provenance.description') })
+    };
+  }
+  return result;
+}
+
+/** Decode untrusted JSON into an owned snapshot. No source object is retained. */
+export function parseChartDocument(value: unknown): ChartDocument {
+  const doc = object(value, 'document', [
+    'version',
+    'kind',
+    'title',
+    'description',
+    'data',
+    'spec',
+    'semantics',
+    'options'
+  ]);
+  if (doc.version !== 1) fail('version', 'Only document version 1 is supported.');
+  if (doc.kind !== undefined) choice(doc.kind, ['metric'], 'kind');
+  const { fields, rows } = parseResult(doc.data);
   const result: ChartDocument = {
     version: 1,
     ...(doc.kind === undefined ? {} : { kind: 'metric' as const }),
     data: { fields, rows },
-    spec: { visualization, encoding } as ChartSpec
+    spec: parseMetricSpec(doc.spec, fields)
   };
   for (const key of ['title', 'description'] as const)
     if (doc[key] !== undefined) result[key] = string(doc[key], key);
@@ -661,123 +755,6 @@ export function parseChartDocument(value: unknown): ChartDocument {
       );
     }
   }
-  if (doc.semantics !== undefined) {
-    const semantics = object(doc.semantics, 'semantics', ['time', 'provenance']);
-    result.semantics = {};
-    if (semantics.time !== undefined) {
-      const kind = choice(
-        object(semantics.time, 'semantics.time').kind,
-        ['points', 'buckets'],
-        'semantics.time.kind'
-      );
-      const t = object(
-        semantics.time,
-        'semantics.time',
-        kind === 'points'
-          ? ['kind', 'field', 'window', 'gapIntervals']
-          : [
-              'kind',
-              'field',
-              'window',
-              'intervalMs',
-              'coverage',
-              'completeThrough',
-              'valueKind',
-              'gapIntervals'
-            ]
-      );
-      const epochRange = (value: unknown, path: string, keys: readonly string[], msg: string) => {
-        const r = object(value, path, keys);
-        if (!isEpochMs(r.start) || !isEpochMs(r.end) || r.start >= r.end) fail(path, msg);
-        return r as { start: number; end: number; label?: unknown };
-      };
-      let window: { start: number; end: number } | undefined;
-      if (t.window !== undefined) {
-        const w = epochRange(
-          t.window,
-          'semantics.time.window',
-          ['start', 'end'],
-          'Expected an ordered epoch-millisecond window.'
-        );
-        window = { start: w.start, end: w.end };
-      }
-      let gapIntervals: TimeGapInterval[] | undefined;
-      if (t.gapIntervals !== undefined) {
-        if (!Array.isArray(t.gapIntervals) || t.gapIntervals.length > DOCUMENT_LIMITS.rows)
-          fail(
-            'semantics.time.gapIntervals',
-            `Expected an array of at most ${DOCUMENT_LIMITS.rows} gap intervals.`
-          );
-        const parsedGaps: TimeGapInterval[] = t.gapIntervals.map((item, i) => {
-          const path = `semantics.time.gapIntervals[${i}]`;
-          const g = epochRange(
-            item,
-            path,
-            ['start', 'end', 'label'],
-            'Expected an ordered epoch-millisecond interval.'
-          );
-          return {
-            start: g.start,
-            end: g.end,
-            ...(g.label === undefined ? {} : { label: string(g.label, `${path}.label`) })
-          };
-        });
-        gapIntervals = normalizeGapIntervals(parsedGaps, window);
-      }
-      const field = ref(t.field, 'semantics.time.field', fields);
-      if (kind === 'buckets') {
-        if (!Number.isSafeInteger(t.intervalMs) || Number(t.intervalMs) < 1)
-          fail('semantics.time.intervalMs', 'Expected a positive integer interval.');
-        if (
-          t.completeThrough !== undefined &&
-          (!isEpochMs(t.completeThrough) ||
-            (window && (t.completeThrough < window.start || t.completeThrough > window.end)))
-        )
-          fail('semantics.time.completeThrough', 'Expected a watermark inside the time window.');
-        result.semantics.time = {
-          kind,
-          field,
-          intervalMs: Number(t.intervalMs),
-          coverage: choice(
-            t.coverage,
-            ['complete', 'limited', 'unknown'],
-            'semantics.time.coverage'
-          ),
-          ...(t.completeThrough === undefined
-            ? {}
-            : { completeThrough: Number(t.completeThrough) }),
-          ...(window ? { window } : {}),
-          ...(t.valueKind === undefined
-            ? {}
-            : { valueKind: choice(t.valueKind, ['count', 'number'], 'semantics.time.valueKind') }),
-          ...(gapIntervals === undefined ? {} : { gapIntervals })
-        };
-      } else
-        result.semantics.time = {
-          kind,
-          field,
-          ...(window ? { window } : {}),
-          ...(gapIntervals === undefined ? {} : { gapIntervals })
-        };
-    }
-    if (semantics.provenance !== undefined) {
-      const p = object(semantics.provenance, 'semantics.provenance', [
-        'kind',
-        'scope',
-        'approximate',
-        'description'
-      ]);
-      result.semantics.provenance = {
-        kind: choice(p.kind, ['rows', 'bins', 'entities'], 'semantics.provenance.kind'),
-        scope: choice(p.scope, ['returned', 'sample', 'matching'], 'semantics.provenance.scope'),
-        ...(p.approximate === undefined
-          ? {}
-          : { approximate: boolean(p.approximate, 'semantics.provenance.approximate') }),
-        ...(p.description === undefined
-          ? {}
-          : { description: string(p.description, 'semantics.provenance.description') })
-      };
-    }
-  }
+  if (doc.semantics !== undefined) result.semantics = parseSemantics(doc.semantics, fields);
   return result;
 }

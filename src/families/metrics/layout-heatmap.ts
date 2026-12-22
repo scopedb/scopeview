@@ -1,3 +1,4 @@
+import { localScope } from './identity.js';
 import { add, layoutContext, type MetricLayout } from './layout-common.js';
 import { chartColumn, chartValue } from './dataset.js';
 import { groupSeriesName } from './prepared.js';
@@ -297,6 +298,7 @@ export const layoutHeatmap: MetricLayout = (
         model,
         {
           key: cellId,
+          identityScope: localScope(compiled),
           sources: entry ? [entry.source] : [],
           anchor: { x: cellX + cellW / 2, y: cellY + cellH / 2 },
           points: [],

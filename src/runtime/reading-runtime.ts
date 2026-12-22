@@ -31,9 +31,6 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
     canvas.setAttribute('role', 'group');
     this.refresh();
   }
-  get model() {
-    return this.painter.model;
-  }
   focus(target: ChartInteraction<Source> | null) {
     this.painter.focus(
       target,
@@ -43,7 +40,7 @@ export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
     );
   }
   protected draw(scene: ChartScene<Source>, style?: CSSStyleDeclaration, deferPixels = false) {
-    this.painter.render(
+    this.present(
       scene,
       {
         inspectionKey: this.session.active?.key ?? null,

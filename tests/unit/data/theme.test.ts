@@ -11,8 +11,9 @@ describe('host themes', () => {
       fontSize: 26,
       fontFamily: '"My Font", system-ui',
       palette: ['#123', '#abcdef'],
-      colors: { surface: '#fff', text: '#123456', mutedText: '#678' }
+      colors: { surface: '#fff', text: '#123456', mutedText: '#678', accent: '#405cc9' }
     });
+    expect(resolved.properties['--color-text-brand']).toBe('#405cc9');
     expect(resolved.mode).toBe('dark');
     expect(resolved.properties['--scope-chart-font-scale']).toBe('2');
     expect(resolved.properties['--font-sans']).toBe('"My Font", system-ui');
@@ -57,6 +58,7 @@ describe('host themes', () => {
 
   it.each([
     [null, 'theme'],
+    [{ colors: { accent: 'url(test)' } }, 'theme.colors.accent'],
     ['blue', 'theme'],
     [[], 'theme'],
     [{ colour: '#fff' }, 'theme.colour'],

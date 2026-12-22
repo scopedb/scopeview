@@ -4,6 +4,8 @@ description: Factory imports, lifecycle methods, options and interactions for he
 
 # Headless API
 
+For multiple nodes sharing data, see the [View API](view-api.md). This page covers the lifecycle of individual charts.
+
 A headless view owns a chart inside your element. It includes Canvas drawing, resizing, light/dark tokens and compact readings. Your application supplies titles, controls, loading indicators and selected-source details.
 
 ## Import a factory
@@ -93,6 +95,10 @@ const chart = createChart(host, requests, {
 Metric timestamps and numeric cells retain the supplied strings, including sub-millisecond timestamps, large integers and decimal precision. NULL and zero remain distinct. Use fields and the normalized spec to identify time, value and series roles, including duplicate field names. A metric target can include several source rows at the same time; `series` identifies the inspected series when the pointer identifies one, and is `null` for a whole-target reading. Profile `frame.selfWeight` is the raw self weight; `totalWeight` includes supplied descendants. Missing hierarchy parents are not invented.
 
 `snapshotId` remains stable across inspection, selection, resizing, themes and visibility changes for one compiled document, and changes when data is replaced. A compatible persistent selection reconciles to the replacement and reports the new `snapshotId` and values; clearing or dismissing a reading or selection reports `null` for both arguments. The [headless example](../examples/headless.html) displays the callback's JSON beside each family.
+
+### Scatter selection across updates
+
+For a scatter chart, pass `{ scatterId: 'service' }` to the view factory only if that field uniquely identifies a point across snapshots of the same dataset. Use `enableInteractions(view)` to enable persistent selection. Supply a unique field name with nonempty, distinct raw values in every row. Invalid IDs reject the update before replacing the displayed data. Without this option a pin survives layout changes but clears on document replacement. Treat keys as opaque. Mount a fresh view when changing datasets.
 
 ## Load layouts on demand
 

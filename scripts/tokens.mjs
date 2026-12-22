@@ -173,6 +173,7 @@ export async function generateTokens({ check = false } = {}) {
     .map((match) => `var(${match[1]})`)
     .join('\n');
   const scalarSources = `${scalarStyles}\n${scalarPalette}`;
+  const compositionStyles = await readFile(resolve(root, 'src/theme/composition.css'), 'utf8');
   const headlessStyles =
     (await readFile(resolve(root, 'src/theme/headless.css'), 'utf8')) +
     '\n' +
@@ -198,6 +199,7 @@ export async function generateTokens({ check = false } = {}) {
     ['src/theme/tokens.css', compiled.css],
     ['src/theme/scalar-tokens.css', tokenSubset(compiled.css, scalarSources)],
     ['src/theme/headless-tokens.css', baseTokens],
+    ['src/theme/composition-tokens.css', tokenSubset(compiled.css, compositionStyles)],
     ['src/theme/metric-tokens.css', metricTokens],
     ['src/theme/visual-tokens.ts', compiled.runtime]
   ]) {

@@ -48,6 +48,7 @@ export interface InteractionHost {
   cleanup(callback: () => void): void;
   /** Canvas views expose their plot, overlays and reading stream to optional controllers. */
   canvas?: HTMLElement;
+  flush?(): void;
   scene?(): ChartScene<unknown> | null;
   /** Called after every reading change or render with the visible reading target. */
   watch?(listener: (target: ChartInteraction<unknown> | null) => void): () => void;

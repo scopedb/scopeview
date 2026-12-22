@@ -1,3 +1,5 @@
+import type { BoundView, ViewNode } from './composition/types.js';
+import { planOf } from './composition/store.js';
 import { fitLabel } from './core/labels.js';
 import type {
   AxisMode,
@@ -1103,7 +1105,9 @@ export function renderDocumentToSvg(input: unknown, options: SvgRenderOptions = 
     options.includeHeader === true
       ? headerLayer(new SvgPainter(theme, 'probe'), width, text).height
       : 0;
-  const height = Math.max(48, totalHeight - headerHeight);
+  const height = totalHeight - headerHeight;
+  if (height <= 0)
+    throw new RangeError('SVG height must leave room for the plot below the header.');
   const measure = createApproxMeasureText(theme.labelSize);
   if (compiled.kind === 'metric' && compiled.chart.config.mapping.kind === 'aggregate') {
     const row = compiled.chart.document.data.rows[0] ?? [];
@@ -1121,4 +1125,130 @@ export function renderDocumentToSvg(input: unknown, options: SvgRenderOptions = 
         ? layoutTrace(createTraceView(compiled), width, height, measure)
         : layoutProfile(createProfileView(compiled), width, height, measure);
   return renderSceneToSvg(scene, { ...options, ...text });
+}
+
+/** Static composition. Reserve complete table rows before distributing free height to plots. */
+export function renderViewToSvg(
+  view: BoundView,
+  options: { width: number; height: number; theme?: ThemeMode | ThemeConfig }
+): string {
+  const { width, height } = options;
+  if (!(width > 0 && height > 0 && Number.isFinite(width + height)))
+    throw new RangeError('Expected positive finite view dimensions.');
+  const { root, leaves } = planOf(view);
+  const theme = svgTheme(options.theme);
+  const font = tokenBodySize * theme.scale,
+    line = Math.ceil(font * 1.8);
+  const measure = createApproxMeasureText(font);
+  const gap = 12;
+  const painter = new SvgPainter(
+    theme,
+    hashId(JSON.stringify([width, height, root, Array.from(leaves.values(), (l) => l.snapshot)]))
+  );
+  const sizes = new Map<ViewNode, { min: number; flex: boolean }>();
+  function size(n: ViewNode): { min: number; flex: boolean } {
+    let min = line,
+      flex = false;
+    if (n.kind === 'group') {
+      const parts = n.children.map(size);
+      min =
+        n.direction === 'row'
+          ? Math.max(...parts.map((p) => p.min))
+          : parts.reduce((s, p) => s + p.min + gap, -gap);
+      flex = parts.some((p) => p.flex);
+    } else if (n.kind === 'table') min = line * (1 + leaves.get(n.id)!.rows.length);
+    else if (n.kind === 'chart') {
+      const mapping = leaves.get(n.id)!.chart!.config.mapping;
+      min = mapping.kind === 'aggregate' ? Math.ceil(80 * theme.scale) : 96;
+      flex = true;
+    }
+    const value = { min, flex };
+    sizes.set(n, value);
+    return value;
+  }
+  if (size(root).min > height)
+    throw new RangeError('Increase SVG height to fit the complete view.');
+  let seq = 0;
+  function draw(n: ViewNode, w: number, h: number, title = false): string {
+    if (w <= 0) throw new RangeError('Increase SVG width to fit the complete view.');
+    if (n.kind === 'group') {
+      const row = n.direction === 'row';
+      const cols = n.children.length;
+      const heading = !row && ['chart', 'table'].includes(n.children[1]?.kind);
+      const extra =
+        (h - sizes.get(n)!.min) / Math.max(1, n.children.filter((c) => sizes.get(c)!.flex).length);
+      let offset = 0;
+      return n.children
+        .map((child, i) => {
+          const { flex, min } = sizes.get(child)!;
+          const cw = row ? (w - gap * (cols - 1)) / cols : w,
+            ch = row ? h : min + (flex ? extra : 0);
+          const result = element(
+            'g',
+            {
+              transform: `translate(${row ? num(offset) : 0} ${row ? 0 : num(offset)})`
+            },
+            draw(child, cw, ch, heading && i === 0)
+          );
+          offset += gap + (row ? cw : ch);
+          return result;
+        })
+        .join('');
+    }
+    const label = (s: string, x: number, y: number, width: number, header = false, end = false) => {
+      if (measure(s) > width) throw new RangeError(`Increase SVG width to fit ${n.id}.`);
+      return painter.text(
+        s,
+        x,
+        y,
+        header ? 'var(--color-text-secondary)' : 'var(--color-text-primary)',
+        {
+          size: font,
+          weight: header || (n.kind === 'text' && title) ? 600 : 400,
+          anchor: end ? 'end' : 'start'
+        }
+      );
+    };
+    if (n.kind === 'text') return label(n.text, 0, line / 2, w);
+    const leaf = leaves.get(n.id)!;
+    if (n.kind === 'table') {
+      const cell = w / leaf.columns.length;
+      return (
+        element('rect', {
+          width: w,
+          height: 1,
+          y: line,
+          ...painter.paint('fill', 'var(--color-border)')
+        }) +
+        leaf.columns
+          .map(({ index, label: header, field }, i) => {
+            const end = field.data_type === 'number',
+              x = i * cell + (end ? cell - 8 : 8);
+            const drawCell = (value: string, row: number) =>
+              label(value, x, (row + 0.5) * line, cell - 16, row === 0, end);
+            return (
+              drawCell(header, 0) +
+              leaf.rows.map((r, j) => drawCell(r[index] ?? 'NULL', j + 1)).join('')
+            );
+          })
+          .join('')
+      );
+    }
+    if (w < 96) throw new RangeError(`Increase SVG width to fit chart ${n.id}.`);
+    const p = new SvgPainter(theme, `${painter.id}-${seq++}`);
+    const chart = leaf.chart!;
+    const mapping = chart.config.mapping;
+    if (mapping.kind === 'aggregate' && chart.document.data.rows.length) {
+      const rows = Math.ceil(mapping.values.length / Math.max(1, Math.floor((w - 16) / 140)));
+      if (h < rows * 80 * theme.scale)
+        throw new RangeError('Increase SVG height to fit all values.');
+    }
+    const body =
+      mapping.kind === 'aggregate'
+        ? aggregateBody(p, chart, w, h).body
+        : sceneBody(p, layoutChart(chart, new Set(), w, h, p.measure, 'minimal'));
+    painter.defs.push(...p.defs);
+    return element('svg', { width: w, height: h, 'aria-label': n.id, overflow: 'hidden' }, body);
+  }
+  return svgDocument(painter, width, height, draw(root, width, height), {}, { ariaLabel: root.id });
 }

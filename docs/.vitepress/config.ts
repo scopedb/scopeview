@@ -9,7 +9,7 @@ const repository = 'https://github.com/scopedb/scopeview';
 const siteUrl = 'https://scopeview.scopedb.io';
 const siteTitle = 'ScopeView';
 const siteDescription =
-  'Small Canvas charts, trace timelines, and flame graphs with exact source readings and no runtime dependencies.';
+  'Inspect exact readings in Canvas charts, traces and profiles. Link charts to source rows in a composed view and export static SVG.';
 const ogImageUrl = `${siteUrl}/og-image.png`;
 const ogImageAlt =
   'ScopeView — Small Canvas charts, trace timelines, and flame graphs with exact source readings.';
@@ -91,6 +91,8 @@ export default defineConfig({
   vite: {
     plugins: [scopeviewLandingDownloads()],
     build: {
+      // Match scripts/build.mjs so shadow roots retain native light-dark().
+      cssTarget: ['chrome123', 'edge123', 'firefox121', 'safari17.5'],
       chunkSizeWarningLimit: 1000
     }
   },

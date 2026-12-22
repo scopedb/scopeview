@@ -48,7 +48,12 @@ import {
 } from './demo-data.js';
 
 const props = withDefaults(
-  defineProps<{ initialFamily?: DemoFamily; component?: DemoComponent; showCode?: boolean }>(),
+  defineProps<{
+    initialFamily?: DemoFamily;
+    component?: DemoComponent;
+    gallery?: boolean;
+    showCode?: boolean;
+  }>(),
   { initialFamily: 'line', showCode: false }
 );
 const { isDark } = useData();
@@ -367,7 +372,7 @@ onBeforeUnmount(() => {
           <div class="demo-controls">
             <VPButton v-if="showCode && !isScalar" type="button" text="Options" theme="alt" :aria-expanded="optionsOpen" :aria-controls="`${id}-options`" @click="optionsOpen = !optionsOpen" />
             <VPButton type="button" text="Reset" theme="alt" aria-label="Reset chart" @click="renderDocument" />
-            <VPButton v-if="!showCode" class="demo-docs-link" text="Docs" theme="alt" :href="componentLink" />
+            <VPButton v-if="gallery || !showCode" class="demo-docs-link" text="Docs" theme="alt" :href="componentLink" />
           </div>
           <a
             :href="jsonDownloadHref"

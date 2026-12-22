@@ -4,7 +4,7 @@ description: Install ScopeView, create a data document and mount, update and dis
 
 # Getting started
 
-This guide creates a bar chart, changes its data and releases its resources. The same lifecycle works for line charts, scatter plots, traces and profiles.
+Start here for **one chart**. For a linked chart and table, use the [installation guide](composition.md#install) and [view playground](playground.md). For a working single-chart project with copyable files, use the [gallery](examples.md).
 
 For a file-based workflow, follow the [CLI example](cli-example.md) to create JSON documents, apply a theme and export offline HTML. See the [CLI reference](cli.md) for commands and options.
 

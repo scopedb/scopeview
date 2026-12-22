@@ -196,7 +196,10 @@ async function copyText(text: string, target: 'code' | 'install') {
       }, 1400);
     }
   } catch {
-    // Ignore clipboard rejections in restricted contexts.
+    const block = document.querySelector(
+      target === 'code' ? '.sv-code-window pre' : '.sv-install__cmd'
+    );
+    if (block) window.getSelection()?.selectAllChildren(block);
   }
 }
 
@@ -254,21 +257,20 @@ onBeforeUnmount(() => {
           <div class="sv-hero__copy">
             <span class="sv-eyebrow">@scopedb/scopeview</span>
             <h1 class="sv-hero__title">
-              Small charts.<br />
+              Interactive charts.<br />
               <span class="sv-hero__title-accent">Exact readings.</span>
             </h1>
             <p class="sv-hero__lede">
-              Canvas charts, 2D heatmaps, KPI sparklines, trace timelines, and flame graphs for
-              TypeScript applications and CLI workflows. Source strings, 64-bit counters, and
-              explicit absences stay intact from JSON input to interactive inspection.
+              Explore metrics, traces and profiles in TypeScript. Link a chart to its source rows and check the exact values behind a change.
             </p>
             <div class="sv-hero__actions">
-              <a :href="withBase('/getting-started.html')" class="sv-btn sv-btn--primary">
-                Get started <span class="sv-btn__arrow" aria-hidden="true">→</span>
+              <a :href="withBase('/playground.html')" class="sv-btn sv-btn--primary">
+                Try playground <span class="sv-btn__arrow" aria-hidden="true">→</span>
               </a>
               <a :href="withBase('/examples.html')" class="sv-btn sv-btn--secondary">
                 Explore gallery
               </a>
+              <a :href="withBase('/getting-started.html')" class="sv-text-link">Get started →</a>
             </div>
             <dl class="sv-hero__stats">
               <div v-for="stat in heroStats" :key="stat.label" class="sv-hero__stat">
@@ -379,22 +381,16 @@ onBeforeUnmount(() => {
     <section class="sv-section" aria-labelledby="sv-principles-title">
       <div class="sv-container">
         <div class="sv-section__head">
-          <span class="sv-eyebrow">Why ScopeView</span>
-          <h2 id="sv-principles-title" class="sv-section__title">
-            Fidelity first, from raw JSON to pixels.
-          </h2>
-          <p class="sv-section__lede">
-            General-purpose dashboard charts parse numbers into IEEE-754 floats and smooth over
-            missing buckets. ScopeView renders telemetry data without altering what was recorded.
-          </p>
+          <span class="sv-eyebrow">Build with ScopeView</span>
+          <h2 id="sv-principles-title" class="sv-section__title">What are you building?</h2>
         </div>
 
         <div class="sv-hairline-grid sv-hairline-grid--three">
-          <article v-for="item in principles" :key="item.index" class="sv-principle">
+          <a :href="withBase(item.href)" v-for="item in principles" :key="item.index" class="sv-principle">
             <span class="sv-principle__index">{{ item.index }}</span>
-            <h3 class="sv-principle__title">{{ item.title }}</h3>
+            <h3 class="sv-principle__title">{{ item.title }} →</h3>
             <p class="sv-principle__body">{{ item.body }}</p>
-          </article>
+          </a>
         </div>
       </div>
     </section>
@@ -404,12 +400,9 @@ onBeforeUnmount(() => {
       <div class="sv-container">
         <div class="sv-section__head">
           <span class="sv-eyebrow">Integration</span>
-          <h2 id="sv-workflows-title" class="sv-section__title">
-            One document format across apps, CLIs, and agents.
-          </h2>
+          <h2 id="sv-workflows-title" class="sv-section__title">Choose an integration</h2>
           <p class="sv-section__lede">
-            Author a <code>v1</code> snapshot once. Mount it in a TypeScript interface, register a
-            Web Component, or export a single offline HTML file that travels with an answer.
+            For a single chart, start with a v1 document. For a linked report, <a class="sv-text-link" :href="withBase('/composition.html')">bind a ViewSpec to snapshots</a>.
           </p>
         </div>
 
@@ -464,7 +457,7 @@ onBeforeUnmount(() => {
         <div class="sv-section__head">
           <span class="sv-eyebrow">Views &amp; Subpaths</span>
           <h2 id="sv-families-title" class="sv-section__title">
-            Eleven views, tree-shaken by entry point.
+            Find a chart by data type
           </h2>
           <p class="sv-section__lede">
             Import only the visualization family your application needs, or use the standalone

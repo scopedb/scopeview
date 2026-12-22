@@ -2,19 +2,19 @@
 description: Try interactive chart examples and open matching mount code, configuration and input data.
 ---
 
-# Examples
+# Chart gallery
 
-Try a chart with synthetic data, then copy the working example into your application. For help choosing a visualization and factory import, use the [chart family guide](charts.md).
+Choose the [view playground](playground.md) for a linked chart and table, snapshot updates and SVG download. For a single chart, try the gallery below or [compare chart families](charts.md).
 
 ## Live gallery
 
-Choose a chart type from the grouped menu. **Docs** opens the matching component example, preserving the selected type and its copyable mount code, configuration and input data. The selected type is also kept in the URL for reloads, links and browser navigation.
+Choose a chart, try its options and copy the three files below it. **Docs** opens the matching component guide. The URL saves the chart type for sharing.
 
-<ChartDemo />
+<ChartDemo gallery show-code />
 
 ## Run an example
 
-The source tabs use npm package imports and JSON modules. Use a build tool that resolves both, such as Vite. The steps below create a small local application with Node.js 24+.
+For the linked chart and table example, follow [Composed views](composition.md#install) instead. The source tabs use npm package imports and JSON modules. Use a build tool that resolves both, such as Vite. The steps below create a small local application with Node.js 24+.
 
 ### Create a project
 
@@ -47,7 +47,7 @@ bun add --dev vite
 
 ### Save the source files
 
-Open **Docs** for the selected chart, or choose [metric charts](chart-component.md), [trace timeline](trace-component.md) or [flame graph](flame-component.md). Copy all three source tabs from the same example into the project directory:
+Use the files directly below your chart. For component details, choose **Docs** or open [metric charts](chart-component.md), [trace timeline](trace-component.md) or [flame graph](flame-component.md). Copy all three source tabs from the same example into the project directory:
 
 ```text
 scopeview-example/

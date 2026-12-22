@@ -286,6 +286,31 @@ void result;`
     'ES2022',
     'consumer.ts'
   ]);
+  await writeFile(
+    resolve(consumer, 'no-dom.ts'),
+    `import { bind, snapshot, parseViewSpec, type ResultSet } from '@scopedb/scopeview';
+import { renderViewToSvg } from '@scopedb/scopeview/svg';
+import { resolveTheme } from '@scopedb/scopeview/theme';
+export function report(input: unknown, data: ResultSet) {
+  const view = bind(parseViewSpec(input), { sample: snapshot(data, { scope:'events', revision:'1' }) });
+  return renderViewToSvg(view, { width: 640, height: 240, theme: resolveTheme('dark').mode });
+}`
+  );
+  await run(process.execPath, [
+    resolve(fixture.root, 'node_modules/typescript/bin/tsc'),
+    '--noEmit',
+    '--strict',
+    '--exactOptionalPropertyTypes',
+    '--module',
+    'NodeNext',
+    '--target',
+    'ES2022',
+    '--lib',
+    'ES2022',
+    '--types',
+    '@scopedb/scopeview',
+    'no-dom.ts'
+  ]);
   const rendered = {};
   for (const [name, document] of Object.entries({ ...documents, bar: exactBar })) {
     const input = resolve(consumer, `${name}.json`),

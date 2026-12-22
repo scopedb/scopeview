@@ -20,6 +20,7 @@ const cssTarget = ['chrome123', 'edge123', 'firefox121', 'safari17.5'];
 const define = { 'process.env.NODE_ENV': JSON.stringify('production') };
 
 const coreBaseModules = [
+  'src/composition/store.ts',
   'src/views/interactions.ts',
   'src/views/host.ts',
   'src/ui/dom.ts',

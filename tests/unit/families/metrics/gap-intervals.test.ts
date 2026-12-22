@@ -88,6 +88,34 @@ describe('time-series gapIntervals parsing, layout, and hit-testing', () => {
     expect(() => parseChartDocument(base('not-an-array'))).toThrow('semantics.time.gapIntervals');
   });
 
+  it('assigns a shared edge to the following bucket, including zero-valued observations', () => {
+    const doc = timeDoc(
+      [
+        [new Date(hour(0)).toISOString(), '0'],
+        [new Date(hour(2)).toISOString(), '20']
+      ],
+      {
+        time: {
+          kind: 'buckets',
+          field: 'time',
+          intervalMs: 3600000,
+          coverage: 'unknown',
+          window: { start: hour(0), end: hour(3) },
+          gapIntervals: [{ start: hour(1), end: hour(2) }]
+        }
+      },
+      'bar'
+    );
+    const scene = layoutChart(compileChart(doc), new Set(), 602, 160, measure, 'none');
+    const at = (x: number) => nearestInteraction(scene, { x, y: 80 });
+    expect(at(200.99)?.sources[0][1]).toBe('0');
+    expect(at(201)?.key).toBe(scene.gaps![0].key);
+    expect(at(400.99)?.key).toBe(scene.gaps![0].key);
+    expect(at(401)?.sources[0]?.[1]).toBe('20');
+    expect(at(401.01)?.sources[0]?.[1]).toBe('20');
+    expect(at(601)).toBeNull();
+  });
+
   it('keeps legacy documents without gapIntervals unchanged', () => {
     const compiled = compileChart(sample);
     const scene = layoutChart(compiled, new Set(), 640, 300, measure);

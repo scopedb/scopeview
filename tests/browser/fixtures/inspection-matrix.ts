@@ -174,6 +174,8 @@ export async function createInspectionFixture(entry: InspectionEntry) {
               ? factories.createFlame
               : factories.createChart;
     const options: ViewOptions<unknown> = {
+      // This matrix exercises persistent readings across replacement, including scatter.
+      scatterId: entry.layout === 'scatter' ? 'category' : undefined,
       onInspect: (target, context) => receive('inspect', target?.key ?? null, context),
       onSelect: (target, context) => receive('select', target?.key ?? null, context)
     };
@@ -251,16 +253,21 @@ export async function createInspectionFixture(entry: InspectionEntry) {
       const text = (value: string) => measure.measureText(value).width;
       const axes = chart ? 'full' : 'minimal';
       let scene: ChartScene<unknown>;
-      if (entry.family === 'metric')
+      if (entry.family === 'metric') {
+        const identity = '/src/families/metrics/identity.ts';
+        const { identifyScatter } = await import(identity);
         scene = api.layoutChart(
-          api.compileChart(source),
+          identifyScatter(
+            api.compileChart(source),
+            entry.layout === 'scatter' ? 'category' : undefined
+          ),
           new Set(),
           frame.width,
           frame.height,
           text,
           axes
         );
-      else {
+      } else {
         const layoutModule = '/src/families/hierarchy/layout.ts';
         const { layoutHierarchy }: typeof import('../../../src/families/hierarchy/layout.js') =
           await import(layoutModule);

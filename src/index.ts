@@ -160,3 +160,17 @@ export type {
   TraceInspectionContext,
   ProfileInspectionContext
 } from './core/inspection-context.js';
+
+// Composed data views
+export { snapshot, bind } from './composition/bind.js';
+export { parseViewSpec } from './composition/spec.js';
+export type {
+  Snapshot,
+  SnapshotOptions,
+  ViewNode,
+  ViewSpec,
+  Reading,
+  TimeReading,
+  Bindings,
+  BoundView
+} from './composition/types.js';

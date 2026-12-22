@@ -4,6 +4,8 @@ import { defineTheme, type ChartTheme } from '../theme/config.js';
 import type { InspectionContext } from '../core/inspection-context.js';
 
 export interface ViewOptions<Source, Context extends InspectionContext = InspectionContext> {
+  /** Unique source field for carrying scatter selections across updates of the same dataset. */
+  scatterId?: string;
   theme?: ChartTheme;
   axes?: AxisMode;
   tooltip?: boolean;
@@ -19,6 +21,7 @@ export function parseViewOptions<Source, Context extends InspectionContext>(
   value: ViewOptions<Source, Context>
 ): ViewOptions<Source, Context> {
   const input = object(value, 'options', [
+    'scatterId',
     'theme',
     'axes',
     'tooltip',
@@ -31,6 +34,7 @@ export function parseViewOptions<Source, Context extends InspectionContext>(
   ]);
   const theme =
     input.theme === undefined ? undefined : defineTheme(input.theme as ChartTheme, 'options.theme');
+  if (input.scatterId !== undefined) text(input.scatterId, 'options.scatterId');
   if (input.axes !== undefined) choice(input.axes, ['full', 'minimal', 'none'], 'options.axes');
   if (input.tooltip !== undefined) boolean(input.tooltip, 'options.tooltip');
   if (input.loading !== undefined) boolean(input.loading, 'options.loading');

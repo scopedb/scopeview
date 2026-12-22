@@ -1,6 +1,6 @@
 import type { CompiledChart } from './document.js';
 import { sparseTicks } from '../../core/axes.js';
-import { layoutAxisLabels, layoutDataLabels, type DataLabel } from '../../core/labels.js';
+import { layoutAxisLabels } from '../../core/labels.js';
 import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import type {
   AxisMode,
@@ -102,7 +102,6 @@ export function layoutContext(
     compiled.axisModel?.kind === 'categorical' &&
     compiled.series.length === 1 &&
     dataset.rows.length <= tokenReportDirectLabels;
-  const labels: DataLabel[] = [];
   const showLabels =
     !miniature &&
     !compact &&
@@ -114,12 +113,6 @@ export function layoutContext(
       delete scene.baseline;
       if (miniature) scene.yTicks = [];
     }
-    if (showLabels && !scene.labels)
-      scene.labels = layoutDataLabels(
-        labels,
-        { x: 4, y: 4, width: width - 8, height: height - 8 },
-        measure
-      );
     if (report) {
       scene.axisStyle = 'minimal';
       scene.yTicks = sparseTicks(scene.yTicks, compact ? 2 : tokenReportAxisTicks, scene.baseline);
@@ -164,7 +157,6 @@ export function layoutContext(
     finish,
     visible,
     quantity,
-    labels,
     showLabels,
     full,
     miniature,

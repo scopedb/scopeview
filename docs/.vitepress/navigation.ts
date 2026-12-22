@@ -7,6 +7,8 @@ export const sidebar = [
     items: [
       { text: 'Overview', link: '/overview' },
       { text: 'Getting started', link: '/getting-started' },
+      { text: 'Composed views', link: '/composition' },
+      { text: 'Agent handoff', link: '/agents' },
       { text: 'Chart families', link: '/charts' },
       { text: 'Data format', link: '/data' },
       { text: 'Styling', link: '/styling' }
@@ -15,7 +17,8 @@ export const sidebar = [
   {
     text: 'Examples',
     items: [
-      { text: 'Live gallery', link: '/examples' },
+      { text: 'View playground', link: '/playground' },
+      { text: 'Chart gallery', link: '/examples' },
       { text: 'CLI example', link: '/cli-example' }
     ]
   },
@@ -24,6 +27,7 @@ export const sidebar = [
     collapsed: true,
     items: [
       { text: 'Frameworks', link: '/frameworks' },
+      { text: 'SVG export', link: '/svg' },
       { text: 'HTML export', link: '/embedding' },
       { text: 'Metric charts', link: '/chart-component' },
       { text: 'Trace timeline', link: '/trace-component' },
@@ -35,6 +39,7 @@ export const sidebar = [
     collapsed: true,
     items: [
       { text: 'Headless API', link: '/headless' },
+      { text: 'View API', link: '/view-api' },
       { text: 'Document options', link: '/options' },
       { text: 'CLI reference', link: '/cli' },
       { text: 'Web Components', link: '/api' },
@@ -46,19 +51,22 @@ export const sidebar = [
 ] satisfies DefaultTheme.SidebarItem[];
 
 export const nav = [
+  { text: 'Playground', link: '/playground' },
   {
     text: 'Guide',
     link: '/overview',
-    activeMatch: '^/(overview|getting-started|data|charts|frameworks|styling|embedding)(\\.|$)'
+    activeMatch:
+      '^/(overview|getting-started|data|charts|frameworks|styling|embedding|composition|agents|svg)(\\.|$)'
   },
   {
-    text: 'Examples',
+    text: 'Chart gallery',
     link: '/examples',
     activeMatch: '^/(examples|cli-example|chart-component|trace-component|flame-component)(\\.|$)'
   },
   {
     text: 'API reference',
     link: '/headless',
-    activeMatch: '^/(headless|options|cli|api|view-state|design-tokens|canvas-infra)(\\.|$)'
+    activeMatch:
+      '^/(headless|view-api|options|cli|api|view-state|design-tokens|canvas-infra)(\\.|$)'
   }
 ] satisfies DefaultTheme.NavItem[];
