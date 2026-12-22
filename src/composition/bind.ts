@@ -108,7 +108,7 @@ function chartFor(d: Data, node: Extract<ViewNode, { kind: 'chart' }>) {
     data: d.data,
     spec,
     ...(timed ? { semantics: d.semantics } : {}),
-    ...(values.length ? { options: { values } } : {})
+    options: { ...(values.length ? { values } : {}), ...(timed ? { timeZone: 'UTC' } : {}) }
   });
   // Keep only a small set of compiled mappings alive per reusable snapshot.
   if (d.charts.size >= 8) d.charts.delete(d.charts.keys().next().value!);

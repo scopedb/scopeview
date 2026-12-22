@@ -22,20 +22,25 @@ export interface MountedView {
 }
 
 function describe(leaf: Leaf, r: Reading) {
-  const stamp = r.interval ? `${new Date(r.interval.start).toISOString()} · ` : '';
-  if (r.status === 'gap') return `${stamp}Missing data`;
-  if (r.status === 'unknown') return `${stamp}Unknown coverage`;
-  if (!('rows' in r)) return '';
-  const values = r.rows
-    .slice(0, 1)
-    .map((row) => row.map((v, i) => `${leaf.columns[i].label} ${v ?? 'NULL'}`).join(' · '))
-    .join('');
-  return (
-    stamp +
-    (r.status === 'partial' ? 'Partial data · ' : '') +
-    values +
-    (r.rows.length > 1 ? ` +${r.rows.length - 1}` : '')
-  );
+  const stamp = r.interval
+    ? new Date(r.interval.start)
+        .toISOString()
+        .replace('T', ' ')
+        .replace(/(:00)?\.000Z$/, ' UTC')
+        .replace(/Z$/, ' UTC')
+    : '';
+  const parts = [stamp];
+  if (r.status === 'gap') parts.push('Missing data');
+  if (r.status === 'unknown') parts.push('Unknown coverage');
+  if (r.status === 'partial') parts.push('Partial data');
+  if ('rows' in r && r.rows.length) {
+    r.rows[0].forEach((value, i) => {
+      const { field, label } = leaf.columns[i];
+      if (!stamp || field !== leaf.timeField) parts.push(`${label} ${value ?? 'NULL'}`);
+    });
+    if (r.rows.length > 1) parts.push(`+${r.rows.length - 1}`);
+  }
+  return parts.filter(Boolean).join(' · ');
 }
 
 function table(
@@ -168,7 +173,9 @@ function stage(
       } else
         mark = table(content, leaf, (r, at) => select(at === null ? r : bucket(view, leaf, at)));
       outputs.set(n.id, (reading) => {
-        output.hidden = !reading;
+        // A selected table row already contains its exact cells.
+        output.hidden =
+          !reading || (n.kind === 'table' && !!reading.interval && reading.status === 'observed');
         output.textContent = reading ? describe(leaf, reading) : '';
         output.title = output.textContent;
         mark(reading);

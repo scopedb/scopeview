@@ -115,7 +115,7 @@ ui.theme = 'dark';
 
 The root, `/theme` and `/svg` work without a DOM. Snapshots own a copy of the input. Change the opaque revision when the result changes. Use a different scope when the query context changes. A view can contain up to 64 nodes across 8 levels. Each result uses the existing document limits. Keep trace and profile documents on their dedicated entry points.
 
-Time links use equal epoch-aligned bucket widths. A read outside an explicit half-open window returns `null`. Within the window, readings distinguish `observed`, `partial`, `gap` and `unknown`. Exact cells keep SQL NULL and numeric strings separate. Only an explicit gap marks a missing bucket. Rows wrap on narrow screens, tables page by 100 rows, and SVG export throws if the full table cannot fit.
+Views with declared time semantics use UTC for the corresponding time axis. Time links use equal epoch-aligned bucket widths. A read outside an explicit half-open window returns `null`. Within the window, readings distinguish `observed`, `partial`, `gap` and `unknown`. Exact cells keep SQL NULL and numeric strings separate. Only an explicit gap marks a missing bucket. Rows wrap on narrow screens, tables page by 100 rows, and SVG export throws if the full table cannot fit.
 
 Keep node IDs stable across refreshes. A compatible selection follows its UTC interval across revisions. Each mount owns independent state. During replacement `ui.current` keeps the last successful view. A committed update resolves true, a superseded or disposed update resolves false, and an invalid replacement rejects. Guard against out-of-order fetches in the host before submitting updates.
 

@@ -104,7 +104,8 @@ test('reparents a selected chart and links exact data across chart and table wit
     })
   ).toEqual([true, true, true]);
   await expect(canvas).toBeFocused();
-  await expect(out).toContainText('9007199254740993');
+  await expect(out).toHaveText('1970-01-01 03:00 UTC · count 9007199254740993');
+  await expect(page.locator('[data-node=values] output')).toBeHidden();
   await expect(page.locator('[data-node=bluesky] output')).toContainText('Missing data');
   await expect(page.locator('tr[data-active]')).toHaveText('9007199254740993');
   await expect(page.locator('#app img')).toHaveCount(0);
