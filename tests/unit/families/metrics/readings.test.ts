@@ -33,44 +33,44 @@ function document(rows: (string | null)[][]): ChartDocument {
 }
 
 describe('source readings and label density', () => {
-  it.each([
-    'line',
-    'area'
-  ] as const)('retains exact decimal and timestamp sources in %s inspection', (family) => {
-    const rows = [
-      ['2026-10-23T08:00:00.123456789+08:00', '0.1234567890123456789'],
-      ['2026-10-23T08:00:01.234567891+08:00', null],
-      ['2026-10-23T08:00:02.345678912+08:00', '1.0000000000000000001']
-    ];
-    const doc = document(rows);
-    doc.spec.visualization = family;
-    const scene = layoutChart(compileChart(doc), new Set(), 640, 260, measure);
-    expect(scene.interactions.map((target) => target.tooltip.rows[0].value)).toEqual([
-      '0.1234567890123456789',
-      'NULL',
-      '1.0000000000000000001'
-    ]);
-    for (const [index, interaction] of scene.interactions.entries()) {
-      expect(interaction.tooltip.context).toContain(rows[index][0]);
-      expect(interaction.tooltip.title).not.toContain(rows[index][0]);
-      expect(interaction.tooltip.presentation).toBe('sample');
-      expect(interaction.time?.start).toBe(Date.parse(rows[index][0]!));
-      expect(interaction.sources).toEqual([rows[index]]);
+  it.each(['line', 'area'] as const)(
+    'retains exact decimal and timestamp sources in %s inspection',
+    (family) => {
+      const rows = [
+        ['2026-10-23T08:00:00.123456789+08:00', '0.1234567890123456789'],
+        ['2026-10-23T08:00:01.234567891+08:00', null],
+        ['2026-10-23T08:00:02.345678912+08:00', '1.0000000000000000001']
+      ];
+      const doc = document(rows);
+      doc.spec.visualization = family;
+      const scene = layoutChart(compileChart(doc), new Set(), 640, 260, measure);
+      expect(scene.interactions.map((target) => target.tooltip.rows[0].value)).toEqual([
+        '0.1234567890123456789',
+        'NULL',
+        '1.0000000000000000001'
+      ]);
+      for (const [index, interaction] of scene.interactions.entries()) {
+        expect(interaction.tooltip.context).toContain(rows[index][0]);
+        expect(interaction.tooltip.title).not.toContain(rows[index][0]);
+        expect(interaction.tooltip.presentation).toBe('sample');
+        expect(interaction.time?.start).toBe(Date.parse(rows[index][0]!));
+        expect(interaction.sources).toEqual([rows[index]]);
+      }
+      expect(scene.interactions[1].points).toEqual([]);
+      expect(scene.marks.filter((mark) => mark.kind === 'circle')).toHaveLength(2);
+      expect(
+        scene.marks
+          .filter((mark) => mark.kind === 'path')
+          .filter((mark) => mark.stroke)
+          .map((mark) => mark.d)
+      ).toEqual(
+        [0, 2].map((index) => {
+          const point = scene.interactions[index].points[0];
+          return `M${Number(point.x.toFixed(3))},${Number(point.y.toFixed(3))}`;
+        })
+      );
     }
-    expect(scene.interactions[1].points).toEqual([]);
-    expect(scene.marks.filter((mark) => mark.kind === 'circle')).toHaveLength(2);
-    expect(
-      scene.marks
-        .filter((mark) => mark.kind === 'path')
-        .filter((mark) => mark.stroke)
-        .map((mark) => mark.d)
-    ).toEqual(
-      [0, 2].map((index) => {
-        const point = scene.interactions[index].points[0];
-        return `M${Number(point.x.toFixed(3))},${Number(point.y.toFixed(3))}`;
-      })
-    );
-  });
+  );
 
   it('compacts temporal sample hover without hiding partial notices or changing source values', () => {
     for (const family of ['line', 'area'] as const) {
@@ -179,93 +179,93 @@ describe('source readings and label density', () => {
   });
 
   for (const kind of ['points', 'buckets'] as const)
-    it.each([
-      'line',
-      'area'
-    ] as const)(`keeps straight %s connections and NULL gaps for ${kind}`, (family) => {
+    it.each(['line', 'area'] as const)(
+      `keeps straight %s connections and NULL gaps for ${kind}`,
+      (family) => {
+        const doc = document([
+          ['2026-10-02T00:00:00Z', '1'],
+          ['2026-10-02T00:01:00Z', '5'],
+          ['2026-10-02T00:02:00Z', null],
+          ['2026-10-02T00:03:00Z', '3'],
+          ['2026-10-02T00:04:00Z', '0']
+        ]);
+        doc.spec.visualization = family;
+        if (doc.spec.visualization !== 'line' && doc.spec.visualization !== 'area')
+          throw new Error('Fixture');
+        const field = doc.spec.encoding.x;
+        doc.semantics = {
+          time:
+            kind === 'points'
+              ? { kind, field }
+              : {
+                  kind,
+                  field,
+                  intervalMs: 60_000,
+                  coverage: 'complete',
+                  window: {
+                    start: Date.parse(doc.data.rows[0][0]!),
+                    end: Date.parse(doc.data.rows[4][0]!) + 60_000
+                  }
+                }
+        };
+        for (const width of [320, 640]) {
+          const scene = layoutChart(compileChart(doc), new Set(), width, 260, measure);
+          const outlines = scene.marks
+            .filter((mark) => mark.kind === 'path')
+            .filter((mark) => mark.stroke);
+          const paths = [
+            [0, 1],
+            [3, 4]
+          ].map((indices) =>
+            indices
+              .map((index, i) => {
+                const point = scene.interactions[index].points[0];
+                return `${i ? 'L' : 'M'}${Number(point.x.toFixed(3))},${Number(point.y.toFixed(3))}`;
+              })
+              .join('')
+          );
+          expect(outlines.map((mark) => mark.d)).toEqual(paths);
+          expect(scene.interactions[2].points).toEqual([]);
+          expect(scene.interactions[2].tooltip.rows[0].value).toBe('NULL');
+          expect(scene.interactions[4].tooltip.rows[0].value).toBe('0');
+        }
+      }
+    );
+
+  it.each(['line', 'area'] as const)(
+    'keeps continuous %s quiet and retains isolated sample visibility',
+    (family) => {
+      const continuous = layoutChart(
+        compileChart(markDocument(family)),
+        new Set(),
+        640,
+        260,
+        measure
+      );
+      expect(continuous.marks.filter((mark) => mark.kind === 'circle')).toEqual([]);
+      expect(continuous.interactions[1].points).toHaveLength(3);
       const doc = document([
         ['2026-10-02T00:00:00Z', '1'],
-        ['2026-10-02T00:01:00Z', '5'],
+        ['2026-10-02T00:01:00Z', '4'],
         ['2026-10-02T00:02:00Z', null],
-        ['2026-10-02T00:03:00Z', '3'],
-        ['2026-10-02T00:04:00Z', '0']
+        ['2026-10-02T00:03:00Z', '0']
       ]);
       doc.spec.visualization = family;
-      if (doc.spec.visualization !== 'line' && doc.spec.visualization !== 'area')
-        throw new Error('Fixture');
-      const field = doc.spec.encoding.x;
-      doc.semantics = {
-        time:
-          kind === 'points'
-            ? { kind, field }
-            : {
-                kind,
-                field,
-                intervalMs: 60_000,
-                coverage: 'complete',
-                window: {
-                  start: Date.parse(doc.data.rows[0][0]!),
-                  end: Date.parse(doc.data.rows[4][0]!) + 60_000
-                }
-              }
-      };
-      for (const width of [320, 640]) {
-        const scene = layoutChart(compileChart(doc), new Set(), width, 260, measure);
-        const outlines = scene.marks
-          .filter((mark) => mark.kind === 'path')
-          .filter((mark) => mark.stroke);
-        const paths = [
-          [0, 1],
-          [3, 4]
-        ].map((indices) =>
-          indices
-            .map((index, i) => {
-              const point = scene.interactions[index].points[0];
-              return `${i ? 'L' : 'M'}${Number(point.x.toFixed(3))},${Number(point.y.toFixed(3))}`;
-            })
-            .join('')
-        );
-        expect(outlines.map((mark) => mark.d)).toEqual(paths);
-        expect(scene.interactions[2].points).toEqual([]);
-        expect(scene.interactions[2].tooltip.rows[0].value).toBe('NULL');
-        expect(scene.interactions[4].tooltip.rows[0].value).toBe('0');
-      }
-    });
-
-  it.each([
-    'line',
-    'area'
-  ] as const)('keeps continuous %s quiet and retains isolated sample visibility', (family) => {
-    const continuous = layoutChart(
-      compileChart(markDocument(family)),
-      new Set(),
-      640,
-      260,
-      measure
-    );
-    expect(continuous.marks.filter((mark) => mark.kind === 'circle')).toEqual([]);
-    expect(continuous.interactions[1].points).toHaveLength(3);
-    const doc = document([
-      ['2026-10-02T00:00:00Z', '1'],
-      ['2026-10-02T00:01:00Z', '4'],
-      ['2026-10-02T00:02:00Z', null],
-      ['2026-10-02T00:03:00Z', '0']
-    ]);
-    doc.spec.visualization = family;
-    const scene = layoutChart(compileChart(doc), new Set(), 640, 260, measure);
-    const isolated = scene.marks.filter((mark) => mark.kind === 'circle');
-    expect(isolated).toHaveLength(1);
-    const point = scene.interactions[3].points[0];
-    expect(isolated[0]).toMatchObject({
-      kind: 'circle',
-      x: point.x,
-      y: point.y,
-      fill: point.color,
-      radius: 2
-    });
-    expect(scene.interactions[2].points).toEqual([]);
-    expect(scene.interactions[3].tooltip.rows[0].value).toBe('0');
-  });
+      const scene = layoutChart(compileChart(doc), new Set(), 640, 260, measure);
+      const isolated = scene.marks.filter((mark) => mark.kind === 'circle');
+      expect(isolated).toHaveLength(1);
+      const point = scene.interactions[3].points[0];
+      expect(isolated[0]).toMatchObject({
+        kind: 'circle',
+        x: point.x,
+        y: point.y,
+        fill: point.color,
+        radius: 2
+      });
+      expect(scene.interactions[2].points).toEqual([]);
+      expect(scene.interactions[3].tooltip.rows[0].value).toBe('0');
+    }
+  );
 
   it('connects stacked area sample centers directly with lighter fills and source-valued inspection', () => {
     const scene = layoutChart(compileChart(markDocument('area')), new Set(), 640, 260, measure);

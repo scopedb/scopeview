@@ -1,5 +1,7 @@
+engineStrict: true
+saveExact: true
 packages:
-  - '.'
+  - "."
 allowBuilds:
   esbuild: true
   workerd: true

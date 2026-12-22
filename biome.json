@@ -1,10 +1,10 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.4.16/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
   "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
   "files": { "ignoreUnknown": true },
   "linter": {
     "rules": {
-      "recommended": true,
+      "preset": "recommended",
       "style": { "noNonNullAssertion": "off", "noDescendingSpecificity": "off" },
       "complexity": { "noImportantStyles": "off" }
     }
@@ -17,6 +17,12 @@
       "linter": {
         "rules": { "correctness": { "noUnusedVariables": "off", "noUnusedImports": "off" } }
       }
+    },
+    {
+      "includes": ["**/*.md", "**/*.svg"],
+      "assist": { "enabled": false },
+      "linter": { "enabled": false },
+      "formatter": { "enabled": false }
     }
   ]
 }

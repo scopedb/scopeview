@@ -59,37 +59,36 @@ describe('native chart layout contracts', () => {
     ]);
   });
 
-  it.each([
-    'bar',
-    'line',
-    'area'
-  ] as const)('uses semantic category paints on native %s marks and inspection swatches', (type) => {
-    const doc = axis([
-      ['200', 'unused', '3'],
-      ['404', 'unused', '2'],
-      ['500', 'unused', '1']
-    ]);
-    doc.spec.visualization = type;
-    doc.data.fields[0].name = 'status';
-    if (
-      doc.spec.visualization !== 'line' &&
-      doc.spec.visualization !== 'bar' &&
-      doc.spec.visualization !== 'area'
-    )
-      throw new Error('Fixture');
-    doc.spec.encoding.x.name = 'status';
-    delete doc.spec.encoding.series;
-    const m = layout(doc);
-    const paints = ['success', 'warning', 'error'].map(
-      (name) => `var(--color-chart-semantic-${name}${type === 'line' ? '-line' : ''})`
-    );
-    expect(
-      m.marks
-        .filter((mark) => mark.kind === (type === 'bar' ? 'rect' : 'circle'))
-        .map((mark) => mark.fill)
-    ).toEqual(paints);
-    expect(m.interactions.map((value) => value.tooltip.rows[0].color)).toEqual(paints);
-  });
+  it.each(['bar', 'line', 'area'] as const)(
+    'uses semantic category paints on native %s marks and inspection swatches',
+    (type) => {
+      const doc = axis([
+        ['200', 'unused', '3'],
+        ['404', 'unused', '2'],
+        ['500', 'unused', '1']
+      ]);
+      doc.spec.visualization = type;
+      doc.data.fields[0].name = 'status';
+      if (
+        doc.spec.visualization !== 'line' &&
+        doc.spec.visualization !== 'bar' &&
+        doc.spec.visualization !== 'area'
+      )
+        throw new Error('Fixture');
+      doc.spec.encoding.x.name = 'status';
+      delete doc.spec.encoding.series;
+      const m = layout(doc);
+      const paints = ['success', 'warning', 'error'].map(
+        (name) => `var(--color-chart-semantic-${name}${type === 'line' ? '-line' : ''})`
+      );
+      expect(
+        m.marks
+          .filter((mark) => mark.kind === (type === 'bar' ? 'rect' : 'circle'))
+          .map((mark) => mark.fill)
+      ).toEqual(paints);
+      expect(m.interactions.map((value) => value.tooltip.rows[0].color)).toEqual(paints);
+    }
+  );
 
   it('splits explicit NULL runs and preserves the NULL reading and its source at that position', () => {
     const compiled = compileChart(sample);

@@ -27,14 +27,7 @@ export function semanticFamily(field: string | undefined): SemanticFamily | null
 }
 
 type SemanticRole =
-  | 'info'
-  | 'success'
-  | 'warning'
-  | 'error'
-  | 'critical'
-  | 'debug'
-  | 'trace'
-  | 'unknown';
+  'info' | 'success' | 'warning' | 'error' | 'critical' | 'debug' | 'trace' | 'unknown';
 type ConcreteSemanticRole = Exclude<SemanticRole, 'unknown'>;
 
 const SEMANTIC_PREFIX_RE = /^(?:status_code|status|log_level|severity|level)_(.+)$/;

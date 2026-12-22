@@ -36,7 +36,7 @@ export class ChartRuntime<Source = ResultRow>
 {
   readonly session: ChartSession<Source>;
   readonly range = new RangeSelectionSession();
-  protected declare readonly options: RuntimeOptions<Source>;
+  declare protected readonly options: RuntimeOptions<Source>;
   #focused: ChartInteraction<Source> | null = null;
   #focusedPinned = false;
   #focusedSeries: string | null = null;
