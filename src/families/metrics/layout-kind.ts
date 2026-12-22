@@ -1,14 +1,7 @@
 import type { CompiledChart } from './document.js';
 
 export type MetricLayoutKind =
-  | 'axis'
-  | 'scatter'
-  | 'donut'
-  | 'top-list'
-  | 'treemap'
-  | 'heatmap'
-  | 'waterfall'
-  | 'aggregate';
+  'axis' | 'scatter' | 'donut' | 'top-list' | 'treemap' | 'heatmap' | 'waterfall' | 'aggregate';
 
 export function metricLayoutKind(compiled: CompiledChart): MetricLayoutKind {
   const { displayType, mapping } = compiled.config;

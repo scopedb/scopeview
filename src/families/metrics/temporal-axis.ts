@@ -44,13 +44,7 @@ export function temporalTickMinInterval(spanMs: number): number {
 }
 
 export type TemporalStepUnit =
-  | 'millisecond'
-  | 'second'
-  | 'minute'
-  | 'hour'
-  | 'day'
-  | 'month'
-  | 'year';
+  'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'month' | 'year';
 
 /** One interval labels the whole temporal axis, never a month-restarted day sequence. */
 export interface TemporalStep {

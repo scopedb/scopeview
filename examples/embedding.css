@@ -113,6 +113,10 @@ button[aria-pressed="true"] {
   display: flex;
   gap: 4px;
   flex-wrap: wrap;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
 }
 .contexts button {
   font-size: 12px;

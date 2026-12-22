@@ -9,14 +9,7 @@ import { boolean, choice, object } from '../../data/validation.js';
 
 export type ChartType = 'bar' | 'line' | 'area';
 export type ChartDisplayType =
-  | ChartType
-  | 'scatter'
-  | 'pie'
-  | 'big-number'
-  | 'top-list'
-  | 'treemap'
-  | 'heatmap'
-  | 'waterfall';
+  ChartType | 'scatter' | 'pie' | 'big-number' | 'top-list' | 'treemap' | 'heatmap' | 'waterfall';
 
 /** Shaded envelope between two measures, such as a p5–p95 quantile band. */
 export interface AxisBand<F = ChartFieldRef> {
@@ -164,8 +157,7 @@ interface ChartSpecDataset {
 }
 
 export type ChartSpecResolution =
-  | { config: ChartConfig; error?: never }
-  | { config: null; error: string };
+  { config: ChartConfig; error?: never } | { config: null; error: string };
 
 export function fieldRef(dataset: ChartSpecDataset, id: ResultColumnId): ChartFieldRef {
   const index = dataset.columns.findIndex((column) => column.id === id);

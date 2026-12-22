@@ -145,28 +145,23 @@ describe('public snapshot semantics', () => {
       model.interactions.map((i) => i.anchor.x)
     );
   });
-  it.each([
-    'interval',
-    'field',
-    'window',
-    'alignment',
-    'precision',
-    'outside',
-    'count'
-  ])('rejects inconsistent %s metadata', (reason) => {
-    const doc = buckets();
-    const time = doc.semantics!.time!;
-    if (time.kind !== 'buckets') throw new Error('Fixture');
-    if (reason === 'interval') time.intervalMs = 0;
-    if (reason === 'field')
-      time.field = doc.spec.visualization === 'bar' ? doc.spec.encoding.y[0] : time.field;
-    if (reason === 'window') time.window!.end = time.window!.start;
-    if (reason === 'alignment') doc.data.rows[0][0] = new Date(start + 1).toISOString();
-    if (reason === 'precision') doc.data.rows[0][0] = '2026-09-29T00:00:00.000001Z';
-    if (reason === 'outside') doc.data.rows[0][0] = new Date(start - hour).toISOString();
-    if (reason === 'count') doc.data.rows[0][1] = '-1';
-    expect(() => compileChart(doc)).toThrow();
-  });
+  it.each(['interval', 'field', 'window', 'alignment', 'precision', 'outside', 'count'])(
+    'rejects inconsistent %s metadata',
+    (reason) => {
+      const doc = buckets();
+      const time = doc.semantics!.time!;
+      if (time.kind !== 'buckets') throw new Error('Fixture');
+      if (reason === 'interval') time.intervalMs = 0;
+      if (reason === 'field')
+        time.field = doc.spec.visualization === 'bar' ? doc.spec.encoding.y[0] : time.field;
+      if (reason === 'window') time.window!.end = time.window!.start;
+      if (reason === 'alignment') doc.data.rows[0][0] = new Date(start + 1).toISOString();
+      if (reason === 'precision') doc.data.rows[0][0] = '2026-09-29T00:00:00.000001Z';
+      if (reason === 'outside') doc.data.rows[0][0] = new Date(start - hour).toISOString();
+      if (reason === 'count') doc.data.rows[0][1] = '-1';
+      expect(() => compileChart(doc)).toThrow();
+    }
+  );
   it('does not infer cadence for ordinary point documents', () => {
     const doc = buckets();
     delete doc.semantics;

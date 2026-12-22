@@ -35,14 +35,7 @@ import type { ViewportState } from '../core/viewport.js';
 export type TraceStatus = 'unset' | 'ok' | 'error';
 export type TraceSpanKind = 'internal' | 'server' | 'client' | 'producer' | 'consumer';
 export type TracePhaseKind =
-  | 'queue'
-  | 'connect'
-  | 'tls'
-  | 'send'
-  | 'wait'
-  | 'receive'
-  | 'compute'
-  | 'io';
+  'queue' | 'connect' | 'tls' | 'send' | 'wait' | 'receive' | 'compute' | 'io';
 
 export interface TraceSpanEvent {
   readonly timeNs: string;
@@ -303,7 +296,9 @@ export function compileTrace(input: unknown): CompiledTrace {
         const { start: childStart, end: childEnd } = bounds.get(child.id)!;
         if (childStart < start || childEnd > end)
           issues.push({ kind: 'outside-parent', id: child.id, parentId: source.id });
+        // biome-ignore lint/complexity/useMathMinMax: bigint operands are not supported by Math.max
         const clampedStart = childStart < start ? start : childStart;
+        // biome-ignore lint/complexity/useMathMinMax: bigint operands are not supported by Math.min
         const clampedEnd = childEnd > end ? end : childEnd;
         if (clampedStart < clampedEnd) intervals.push({ start: clampedStart, end: clampedEnd });
       }
@@ -370,6 +365,7 @@ export function computeTraceCriticalPath(
     for (const child of children) {
       const timing = timings.get(child.id)!;
       if (timing.start >= point) continue;
+      // biome-ignore lint/complexity/useMathMinMax: bigint operands are not supported by Math.min
       stack.push({ source: child, until: timing.end < point ? timing.end : point });
       point = timing.start;
     }

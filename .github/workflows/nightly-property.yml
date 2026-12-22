@@ -2,11 +2,11 @@ name: Nightly property tests
 
 on:
   schedule:
-    - cron: '0 3 * * *'
+    - cron: "0 3 * * *"
   workflow_dispatch:
     inputs:
       seed:
-        description: 'Optional numeric PRNG seed (defaults to UTC YYYYMMDD)'
+        description: "Optional numeric PRNG seed (defaults to UTC YYYYMMDD)"
         required: false
         type: string
 

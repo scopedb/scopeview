@@ -154,7 +154,7 @@ test('heatmap renders diverging & sequential matrices in Light & Dark themes wit
       const cellRect = cellClientRects[i];
       readings.push({
         title: tooltip.querySelector('.tooltip-heading strong')?.textContent ?? '',
-        text: tooltip.innerText,
+        text: tooltip.textContent ?? '',
         hasWarningTone: !!tooltip.querySelector('[data-tone="warning"]'),
         overlapsCell: tipRect.width === 0 || rectsIntersect(tipRect, cellRect)
       });

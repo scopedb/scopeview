@@ -7,7 +7,7 @@ import type { TimeWindow } from '../data/time.js';
 
 /** Report lifecycle and transient reading. Range, links and viewport controllers stay optional. */
 export class ReadingRuntime<Source> extends RuntimeLifecycle<Source> {
-  protected declare readonly options: ReadingOptions<Source>;
+  declare protected readonly options: ReadingOptions<Source>;
   readonly session = new ChartSession<Source>('compare');
   selectable = false;
   /** Optional controllers project range and linked-cursor overlays without owning layout. */
