@@ -53,6 +53,8 @@ Keep data and compilation independent of browser globals. Views share Canvas and
 
 Reading, persistent selection, keyboard focus, ranges and viewports have distinct owners. Updates reconcile compatible targets; removed sources cannot retain stale selection. Invalid headless updates preserve the previous figure. Asynchronous report updates validate before loading and prevent stale downloads from overwriting newer data.
 
+`SceneHitIndex.pick` resolves a target, series and neighboring points without browser globals. The runtime owns `SceneInput`, which binds browser events to the current scene after presentation. A `CanvasPainter` consumes that scene and keeps its device paths in `CanvasPaths`. The public `CanvasRenderer` composes the same input adapter for direct consumers of `/canvas`. Canvas path containment is injected into the index through `PathHit`.
+
 The internal `RuntimeLifecycle` base owns Canvas measurement, layout invalidation, frame scheduling, resize/font/DPR listeners, error recovery and resource disposal. `ReadingRuntime` and `ChartRuntime` retain their own sessions, input handling and paint-state projection. The base does not import range, link or viewport controllers, so sharing lifecycle code does not pull optional interaction capabilities into headless views.
 
 Family-owned inspection context projectors expose exact source values, field roles and ancestry to headless callbacks and component events. Shared context types and opaque document snapshot identity live in `core/inspection-context.ts`. Scalar metadata is attached directly, while source objects and ancestor chains are cloned on first read so unread hover events avoid deep copies and retained contexts keep their original snapshot.

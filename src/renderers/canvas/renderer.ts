@@ -10,7 +10,8 @@ import type {
 import type { TimeWindow } from '../../data/time.js';
 import type { ResultRow } from '../../data/result.js';
 import { CanvasSurface } from './surface.js';
-import { SceneInput } from './scene-input.js';
+import { SceneInput } from '../../runtime/scene-input.js';
+import { CanvasPaths } from './paths.js';
 import { contrastingInk, inspectionFill } from './contrast.js';
 import {
   type AxisHighlightPill,
@@ -152,16 +153,16 @@ function expandCssVars(value: string, style: CSSStyleDeclaration, depth = 0): st
 }
 
 /** Paints immutable scenes in CSS pixels; all interaction is projected host state. */
-export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> {
+export class CanvasPainter<Source = ResultRow> implements ScenePainter<Source> {
   model: ChartScene<Source> | null = null;
-  private root = document.createElement('div');
+  readonly root = document.createElement('div');
   private output = new CanvasSurface('marks');
   private cache: CanvasSurface | null = null;
   private probe = document.createElement('span');
   private colors = new Map<string, CachedColor>();
   private inspectionColors = new Map<string, string>();
   private targets = new Map<string, SceneMark[]>();
-  private input: SceneInput<Source>;
+  readonly paths = new CanvasPaths();
   private state: PaintState = { inspectionKey: null, range: null };
   #font = '';
   #fontFamily = 'sans-serif';
@@ -179,14 +180,10 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
   private cacheContext = '';
   onBeforeExport: (() => void) | null = null;
 
-  constructor(container: HTMLElement, decoration: HTMLElement, inspect: Inspect<Source>);
   constructor(
     private container: HTMLElement,
-    private decoration: HTMLElement,
-    inspect: Inspect<Source>,
-    ...extra: unknown[]
+    private decoration: HTMLElement
   ) {
-    if (extra.length) throw new TypeError('CanvasRenderer expects 3 arguments.');
     this.root.className = 'plot plot-canvas';
     this.root.dataset.renderer = 'canvas';
     this.root.setAttribute('aria-hidden', 'true');
@@ -213,7 +210,6 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.probe.hidden = true;
     this.root.append(this.output.canvas, this.probe);
     container.prepend(this.root);
-    this.input = new SceneInput(this.root, inspect);
   }
   get diagnostics(): Readonly<CanvasDiagnostics> {
     return {
@@ -299,7 +295,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     if (!this.container.contains(this.root)) this.container.prepend(this.root);
     const geometryChanged = scene !== this.model;
     if (geometryChanged) {
-      this.input.update(scene);
+      this.paths.clear();
       this.targets.clear();
       for (const mark of scene.marks) {
         if (!mark.key) continue;
@@ -730,7 +726,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         mark.kind === 'path' ? (mark.stroke ?? 'transparent') : 'var(--color-surface)'
       );
       if (mark.kind === 'path') {
-        const path = this.input.path(mark);
+        const path = this.paths.path(mark);
         if (mark.fill !== 'none') ctx.fill(path);
         if (mark.stroke && mark.stroke !== 'none') {
           ctx.lineCap = 'round';
@@ -845,7 +841,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
         ctx.lineWidth = pinned ? tokenLinePinnedWidth : tokenLineHoverWidth;
         ctx.lineCap = 'round';
         ctx.setLineDash(mark.dashed ? (tokenDashSeries as number[]) : []);
-        ctx.stroke(this.input.path(mark));
+        ctx.stroke(this.paths.path(mark));
         return;
       }
       const draw = () => {
@@ -861,7 +857,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
           ctx.beginPath();
           ctx.arc(mark.x, mark.y, Math.max(0, mark.radius - ctx.lineWidth / 2), 0, Math.PI * 2);
           ctx.stroke();
-        } else ctx.stroke(this.input.path(mark));
+        } else ctx.stroke(this.paths.path(mark));
       };
       ctx.globalAlpha = 1;
       ctx.lineWidth =
@@ -1418,7 +1414,7 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.disposed = true;
     this.pixelsDeferred = false;
     this.onBeforeExport = null;
-    this.input.dispose();
+    this.paths.clear();
     this.root.remove();
     this.decoration.replaceChildren();
     this.targets.clear();
@@ -1431,5 +1427,29 @@ export class CanvasRenderer<Source = ResultRow> implements ScenePainter<Source> 
     this.output.dispose();
     this.cache?.dispose();
     this.cache = null;
+  }
+}
+
+/** Compatibility host for consumers that construct /canvas directly. */
+export class CanvasRenderer<Source = ResultRow> extends CanvasPainter<Source> {
+  #input: SceneInput<Source>;
+  constructor(container: HTMLElement, decoration: HTMLElement, inspect: Inspect<Source>);
+  constructor(
+    container: HTMLElement,
+    decoration: HTMLElement,
+    inspect: Inspect<Source>,
+    ...extra: unknown[]
+  ) {
+    if (extra.length) throw new TypeError('CanvasRenderer expects 3 arguments.');
+    super(container, decoration);
+    this.#input = new SceneInput(this.root, inspect, this.paths.hit);
+  }
+  override render(...args: Parameters<CanvasPainter<Source>['render']>) {
+    super.render(...args);
+    this.#input.update(this.model);
+  }
+  override dispose() {
+    this.#input.dispose();
+    super.dispose();
   }
 }

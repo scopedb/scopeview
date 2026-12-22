@@ -45,6 +45,30 @@ The host in this example must not already have a shadow root. The runtime handle
 
 For traces, use `compileTrace`, `createTraceView` and `layoutTrace`; profiles use the corresponding profile functions. Parameterize `ChartRuntime<TraceSpan>` or `ChartRuntime<ProfileFrame>` to preserve source types.
 
+## Inspect a frame without a browser
+
+Use `SceneHitIndex.pick` to resolve a pointer in CSS pixels. It returns the target, the series at that position and overlapping point targets in paint order. The navigation model may include sources outside the visible frame. Keep one session across layouts and replace the hit index whenever geometry changes.
+
+```ts
+import { ChartSession, SceneHitIndex, type ChartScene, type PathHit } from '@scopedb/scopeview';
+
+const session = new ChartSession('compare');
+
+function bind(scene: ChartScene, pathHit?: PathHit) {
+  const index = new SceneHitIndex(scene);
+  session.setModel(scene.navigation ?? scene);
+  return (x: number, y: number) => {
+    const { target, series, neighbors } = index.pick({ x, y }, pathHit);
+    session.inspect(target?.key ?? null, false, false, series);
+    return { reading: session.active, neighbors };
+  };
+}
+```
+
+Supply `pathHit` to test path containment. Without it, paths cannot win a hit. Rectangles, circles and axis targets work without Canvas. For keyboard navigation, call `session.next('next')` and pass the returned key to `session.inspect(key, false, true)`. Call `renderSceneToSvg` from `/svg` to export the same geometry.
+
+Custom targets with snapshot-local keys can share one opaque `identityScope` object per snapshot. Reuse that object across layouts. A new scope clears the previous reading even when the string key matches. Keep this token in memory. Omit it for stable keys that can be restored from saved state.
+
 ## Invalidation and state
 
 | Operation                         | Use                                                               |

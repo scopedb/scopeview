@@ -1,3 +1,4 @@
+import { inspectionSeriesAt } from './inspection-series.js';
 import type { ChartScene, Position, SceneInteraction, SceneMark, PlotRect } from './scene.js';
 
 /** Ordered axis targets share one hit policy across painters and hosts. */
@@ -98,7 +99,18 @@ export class SceneHitIndex<Source> {
   #cells = new Map<string, Entry[]>();
   #global: Entry[] = [];
   #built = false;
-  constructor(private scene: ChartScene<Source>) {}
+  constructor(readonly scene: ChartScene<Source>) {}
+
+  /** Project a CSS-pixel pointer into the same reading used by browser hosts. */
+  pick(position: Position, pathHit?: PathHit) {
+    const target = this.hit(position, pathHit);
+    return {
+      target,
+      series: inspectionSeriesAt(target, position),
+      neighbors: this.pointHits(position)
+    };
+  }
+
   #ensureBuilt() {
     if (this.#built) return;
     this.#built = true;

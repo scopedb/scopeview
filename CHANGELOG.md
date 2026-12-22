@@ -10,6 +10,7 @@ All significant changes to ScopeView are documented in this file.
 
 ### New features
 
+- Call `SceneHitIndex.pick(position, pathHit?)` to inspect targets, series and overlapping points without a browser. Custom hosts can restrict positional keys to one data snapshot with `identityScope`.
 - Use the host option `scatterId` with a unique source field name to retain the selected point across reordered snapshots. The chart document stays at version 1.
 
 ### Bug fixes
