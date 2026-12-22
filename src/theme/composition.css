@@ -1,0 +1,82 @@
+:host {
+  display: block;
+  position: relative;
+  min-width: 0;
+  font: var(--scope-chart-font-size-body) / 1.45 var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-primary);
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.row,
+.column {
+  display: flex;
+  gap: var(--scope-chart-space-panel);
+  min-width: 0;
+}
+.column {
+  flex-direction: column;
+}
+.row {
+  flex-wrap: wrap;
+}
+.row > * {
+  flex: 1 1 280px;
+}
+.chart,
+.table {
+  min-width: 0;
+}
+.table {
+  overflow: auto;
+  max-height: var(--scope-report-height);
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+}
+th,
+td {
+  text-align: left;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--color-border-light);
+}
+th {
+  position: sticky;
+  top: 0;
+  background: var(--color-surface);
+}
+button {
+  font: inherit;
+  color: var(--color-text-brand);
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0;
+}
+button:focus-visible {
+  outline: 2px solid var(--color-text-brand);
+}
+tr[data-active] {
+  background: var(--color-surface-pressed);
+}
+output {
+  display: block;
+  color: var(--color-text-secondary);
+  font-size: var(--scope-chart-font-size-control);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+output[hidden] {
+  display: none;
+}
+.pages {
+  display: flex;
+  align-items: center;
+  gap: var(--scope-chart-space-panel);
+}
+.pages button:disabled {
+  color: var(--color-text-tertiary);
+  cursor: default;
+}

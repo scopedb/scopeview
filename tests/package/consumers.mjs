@@ -60,7 +60,8 @@ export async function observeRealConsumers(browser, fixture) {
     ssrScript,
     `
 import assert from 'node:assert/strict';
-import { ChartValidationError, compileChart } from '@scopedb/scopeview';
+import { ChartValidationError, compileChart, snapshot, bind, parseViewSpec } from '@scopedb/scopeview';
+import { renderViewToSvg } from '@scopedb/scopeview/svg';
 import { resolveTheme } from '@scopedb/scopeview/theme';
 import { createEmbed } from '@scopedb/scopeview/embed';
 import { createScalar } from '@scopedb/scopeview/scalar';
@@ -101,6 +102,11 @@ const doc = {
   },
   spec: { visualization: 'line', encoding: { x: 'ts', y: ['v'] } }
 };
+const source = snapshot(doc.data, { scope: 'sample', revision: 'v1' });
+const spec = parseViewSpec({ version: 1, root: { id: 'example', kind: 'chart', spec: doc.spec, source: 'sample' } });
+const bound = bind(spec, { sample: source });
+assert.ok(renderViewToSvg(bound, { width: 640, height: 240 }).includes('<svg'));
+assert.throws(() => bind(spec, {}), ChartValidationError);
 const compiled = compileChart(doc);
 assert.equal(compiled.dataset.rows.length, 2);
 const html = await createEmbed(doc, { theme: 'dark' });
@@ -112,7 +118,7 @@ try {
   embedErr = error;
 }
 assert.ok(embedErr instanceof ChartValidationError, 'embed instanceof');
-console.log(JSON.stringify({ ok: true, subpaths: 7, htmlBytes: html.length }));
+console.log(JSON.stringify({ ok: true, subpaths: 8, htmlBytes: html.length }));
 `
   );
   const ssrRun = await fixture.run(process.execPath, [ssrScript]);
@@ -327,7 +333,8 @@ window.__consumer = { kpi, axis, instanceofChecks };
     <div id="kpi" style="width:240px"></div>
     <div id="axis" style="width:520px;height:220px;--scope-chart-height:220px"></div>
     <script type="module">
-      import { ChartValidationError } from '@scopedb/scopeview';
+      import { ChartValidationError, snapshot, bind } from '@scopedb/scopeview';
+      import { mount } from '@scopedb/scopeview/browser';
       import { createChart } from '@scopedb/scopeview/chart/axis';
       import { createScalar } from '@scopedb/scopeview/scalar';
       import { resolveTheme } from '@scopedb/scopeview/theme';
@@ -346,8 +353,24 @@ window.__consumer = { kpi, axis, instanceofChecks };
         },
         spec: { visualization: 'line', encoding: { x: 'ts', y: ['v'] } }
       });
+      const host = document.body.appendChild(document.createElement('div'));
+      const sample = snapshot({
+        fields: [{ name: 'ts', data_type: 'timestamp' }, { name: 'v', data_type: 'number' }],
+        rows: [['2026-12-07T00:00:00Z', '10'], ['2026-12-07T00:01:00Z', '30']]
+      }, { scope:'demo', revision:'1', semantics:{time:{kind:'buckets', field:'ts', intervalMs:60000, coverage:'complete'}} });
+      const trend = {kind:'chart', id:'a', source:'sample', linkTime:'m', spec:{visualization:'line',encoding:{x:'ts',y:['v']}}};
+      const ui = mount(host, bind({version:1, root:trend}, {sample}));
+      const root = host.firstElementChild.shadowRoot;
+      for (const key of ['End', 'Enter']) root.querySelector('.scopeview-view').shadowRoot.querySelector('.canvas')
+        .dispatchEvent(new KeyboardEvent('keydown', {key, bubbles:true}));
+      await ui.update(bind({version:1, root:{id:'both',kind:'group', direction:'row',
+        children:[trend,{...trend, id:'b'}]}}, {sample}));
+      const linked = [...host.firstElementChild.shadowRoot.querySelectorAll('output')];
+      const composed = linked.length === 2 && linked.every(o=>o.textContent.includes('00:01') && o.textContent.includes('30'));
+      ui.dispose();
       const stopInteractions = enableInteractions(axisView);
       window.__nativeMulti = {
+        composed,
         theme: capture(() => resolveTheme({ fontSize: 0 })) instanceof ChartValidationError,
         axis: capture(() => createChart(null, { version: 99 })) instanceof ChartValidationError,
         scalar: capture(() => createScalar(null, { value: '1' }, { bad: true })) instanceof ChartValidationError,
@@ -400,6 +423,7 @@ window.__consumer = { kpi, axis, instanceofChecks };
     }));
     assert.deepEqual(esmMultiErrors, [], `Native ESM multi errors: ${esmMultiErrors.join('; ')}`);
     assert.deepEqual(nativeMulti.checks, {
+      composed: true,
       theme: true,
       axis: true,
       scalar: true,
