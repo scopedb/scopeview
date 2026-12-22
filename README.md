@@ -4,6 +4,10 @@ A small Canvas and SVG chart library for metric charts (including 2D heatmaps, m
 
 Read the full guides and interactive gallery at [scopeview.scopedb.io](https://scopeview.scopedb.io).
 
+## Choose a starting point
+
+Try the [single-chart gallery](docs/examples.md) or run `pnpm docs:dev` and open `/playground` to inspect linked rows and export SVG. The [composed view preview](docs/composition.md) uses a local package build. For generated layouts, start with [agent handoff](docs/agents.md).
+
 ## Highlights
 
 - **Modular tree-shaken views & utilities**: `line`, `area`, `bar` (`/chart/axis`), `scatter` (`/chart/scatter`), `heatmap` (`/chart/heatmap`), `pie` donut (`/chart/donut`), `top-list` (`/chart/top-list`), `treemap` (`/chart/treemap`), multi-column summary tables (`/chart/table`), composite KPI scalars (`/scalar`), trace waterfalls (`/trace`), flame graphs (`/flame`), SQL/ScopeDB result inference (`/infer`), and DOM-free SVG rendering (`/svg`).

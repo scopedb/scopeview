@@ -16,6 +16,7 @@ export interface LandingHeroStat {
 }
 
 export interface LandingPrinciple {
+  href: string;
   index: string;
   title: string;
   body: string;
@@ -359,19 +360,22 @@ export const landingScenarios: readonly LandingScenario[] = [
 
 export const principles: readonly LandingPrinciple[] = [
   {
-    index: '01',
-    title: 'String-backed precision',
-    body: 'Timestamps, 64-bit counters, and high-precision decimals stay encoded as strings. Span durations and profile weights above 2^53 compute with BigInt instead of rounding to IEEE-754 floats.'
+    index: '01 / Application',
+    title: 'Link a plot and a table',
+    body: 'Select an hour, replace provisional counts and see which readings change. Copy the working TypeScript.',
+    href: '/playground.html'
   },
   {
-    index: '02',
-    title: 'Honest absence & WCAG AA',
-    body: '45° hatched gap bands, transparent dashed missing heatmap cells, SQL NULLs, and real zeros stay visibly distinct across automated WCAG 2.1 AA light and dark palettes.'
+    index: '02 / Agent',
+    title: 'Validate a proposed view',
+    body: 'Give an agent field names. Check its layout against the snapshots your application allows it to use.',
+    href: '/agents.html'
   },
   {
-    index: '03',
-    title: 'Tree-shaken, zero deps',
-    body: 'Composite KPI scalars with deltas and inline SVG sparklines bundle in ≤ 6.5 KiB gzip, single-chart entries in ≤ 41 KiB, and the complete runtime stays under 56 KiB with zero npm dependencies.'
+    index: '03 / Report',
+    title: 'Export a figure',
+    body: 'Render SVG in Node for a document or send an interactive single chart as an offline HTML file.',
+    href: '/svg.html'
   }
 ];
 
@@ -388,7 +392,7 @@ export const workflows: readonly LandingWorkflow[] = [
     code: `import { createChart } from '@scopedb/scopeview/chart';
 import { enableInteractions } from '@scopedb/scopeview/interactions';
 
-const view = createChart(container, snapshot, {
+const view = createChart(container, chartDocument, {
   theme: 'system',
   axes: 'minimal',
   onSelect(_target, context) {

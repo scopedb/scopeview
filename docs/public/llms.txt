@@ -1,5 +1,9 @@
 # ScopeView
 
+> Preview · For linked views use the development package. The published 0.4.0 package lacks /browser.
+
+For composed views return a version 1 ViewSpec with a root tree of group, text, chart or table nodes. Reference only supplied logical aliases. The host filters fields and rows, creates snapshots, parses the proposed layout and binds it. Never put secrets, theme settings or raw data into the layout. CLI document commands below apply to single documents only. See https://scopeview.scopedb.io/agents.html and https://scopeview.scopedb.io/view-api.html.
+
 > Small Canvas charts, trace timelines, and flame graphs with exact source readings and no runtime dependencies (`@scopedb/scopeview`).
 
 ScopeView turns structured `v1` telemetry documents (`line`, `area`, `bar`, `horizontal-bar`, `scatter`, `pie`, `top-list`, `treemap`, `heatmap`, `big-number`, `trace`, `profile`) into standalone offline HTML reports or lightweight browser Canvas views without rounding 64-bit integers, collapsing sub-millisecond nanoseconds, or coercing `null` gaps to `0`.

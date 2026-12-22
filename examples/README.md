@@ -1,5 +1,7 @@
 # Examples
 
+Run `pnpm docs:dev` and open `/playground` for a linked chart and table. The playground uses [investigation.ts](investigation.ts) and exposes a runnable main.ts for the selected options. Use `/examples` on the docs server for the single-chart gallery.
+
 Run `pnpm dev` in the repository and open the paths below. Examples use synthetic snapshots and the public library APIs. Start with the headless report; the other pages exercise specific rendering, component or host behaviors.
 
 | Path                               | Demonstrates                                                         |

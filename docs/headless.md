@@ -4,6 +4,8 @@ description: Factory imports, lifecycle methods, options and interactions for he
 
 # Headless API
 
+For multiple nodes sharing data, see the [View API](view-api.md). This page covers the lifecycle of individual charts.
+
 A headless view owns a chart inside your element. It includes Canvas drawing, resizing, light/dark tokens and compact readings. Your application supplies titles, controls, loading indicators and selected-source details.
 
 ## Import a factory

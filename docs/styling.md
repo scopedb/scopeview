@@ -20,6 +20,8 @@ Plots follow the measured width and device pixel ratio. Headless height defaults
 
 ## Themes
 
+Try changing **Theme** and **Teal series · amber focus** in the [view playground](playground.md). Select an hour before switching colors. The series follows `palette`, the linked selection uses `colors.accent`, and the selected interval stays fixed. Copy the resulting theme from **main.ts**. Use explicit light and dark colors for [SVG](svg.md).
+
 ```ts
 import { createChart } from '@scopedb/scopeview/chart/axis';
 import { requests } from './chart.js';

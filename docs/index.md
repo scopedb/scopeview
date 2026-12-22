@@ -1,7 +1,7 @@
 ---
 layout: page
 title: ScopeView
-description: Small Canvas charts, trace timelines, and flame graphs with exact source readings and no runtime dependencies.
+description: Inspect exact readings in Canvas charts, traces and profiles. Link charts to source rows in a composed view and export static SVG.
 pageClass: sv-home-page
 sidebar: false
 ---

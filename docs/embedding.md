@@ -4,6 +4,8 @@ description: Export self-contained chart pages and HTML fragments with the Node.
 
 # HTML export
 
+For a static figure or a linked chart and table, use [SVG export](svg.md). This guide covers one document per interactive HTML embed.
+
 Export a document as complete offline HTML or an embeddable fragment. Both contain the normalized document, renderer, styles, resolved theme and optional Inter fonts. They open without a database, local service or network connection. Captions and applicable legends are included by default.
 
 For command-line use, follow the [CLI example](cli-example.md) for a complete transcript and both JSON files. The [CLI reference](cli.md) documents commands, options, output, exit codes and file protection. This page covers the Node.js API and shared HTML behavior. The Node.js API requires Node 24+.
