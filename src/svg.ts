@@ -1103,7 +1103,9 @@ export function renderDocumentToSvg(input: unknown, options: SvgRenderOptions = 
     options.includeHeader === true
       ? headerLayer(new SvgPainter(theme, 'probe'), width, text).height
       : 0;
-  const height = Math.max(48, totalHeight - headerHeight);
+  const height = totalHeight - headerHeight;
+  if (height <= 0)
+    throw new RangeError('SVG height must leave room for the plot below the header.');
   const measure = createApproxMeasureText(theme.labelSize);
   if (compiled.kind === 'metric' && compiled.chart.config.mapping.kind === 'aggregate') {
     const row = compiled.chart.document.data.rows[0] ?? [];

@@ -376,8 +376,14 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     : ([0, Math.max(0, positions.length - 1)] as const);
   // Reserve the same horizontal edge space across line, area and bar styles.
   const edge = bucket || miniature || compact ? 0 : Math.min(28, r.width / 4);
-  const scaleX = linear(domain, [r.x + edge, r.x + r.width - edge]);
-  const x = (p: number | string) => scaleX(temporal ? Number(p) : positionsByValue.get(p)!);
+  // Subtract epoch milliseconds before scaling so large offsets do not shift shared bucket edges.
+  const origin = temporal ? domain[0] : 0;
+  const scaleX = linear(
+    [domain[0] - origin, domain[1] - origin],
+    [r.x + edge, r.x + r.width - edge]
+  );
+  const x = (p: number | string) =>
+    scaleX(temporal ? Number(p) - origin : positionsByValue.get(p)!);
   const bucketEdges = (p: number | string) =>
     [
       x(Math.max(Number(p), domain[0])),

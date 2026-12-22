@@ -4,6 +4,11 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### Bug fixes
+
+- Assign a declared gap's exclusive right edge to the next time bucket. Project time relative to the start of the domain to avoid shifting bucket boundaries at large timestamps.
+- Honor explicit SVG document heights below 48px, including header space. If the requested header leaves no plot area, increase the height or omit `includeHeader`.
+
 ## v0.4.0 (2026-12-09)
 
 ### New features

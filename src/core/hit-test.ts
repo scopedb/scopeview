@@ -47,9 +47,7 @@ export function nearestInteraction<Source>(
     if (bestAnn) return model.interactionByKey.get(bestAnn.key) ?? null;
   }
   if (model.gaps?.length) {
-    const gap = model.gaps.find(
-      (band) => position.x >= band.x && position.x <= band.x + band.width
-    );
+    const gap = model.gaps.find((band) => position.x >= band.x && position.x < band.x + band.width);
     if (gap) return model.interactionByKey.get(gap.key) ?? null;
   }
   if (!values.length) return null;
