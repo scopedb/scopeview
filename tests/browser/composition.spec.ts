@@ -268,6 +268,11 @@ test('composed defaults, accent and inherited tokens keep the same data and keyb
   await expect(canvas).toHaveCSS('outline-color', 'rgb(240, 195, 112)');
   await expect(current).toHaveCSS('font-size', '15px');
   expect(
+    await output.evaluate(
+      (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+    )
+  ).toBe(true);
+  expect(
     await page.evaluate(() => {
       const { ui, events } = window.composed;
       const before = ui.theme;

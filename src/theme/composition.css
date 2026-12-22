@@ -67,7 +67,8 @@ th {
   margin-inline-end: var(--scope-chart-space-micro);
 }
 time {
-  white-space: nowrap;
+  white-space: normal;
+  text-wrap: balance;
 }
 button {
   font: inherit;
@@ -110,9 +111,9 @@ output {
   font-size: var(--scope-chart-font-size-control);
   color: var(--color-text-primary);
   background: var(--color-surface-hover);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: auto;
+  max-height: 6em;
+  text-wrap: pretty;
 }
 output[hidden] {
   display: none;
