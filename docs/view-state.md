@@ -38,7 +38,7 @@ export function restoreView(chart: ScopeChartElement, saved: string) {
 
 Use `updateDocument(input, { preserveViewState: true })` for a new snapshot of the same logical source. Compatible pins, visibility, collapsed nodes and viewport survive. Missing sources are cleared; a pin is not moved to the next row. A pin below a collapsed ancestor is also cleared. Assigning `document` directly resets state.
 
-Identity continuity is the caller's responsibility. A reused span ID in another trace is not the same source. Metric row-index keys are local to their snapshot, so row reordering may make preservation inappropriate. Keep source identity alongside the saved view.
+Identity continuity is the caller's responsibility. A reused span ID in another trace is not the same source. Positional keys (unidentified scatter points, matrix cells, waterfall steps, metric annotations and ranked rows with repeated labels) are local to their snapshot. They survive relayout but are omitted from saved pins and cleared on replacement. For identified scatter points pass `{ scatterId: 'service', preserveViewState: true }` to `updateDocument` on every snapshot including the first. The named field must be unambiguous and its raw values unique and nonempty. Keep source identity alongside the saved view.
 
 ## Share semantic state
 

@@ -103,6 +103,8 @@ export interface InspectionRow {
 /** Source identity belongs to the chart family, never to a renderer or host. */
 export interface ChartInteraction<Source = ResultRow> {
   key: string;
+  /** An opaque token restricts a positional key to layouts of one snapshot. Never persisted. */
+  identityScope?: object;
   sources: readonly Source[];
   /** Optional validated row-level navigation target (http(s) URL or site-relative path). */
   href?: string;

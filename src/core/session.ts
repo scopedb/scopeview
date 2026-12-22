@@ -55,16 +55,18 @@ export class ChartSession<Source = ResultRow> {
   setModel(model: RenderModel<Source> | null) {
     if (model === this.#model) return;
     this.#model = model;
-    this.#hovered = this.#hovered ? (model?.interactionByKey.get(this.#hovered.key) ?? null) : null;
+    const reconcile = (old: ChartInteraction<Source> | null) => {
+      const next = old && model?.interactionByKey.get(old.key);
+      return next && next.identityScope === old.identityScope ? next : null;
+    };
+    this.#hovered = reconcile(this.#hovered);
     this.#indices = new Map(model?.interactions.map((value, index) => [value.key, index]) ?? []);
-    this.#selected = this.#selected
-      ? (model?.interactionByKey.get(this.#selected.key) ?? null)
-      : null;
-    const previousKey = this.#active?.key;
-    this.#active = this.#active
-      ? (model?.interactionByKey.get(this.#active.key) ?? this.#selected)
-      : this.#selected;
-    if (previousKey !== this.#active?.key) this.#series = this.#selectedSeries;
+    this.#selected = reconcile(this.#selected);
+    this.#active = reconcile(this.#active);
+    if (!this.#active) {
+      this.#active = this.#selected;
+      this.#series = this.#selectedSeries;
+    }
     if (this.#series && !this.#active?.tooltip.rows.some((row) => row.label === this.#series))
       this.#series = null;
     if (
@@ -153,7 +155,7 @@ export class ChartSession<Source = ResultRow> {
   restorePin(key: string | null) {
     this.clearInspection();
     const target = key === null ? null : this.#model?.interactionByKey.get(key);
-    if (target) {
+    if (target && !target.identityScope) {
       this.#active = target;
       this.#selected = target;
     }

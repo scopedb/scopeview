@@ -1,3 +1,4 @@
+import { localScope } from './identity.js';
 import type { CompiledChart } from './document.js';
 import type { ChartScene, SceneInteraction } from '../../core/scene.js';
 import { ABSENCE_NULL } from '../../data/absence.js';
@@ -63,7 +64,12 @@ export function categoryContext(
   const column = chartColumn(dataset, metric)!;
   const display = compiled.displays.get(metric);
   const locale = compiled.document.options?.locale;
-  const items = categoryData(compiled).filter((item) => !hidden.has(item.label));
+  const rows = categoryData(compiled);
+  const labels = new Set(rows.map((item) => item.label));
+  const items = rows.filter((item) => !hidden.has(item.label));
+  // Repeated labels cannot identify independent observations.
+  const identityScope = labels.size === rows.length ? undefined : localScope(compiled);
+  if (!identityScope) for (const item of items) item.key = `rank:${item.label}`;
   const staticView = compiled.document.options?.presentation === 'sparkline';
   const ranked = config.displayType !== 'treemap';
   const maximum = Math.max(0, ...items.map((item) => item.value ?? 0));
@@ -78,6 +84,7 @@ export function categoryContext(
     anchor: { x: number; y: number }
   ): SceneInteraction => ({
     key: item.key,
+    identityScope,
     sources: [item.source],
     anchor,
     points: [],

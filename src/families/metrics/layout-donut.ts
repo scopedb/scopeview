@@ -190,7 +190,7 @@ export const layoutDonut: MetricLayout = (
     const fraction = total > 0 ? row.value / total : 0,
       end = angle + fraction * Math.PI * 2;
     const mid = (angle + end) / 2;
-    const key = `slice:${row.id}`;
+    const key = `slice:category:${row.id}`;
     const fill = visible.find((s) => s.name === row.category)!.color;
     if (fraction > 0)
       model.marks.push({

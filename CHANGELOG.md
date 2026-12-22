@@ -4,6 +4,14 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### Breaking changes
+
+- Metric pins based on row or annotation positions now clear on document replacement and are omitted from saved view state. Pie slices and uniquely labeled ranked categories follow their category across reordering. Discard old positional pins and treat new keys as opaque.
+
+### New features
+
+- Use the host option `scatterId` with a unique source field name to retain the selected point across reordered snapshots. The chart document stays at version 1.
+
 ### Bug fixes
 
 - Assign a declared gap's exclusive right edge to the next time bucket. Project time relative to the start of the domain to avoid shifting bucket boundaries at large timestamps.

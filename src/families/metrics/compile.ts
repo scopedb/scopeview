@@ -192,4 +192,6 @@ export function compileMetric(
   }
   return { document, dataset, config, series, axisModel, displays };
 }
-export type CompiledChart = ReturnType<typeof compileMetric>;
+export type CompiledChart = ReturnType<typeof compileMetric> & {
+  readonly scatterKeys?: readonly string[];
+};

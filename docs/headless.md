@@ -94,6 +94,10 @@ Metric timestamps and numeric cells retain the supplied strings, including sub-m
 
 `snapshotId` remains stable across inspection, selection, resizing, themes and visibility changes for one compiled document, and changes when data is replaced. A compatible persistent selection reconciles to the replacement and reports the new `snapshotId` and values; clearing or dismissing a reading or selection reports `null` for both arguments. The [headless example](../examples/headless.html) displays the callback's JSON beside each family.
 
+### Scatter selection across updates
+
+For a scatter chart, pass `{ scatterId: 'service' }` to the view factory only if that field uniquely identifies a point across snapshots of the same dataset. Use `enableInteractions(view)` to enable persistent selection. Supply a unique field name with nonempty, distinct raw values in every row. Invalid IDs reject the update before replacing the displayed data. Without this option a pin survives layout changes but clears on document replacement. Treat keys as opaque. Mount a fresh view when changing datasets.
+
 ## Load layouts on demand
 
 `createReport` returns `Promise<ReportView>`. Its `update` method also returns a Promise:

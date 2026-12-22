@@ -1,3 +1,4 @@
+import { identifyScatter } from '../families/metrics/identity.js';
 import { compileChart, type CompiledChart } from '../families/metrics/document.js';
 import { metricLayoutKind, type MetricLayoutKind } from '../families/metrics/layout-kind.js';
 import { layoutEmpty, type MetricLayout } from '../families/metrics/layout-common.js';
@@ -31,6 +32,7 @@ export async function createReportChart(
   signal?: AbortSignal,
   preloaded?: { kind: Exclude<MetricLayoutKind, 'aggregate'>; layout: MetricLayout }
 ): Promise<ReportView> {
+  const scatterId = options.scatterId;
   const compiled = compileChart(document);
   const layout = await resolveLayout(compiled, loadLayout, preloaded);
   signal?.throwIfAborted();
@@ -49,7 +51,7 @@ export async function createReportChart(
     async update(document: unknown) {
       if (disposed) throw new Error('This chart has been disposed.');
       // Validate and snapshot before yielding; a failed update leaves the current figure intact.
-      const next = compileChart(document);
+      const next = identifyScatter(compileChart(document), scatterId);
       const current = ++revision;
       const layout = await resolveLayout(next, loadLayout);
       if (disposed) throw new DOMException('This chart has been disposed.', 'AbortError');

@@ -1,3 +1,5 @@
+import { localScope } from './identity.js';
+import { layoutDataLabels, type DataLabel } from '../../core/labels.js';
 import { sparseTicks } from '../../core/axes.js';
 import type { InspectionRow, Position, SceneInteraction, SceneMark } from '../../core/scene.js';
 import {
@@ -99,8 +101,15 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   const { dataset, config } = compiled;
   const { mapping, displayType } = config;
   if (mapping.kind !== 'axis') throw new TypeError('An axis layout requires an axis mapping.');
-  const { model, finish, visible, labels, showLabels, full, miniature, report, compact } =
-    layoutContext(compiled, hidden, width, height, measure, axes);
+  const labels: DataLabel[] = [];
+  const { model, finish, visible, showLabels, full, miniature, report, compact } = layoutContext(
+    compiled,
+    hidden,
+    width,
+    height,
+    measure,
+    axes
+  );
   const semantic = compiled.axisModel ?? compileAxisChartModel(dataset, mapping);
   const temporal = semantic.kind === 'time-series';
   const bucket = temporal && semantic.sampling === 'buckets' ? semantic : null;
@@ -572,6 +581,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       }
       const interaction: SceneInteraction = {
         key,
+        identityScope: localScope(compiled),
         sources: [],
         anchor: { x: ax, y: ay },
         points: [],
@@ -1104,6 +1114,12 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
       });
   }
   if (underlay.length || overlay.length) model.marks = [...underlay, ...model.marks, ...overlay];
+  if (showLabels)
+    model.labels = layoutDataLabels(
+      labels,
+      { x: 4, y: 4, width: width - 8, height: height - 8 },
+      measure
+    );
   const scene = finish(model);
   if (extraLabels.length) scene.labels = [...(scene.labels ?? []), ...extraLabels];
   return scene;

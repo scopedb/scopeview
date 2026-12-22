@@ -183,8 +183,8 @@ export function prepareDistributionData(
   return [...grouped]
     .filter(([, item]) => item.value > 0)
     .sort((left, right) => right[1].value - left[1].value)
-    .map(([category, item], index) => ({
-      id: `distribution-${index}`,
+    .map(([category, item]) => ({
+      id: category,
       category,
       value: item.value,
       sources: item.sources

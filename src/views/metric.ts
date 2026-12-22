@@ -1,3 +1,4 @@
+import { identifyScatter } from '../families/metrics/identity.js';
 import { ABSENCE_EMPTY } from '../data/absence.js';
 import { parseViewOptions } from './options.js';
 import type { CompiledChart } from '../families/metrics/document.js';
@@ -20,6 +21,8 @@ export function createMetric(
   renderAggregate?: typeof aggregateView
 ) {
   options = parseViewOptions(options);
+  const scatterId = options.scatterId;
+  compiled = identifyScatter(compiled, scatterId);
   let inner: ChartView;
   let disposed = false;
   let revision = 0;
@@ -62,7 +65,7 @@ export function createMetric(
   const handle: ChartView = {
     update(document, options) {
       if (disposed) throw new Error('This chart has been disposed.');
-      const next = compile(document);
+      const next = identifyScatter(compile(document), scatterId);
       replace(next, layout, options?.preserveViewState === true);
     },
     get theme() {
