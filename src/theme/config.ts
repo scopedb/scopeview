@@ -13,6 +13,8 @@ export interface ThemeConfig {
     readonly surface?: string;
     readonly text?: string;
     readonly mutedText?: string;
+    /** Actions, keyboard focus and linked time ranges. Independent of data colors. */
+    readonly accent?: string;
   };
 }
 export type ChartTheme = ThemeMode | ThemeConfig;
@@ -24,7 +26,8 @@ const modes = ['light', 'dark', 'system'] as const;
 const roles = {
   surface: '--color-surface',
   text: '--color-text-primary',
-  mutedText: '--color-text-secondary'
+  mutedText: '--color-text-secondary',
+  accent: '--color-text-brand'
 } as const;
 function color(value: unknown, path: string): string {
   if (typeof value !== 'string' || !/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(value))

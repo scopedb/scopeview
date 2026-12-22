@@ -7,7 +7,7 @@ import { createMetric } from './views/metric.js';
 import { aggregateView } from './views/scalar.js';
 import { layoutChart } from './families/metrics/layout.js';
 import { node, actionButton } from './ui/dom.js';
-import tokens from './theme/headless-tokens.css?inline';
+import tokens from './theme/composition-tokens.css?inline';
 import styles from './theme/composition.css?inline';
 
 export interface MountOptions {
@@ -51,7 +51,11 @@ function table(
   const table = node('table'),
     header = table.createTHead().insertRow(),
     body = table.createTBody();
-  for (const { label } of leaf.columns) header.append(node('th', '', label));
+  for (const { label, field } of leaf.columns) {
+    const th = node('th', field.data_type, label);
+    th.scope = 'col';
+    header.append(th);
+  }
   host.append(table);
   // Bound the live DOM even when an agent requests several full tables.
   const pageSize = 100;
@@ -78,17 +82,27 @@ function table(
     const end = Math.min(offset + pageSize, leaf.rows.length);
     for (const row of leaf.rows.slice(offset, end)) {
       const tr = body.insertRow();
-      leaf.columns.forEach(({ index }, i) => {
-        const td = tr.insertCell(),
-          value = row[index] ?? 'NULL';
-        if (i) td.textContent = value;
-        else {
-          const button = actionButton(value || '""', () =>
-            select(leaf.reading([row]), leaf.at(row))
-          );
-          button.type = 'button';
-          td.append(button);
+      leaf.columns.forEach(({ index, field }, i) => {
+        const td = tr.insertCell();
+        td.className = field.data_type;
+        const cell = row[index];
+        const label = cell ?? 'NULL';
+        const target = i ? td : actionButton('', () => select(leaf.reading([row]), leaf.at(row)));
+        if (target instanceof HTMLButtonElement) {
+          target.type = 'button';
+          td.append(target);
         }
+        if (cell === null) td.classList.add('null');
+        // Keep offsets and fractional seconds verbatim. Only shorten whole UTC minutes.
+        if (
+          field.data_type === 'timestamp' &&
+          /^\d{4}-\d\d-\d\dT\d\d:\d\d:00(?:\.000)?Z$/.test(label)
+        ) {
+          const time = node('time');
+          time.dateTime = time.title = label;
+          time.append(node('span', 'date', label.slice(0, 10)), ' ', label.slice(11, 16), ' UTC');
+          target.append(time);
+        } else target.textContent = label || '""';
       });
     }
     prev.disabled = !offset;
@@ -186,7 +200,11 @@ function stage(
   try {
     frame.element.style.visibility = 'hidden';
     frame.root.append(build(root));
-    for (const chart of charts) interactionHosts.get(chart)?.flush?.();
+    // Chart hosts were detached while building the tree. Read inherited tokens now.
+    for (const chart of charts) {
+      chart.refresh();
+      interactionHosts.get(chart)?.flush?.();
+    }
   } catch (error) {
     dispose();
     throw error;

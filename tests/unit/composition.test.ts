@@ -154,3 +154,16 @@ it('exports mixed trees with isolated clip ids, escaped text, exact values and e
   expect(() => renderViewToSvg(view, { width: 900, height: 110 })).toThrow(/height/);
   expect(() => renderViewToSvg(view, { width: 160, height: 600 })).toThrow(/width/);
 });
+
+it('styles static table labels and numeric alignment without exporting action colors', () => {
+  const view = bind(spec({ id: 'heading', kind: 'text', text: 'Counts' }, table), { a: snap() });
+  const svg = renderViewToSvg(view, {
+    width: 600,
+    height: 320,
+    theme: { colors: { mutedText: '#176456', accent: '#7535ab' } }
+  });
+  expect(svg).toMatch(/font-weight="600"[^>]*>Counts</);
+  expect(svg).toMatch(/text-anchor="end"[^>]*fill="#176456"[^>]*>count \(events\)</);
+  expect(svg).toMatch(/text-anchor="end"[^>]*>9007199254740993</);
+  expect(svg).not.toContain('#7535ab');
+});

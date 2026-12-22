@@ -355,9 +355,10 @@ The file itself is optional: omit `--theme` to use the default light appearance.
 | `fontFamily`       | No        | CSS family list, 1–256 characters; no URLs or CSS variables |
 | `fontSize`         | No        | Number from 8 through 32 CSS px; base default 13            |
 | `palette`          | No        | 1–10 opaque hex colors, each `#rgb` or `#rrggbb`            |
-| `colors`           | No        | Object containing only the three optional roles below       |
+| `colors`           | No        | Object containing only the four optional roles below        |
 | `colors.surface`   | No        | Opaque `#rgb` or `#rrggbb` surface color                    |
 | `colors.text`      | No        | Opaque `#rgb` or `#rrggbb` primary text color               |
 | `colors.mutedText` | No        | Opaque `#rgb` or `#rrggbb` secondary text color             |
+| `colors.accent`    | No        | Opaque hex color for actions, focus and range highlights    |
 
 These are the complete allowed theme keys. A theme file has no `version` field, and putting `theme` inside `chart.json` is an unknown document setting. Use [`render --theme`](cli.md#theme-files) to select it.

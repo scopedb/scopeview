@@ -39,7 +39,7 @@ const theme: ThemeConfig = {
   fontFamily: 'Inter, system-ui, sans-serif',
   fontSize: 14,
   palette: ['#418be6', '#209c8c', '#9a75ce'],
-  colors: { surface: '#ffffff', text: '#18212b', mutedText: '#68758a' }
+  colors: { surface: '#ffffff', text: '#18212b', mutedText: '#546277', accent: '#165e90' }
 };
 chart.theme = theme;
 ```
@@ -55,6 +55,7 @@ Every field is optional. `{}` uses the default light appearance. Setting `theme`
 | `colors.surface`   | Plot/reading surface                                                                        |
 | `colors.text`      | Primary text                                                                                |
 | `colors.mutedText` | Secondary text                                                                              |
+| `colors.accent`    | Actions, keyboard focus and range highlights, independent of categorical colors             |
 
 Canvas measurement, fitting, axis labels, treemap and hierarchy labels use the same size and family as paint. DOM readings preserve their hierarchy: at base 13, axes are 11px, tooltips 12px and titles 14px. Font completion triggers measurement and paint again. Large text may reduce visible labels; inspection retains complete source values. Font files are supplied by the host; themes do not download them. Monospace exact details keep the library's monospace family.
 
@@ -73,6 +74,17 @@ CSS remains an adapter to a host design system. Paired colors use native `light-
 After changing host classes or inherited tokens, call `chart.refresh()`. Headless views copy the public token values from the host into their owned child. Resizing and font completion are observed by the rendering runtime.
 
 Explicit theme fields take precedence over inherited host roles. For a custom DOM host, `resolveTheme(theme)` from `@scopedb/scopeview/theme` returns validated `{ mode, properties }`; apply those properties with `style.setProperty`. It has no DOM dependency. CSS itself accepts arbitrary custom property names; strict unknown-key checks belong to the theme API.
+
+## Composed views
+
+Pass the same theme to `mount` and `renderViewToSvg`. In an interactive view, `colors.accent` changes keyboard focus, controls and the linked time band. Use `palette` for series identity. Status colors keep their meaning. Static SVG does not draw active selections or controls. For a deterministic export of a system theme, pass the resolved light or dark mode explicitly. Without a browser the system fallback is light.
+
+```ts
+ui.theme = { mode: 'dark', colors: { accent: '#9fdbc9' } };
+const svg = renderViewToSvg(ui.current, { width: 960, height: 520, theme: ui.theme });
+```
+
+A leading text node immediately before a chart or table in a column gets the title weight. Numeric columns align at the end. UTC timestamps at whole minutes display as date and time in the browser. The original value remains in the time element, exact readings and SVG. Custom surfaces should be paired with a matching mode and readable foreground, muted and accent colors.
 
 ## Fonts and readings
 

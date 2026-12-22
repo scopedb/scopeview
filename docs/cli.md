@@ -132,10 +132,11 @@ A theme file can contain a mode string such as `"dark"`, or a configuration obje
 | `fontFamily`       | No        | Library font stack; CSS family list, 1–256 characters, no URLs or CSS variables |
 | `fontSize`         | No        | Base size 13 CSS px; accepts numbers from 8 through 32                          |
 | `palette`          | No        | Built-in categorical palette; accepts 1–10 opaque `#rgb` or `#rrggbb` colors    |
-| `colors`           | No        | Optional object containing only the three roles below                           |
+| `colors`           | No        | Optional object containing only the four roles below                            |
 | `colors.surface`   | No        | Default theme surface; opaque `#rgb` or `#rrggbb`                               |
 | `colors.text`      | No        | Default primary text; opaque `#rgb` or `#rrggbb`                                |
 | `colors.mutedText` | No        | Default secondary text; opaque `#rgb` or `#rrggbb`                              |
+| `colors.accent`    | No        | Actions, keyboard focus and ranges use an opaque `#rgb` or `#rrggbb`            |
 
 Font size scales text roles proportionally; a short palette repeats across ten stable categorical slots. Theme font families do not load additional fonts. See [styling](styling.md#themes) for sizing, color and precedence details. The [CLI example](cli-example.md#required-fields) marks every required document/theme field.
 

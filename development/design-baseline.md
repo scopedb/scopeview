@@ -41,6 +41,12 @@ Brand blue identifies actions, keyboard focus and controlled ranges. Hover, pin/
 
 Ordinary line/area comparison retains 35% of competing paint; scatter retains 65%. The library's shared values govern those ratios. Light is the default; dark uses paired readable host roles and system mode follows the OS preference. Do not infer theme from background color.
 
+## Composed views
+
+Composition adds a host around the existing chart surfaces. A column's initial text directly before a chart or table uses the title hierarchy to identify the data below it. Right-align numeric columns in left-to-right layouts. Use secondary header ink, a subtle header rule, and tabular numerals. Preserve exact readings. Only whole-minute UTC timestamps can drop zero seconds on screen, with the original timestamp available in the time element.
+
+The selected row pairs a neutral surface with a leading rule and stronger text. Keep keyboard focus and the linked time range distinct from data series. The default interaction color remains brand blue. Hosts may override this role via `colors.accent` without changing categorical, severity or KPI colors. Static SVG retains the table hierarchy and raw timestamps and omits interaction paint.
+
 ## Typography and readings
 
 | Role                                              | Accepted default                                     |

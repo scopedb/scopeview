@@ -1169,16 +1169,17 @@ export function renderViewToSvg(
   if (size(root).min > height)
     throw new RangeError('Increase SVG height to fit the complete view.');
   let seq = 0;
-  function draw(n: ViewNode, w: number, h: number): string {
+  function draw(n: ViewNode, w: number, h: number, title = false): string {
     if (w <= 0) throw new RangeError('Increase SVG width to fit the complete view.');
     if (n.kind === 'group') {
       const row = n.direction === 'row';
       const cols = n.children.length;
+      const heading = !row && ['chart', 'table'].includes(n.children[1]?.kind);
       const extra =
         (h - sizes.get(n)!.min) / Math.max(1, n.children.filter((c) => sizes.get(c)!.flex).length);
       let offset = 0;
       return n.children
-        .map((child) => {
+        .map((child, i) => {
           const { flex, min } = sizes.get(child)!;
           const cw = row ? (w - gap * (cols - 1)) / cols : w,
             ch = row ? h : min + (flex ? extra : 0);
@@ -1187,35 +1188,51 @@ export function renderViewToSvg(
             {
               transform: `translate(${row ? num(offset) : 0} ${row ? 0 : num(offset)})`
             },
-            draw(child, cw, ch)
+            draw(child, cw, ch, heading && i === 0)
           );
           offset += gap + (row ? cw : ch);
           return result;
         })
         .join('');
     }
-    const label = (s: string, x: number, y: number, available: number, strong = false) => {
-      if (measure(s) > available) throw new RangeError(`Increase SVG width to fit ${n.id}.`);
-      return painter.text(s, x, y, 'var(--color-text-primary)', {
-        size: font,
-        weight: strong ? 600 : 400
-      });
+    const label = (s: string, x: number, y: number, width: number, header = false, end = false) => {
+      if (measure(s) > width) throw new RangeError(`Increase SVG width to fit ${n.id}.`);
+      return painter.text(
+        s,
+        x,
+        y,
+        header ? 'var(--color-text-secondary)' : 'var(--color-text-primary)',
+        {
+          size: font,
+          weight: header || (n.kind === 'text' && title) ? 600 : 400,
+          anchor: end ? 'end' : 'start'
+        }
+      );
     };
     if (n.kind === 'text') return label(n.text, 0, line / 2, w);
     const leaf = leaves.get(n.id)!;
     if (n.kind === 'table') {
       const cell = w / leaf.columns.length;
-      return leaf.columns
-        .map(({ index, label: header }, i) => {
-          const x = i * cell + 4;
-          return (
-            label(header, x, line / 2, cell - 8, true) +
-            leaf.rows
-              .map((r, j) => label(r[index] ?? 'NULL', x, (j + 1.5) * line, cell - 8))
-              .join('')
-          );
-        })
-        .join('');
+      return (
+        element('rect', {
+          width: w,
+          height: 1,
+          y: line,
+          ...painter.paint('fill', 'var(--color-border)')
+        }) +
+        leaf.columns
+          .map(({ index, label: header, field }, i) => {
+            const end = field.data_type === 'number',
+              x = i * cell + (end ? cell - 8 : 8);
+            const drawCell = (value: string, row: number) =>
+              label(value, x, (row + 0.5) * line, cell - 16, row === 0, end);
+            return (
+              drawCell(header, 0) +
+              leaf.rows.map((r, j) => drawCell(r[index] ?? 'NULL', j + 1)).join('')
+            );
+          })
+          .join('')
+      );
     }
     if (w < 96) throw new RangeError(`Increase SVG width to fit chart ${n.id}.`);
     const p = new SvgPainter(theme, `${painter.id}-${seq++}`);

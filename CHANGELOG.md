@@ -10,12 +10,20 @@ All significant changes to ScopeView are documented in this file.
 
 ### New features
 
+- Set `theme.colors.accent` to style actions, focus and time ranges independently of the chart palette.
+
 - Compose charts, tables and plain text from reusable result snapshots. Use `parseViewSpec` for external descriptions, `bind` to resolve host-provided sources, `mount` from `/browser` for linked time selections, and `renderViewToSvg` from `/svg` for static output.
 
 - Call `SceneHitIndex.pick(position, pathHit?)` to inspect targets, series and overlapping points without a browser. Custom hosts can restrict positional keys to one data snapshot with `identityScope`.
 - Use the host option `scatterId` with a unique source field name to retain the selected point across reordered snapshots. The chart document stays at version 1.
 
+### Improvements
+
+- Composed views distinguish leading titles, align numeric columns and highlight the selected table row. Whole-minute UTC timestamps keep the original value for inspection and export.
+
 ### Bug fixes
+
+- Composed charts read inherited host styles on the first frame.
 
 - Import `resolveTheme` from `/theme` in TypeScript projects without DOM types.
 

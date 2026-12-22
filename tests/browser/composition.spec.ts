@@ -234,3 +234,115 @@ test('host controls can add a second chart without dismissing the selected hour'
   await expect(page.locator('[data-node=bluesky] output')).toContainText('Missing data');
   expect(await page.evaluate(() => window.composed.events.length)).toBe(1);
 });
+
+test('composed defaults, accent and inherited tokens keep the same data and keyboard selection', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.evaluate(async () => {
+    const { ui, pair } = window.composed;
+    const app = document.getElementById('app')!;
+    app.style.setProperty('--color-text-brand', '#114488');
+    app.style.setProperty('--scope-chart-height', '188px');
+    await ui.update(pair);
+  });
+  const canvas = page.locator('[data-node=github] .canvas');
+  const output = page.locator('[data-node=github] output');
+  await expect(canvas).toHaveCSS('height', '188px');
+  await canvas.press('End');
+  await canvas.press('Enter');
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(17, 68, 136)');
+  const current = page.locator('[data-node=values] tr[data-active] td');
+  await expect(current).toHaveCSS('text-align', 'end');
+  await expect(current).toHaveCSS('font-weight', '600');
+  await expect(current).toHaveText('9007199254740993');
+  await page.evaluate(() => {
+    window.composed.ui.theme = {
+      mode: 'dark',
+      colors: { accent: '#f0c370', mutedText: '#ead9bd', surface: '#151619' },
+      fontSize: 15
+    };
+  });
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(240, 195, 112)');
+  await expect(page.locator('#app th')).toHaveCSS('color', 'rgb(234, 217, 189)');
+  await expect(canvas).toHaveCSS('outline-color', 'rgb(240, 195, 112)');
+  await expect(current).toHaveCSS('font-size', '15px');
+  expect(
+    await page.evaluate(() => {
+      const { ui, events } = window.composed;
+      const before = ui.theme;
+      try {
+        ui.theme = { colors: { accent: 'invalid' } };
+      } catch {
+        return ui.theme === before && events.length === 1;
+      }
+      return false;
+    })
+  ).toBe(true);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.evaluate(() => {
+    window.composed.ui.theme = 'system';
+  });
+  await expect(output).toHaveCSS('border-inline-start-color', 'rgb(17, 68, 136)');
+  await expect(page.locator('#app > .scopeview-view')).toHaveCSS(
+    'background-color',
+    'rgb(26, 32, 41)'
+  );
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(page.locator('#app > .scopeview-view')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)'
+  );
+  await expect(current).toHaveText('9007199254740993');
+});
+test('timestamp presentation preserves precision, offsets and exact raw readings', async ({
+  page
+}) => {
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts';
+    const { snapshot, bind } = await import(entry);
+    const data = snapshot(
+      {
+        fields: [
+          { name: 'timestamp', data_type: 'timestamp' },
+          { name: 'value', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-12-22T03:00:00Z', '0'],
+          ['2026-12-22T03:00:00.000123Z', null],
+          ['2026-12-22T08:00:00+05:00', '9']
+        ]
+      },
+      { scope: 'test', revision: 'v1' }
+    );
+    await window.composed.ui.update(
+      bind(
+        {
+          version: 1,
+          root: {
+            kind: 'group',
+            direction: 'column',
+            id: 'summary',
+            children: [
+              { kind: 'text', text: 'Observed', id: 'heading' },
+              { kind: 'table', id: 'log', source: 'data', fields: ['timestamp', 'value'] }
+            ]
+          }
+        },
+        { data }
+      )
+    );
+  });
+  await expect(page.locator('[data-node=heading]')).toHaveCSS('font-size', '14px');
+  const times = page.locator('#app tbody button');
+  await expect(times).toHaveText([
+    '2026-12-22 03:00 UTC',
+    '2026-12-22T03:00:00.000123Z',
+    '2026-12-22T08:00:00+05:00'
+  ]);
+  await expect(times.first().locator('time')).toHaveAttribute('datetime', '2026-12-22T03:00:00Z');
+  await times.first().click();
+  expect(await page.evaluate(() => window.composed.events[0])).toMatchObject({
+    rows: [['2026-12-22T03:00:00Z', '0']]
+  });
+});
