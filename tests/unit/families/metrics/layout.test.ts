@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compileChart, type ChartDocument } from '../../../../src/families/metrics/document.js';
 import { layoutChart } from '../../../../src/families/metrics/layout.js';
+import { legendReadings } from '../../../../src/families/metrics/readings.js';
 import { nearestInteraction } from '../../../../src/core/hit-test.js';
 import { linear, numericAxis } from '../../../../src/families/metrics/scale.js';
 import sample from '../../../../examples/requests.json';
@@ -373,6 +374,122 @@ describe('native chart layout contracts', () => {
     expect(nullInteraction.points).toHaveLength(0);
     expect(nullInteraction.anchor.y).toBeGreaterThanOrEqual(r.y);
     expect(nullInteraction.anchor.y).toBeLessThanOrEqual(r.y + r.height);
+  });
+
+  it('plots multiple measures alongside series grouping with composite names, per-measure units, NULL gaps, and legend summaries', () => {
+    const doc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'host', data_type: 'string' },
+          { name: 'rx_bytes', data_type: 'number' },
+          { name: 'tx_bytes', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-12-25T10:00:00Z', 'mac', '1024', '2048'],
+          ['2026-12-25T10:00:00Z', 'linux', '512', '4096'],
+          ['2026-12-25T10:01:00Z', 'mac', null, '3072'],
+          ['2026-12-25T10:01:00Z', 'linux', '1536', '5120'],
+          ['2026-12-25T10:02:00Z', 'mac', '2048', '4096'],
+          ['2026-12-25T10:02:00Z', 'linux', '2560', '6144']
+        ]
+      },
+      spec: {
+        visualization: 'line',
+        encoding: { x: 'time', y: ['rx_bytes', 'tx_bytes'], series: 'host' }
+      },
+      options: {
+        values: [
+          { field: 'rx_bytes', unitFamily: 'bytes-iec' },
+          { field: 'tx_bytes', unitFamily: 'bytes-iec' }
+        ]
+      }
+    };
+    const compiled = compileChart(doc);
+    expect(compiled.series.map((s) => s.name)).toEqual([
+      'mac · rx_bytes',
+      'mac · tx_bytes',
+      'linux · rx_bytes',
+      'linux · tx_bytes'
+    ]);
+    expect(new Set(compiled.series.map((s) => s.color)).size).toBe(4);
+
+    const scene = layoutChart(compiled, new Set(), 640, 300, measure);
+    const pathsOf = (name: string) =>
+      scene.marks.filter((m) => m.kind === 'path').filter((m) => m.stroke && m.series === name);
+    // Explicit NULL on mac · rx_bytes at 10:01 splits only mac · rx_bytes.
+    expect(pathsOf('mac · rx_bytes')).toHaveLength(2);
+    expect(pathsOf('mac · tx_bytes')).toHaveLength(1);
+    expect(pathsOf('linux · rx_bytes')).toHaveLength(1);
+    expect(pathsOf('linux · tx_bytes')).toHaveLength(1);
+
+    const mid = scene.interactionByKey.get(`time:${Date.parse('2026-12-25T10:01:00Z')}`)!;
+    expect(mid.tooltip.rows.map((r) => [r.label, r.value])).toEqual([
+      ['mac · rx_bytes', 'NULL'],
+      ['mac · tx_bytes', '3 KiB'],
+      ['linux · rx_bytes', '1.5 KiB'],
+      ['linux · tx_bytes', '5 KiB']
+    ]);
+
+    const readings = legendReadings(compiled, ['last', 'max']);
+    expect(readings.get('mac · rx_bytes')).toEqual(['2 KiB', '2 KiB']);
+    expect(readings.get('linux · tx_bytes')).toEqual(['6 KiB', '6 KiB']);
+
+    // Works for unstacked area and stacked/grouped bar too.
+    const areaScene = layout({
+      ...doc,
+      spec: { ...doc.spec, visualization: 'area' }
+    });
+    expect(areaScene.marks.filter((m) => m.kind === 'path' && m.fill !== 'none')).toHaveLength(5);
+
+    const barScene = layout({
+      ...doc,
+      spec: { ...doc.spec, visualization: 'bar' },
+      options: { ...doc.options, stack: false }
+    });
+    expect(barScene.marks.filter((m) => m.kind === 'rect')).toHaveLength(11);
+  });
+
+  it('keeps NULL/literal-NULL groups, categorical axes, colors/order, and seriesLimit validation clean for multi-measure grouping', () => {
+    const doc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'env', data_type: 'string' },
+          { name: 'group', data_type: 'string' },
+          { name: 'read', data_type: 'number' },
+          { name: 'write', data_type: 'number' }
+        ],
+        rows: [
+          ['prod', null, '10', '20'],
+          ['prod', 'NULL', '30', '40']
+        ]
+      },
+      spec: {
+        visualization: 'bar',
+        encoding: { x: 'env', y: ['read', 'write'], series: 'group' }
+      },
+      options: {
+        seriesOrder: ['"NULL" · write', 'NULL · read'],
+        colors: { 'NULL · read': '#118844' }
+      }
+    };
+    const compiled = compileChart(doc);
+    expect(compiled.series.map((s) => s.name)).toEqual([
+      '"NULL" · write',
+      'NULL · read',
+      'NULL · write',
+      '"NULL" · read'
+    ]);
+    expect(compiled.series[1].color).toBe('#118844');
+
+    expect(() =>
+      compileChart({
+        ...doc,
+        options: { seriesLimit: { max: 2 } }
+      })
+    ).toThrow('options.seriesLimit');
   });
 });
 

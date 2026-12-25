@@ -4,6 +4,10 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### New features
+
+- Support plotting multiple measures (`spec.encoding.y`) alongside `spec.encoding.series` grouping on axis charts (`line`, `area`, `bar`), naming each series `<group> · <measure>` while retaining per-measure display units, exact tooltips, and legend summaries.
+
 ## v0.5.0 (2026-12-22)
 
 ### Breaking changes

@@ -211,7 +211,7 @@ describe('chart preparation and validation', () => {
     });
   });
 
-  it('rejects more than one metric when a category splits the series', () => {
+  it('allows multiple metrics when a category splits the series', () => {
     expect(
       validateMapping(timeseriesDataset(), {
         kind: 'axis',
@@ -219,10 +219,7 @@ describe('chart preparation and validation', () => {
         y: [resultColumnId(2), resultColumnId(3)],
         groupBy: resultColumnId(1)
       })
-    ).toEqual({
-      valid: false,
-      error: 'Series splitting supports one metric at a time.'
-    });
+    ).toEqual({ valid: true });
   });
 
   it('rejects repeated X values within the same axis series', () => {

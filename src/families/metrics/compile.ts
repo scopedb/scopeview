@@ -178,6 +178,8 @@ export function compileMetric(
     ['top-list', 'treemap'].includes(config.displayType)
   );
   if (axisMapping && (options?.seriesOrder || options?.seriesLimit)) {
+    if (axisMapping.groupBy && axisMapping.y.length > 1 && options.seriesLimit)
+      fail('options.seriesLimit', 'Series limits require one measure.');
     const arranged = arrangeAxisSeries(
       dataset,
       axisMapping,
