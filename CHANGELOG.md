@@ -4,6 +4,10 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### Bug fixes
+
+- Connect multi-series point-mode time-series `line` and unstacked `area` charts across unaligned series timestamps while continuing to break segments at a series' own explicit `NULL` samples, declared `gapIntervals`, missing time buckets, and stacked area gaps.
+
 ## v0.5.0 (2026-12-22)
 
 ### Breaking changes
