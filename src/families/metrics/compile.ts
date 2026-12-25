@@ -1,5 +1,6 @@
 import type { ResultRow } from '../../data/result.js';
 import type { QuantityDisplay } from '../../data/semantics.js';
+import { bucketOriginOffset } from '../../data/time.js';
 import { fail } from '../../data/validation.js';
 import { buildChartDataset, type ChartDataset, chartColumn } from './dataset.js';
 import { type AxisChartModel, compileAxisChartModel, type TimeSeriesSource } from './model.js';
@@ -141,13 +142,14 @@ export function compileMetric(
     timeSource = { ...time, field: field! };
     if (time.kind === 'buckets') {
       const column = dataset.columns.find((column) => column.id === field)!;
+      const offset = bucketOriginOffset(time.intervalMs, time.originMs);
       for (const row of dataset.rows) {
         const value = row.values[column.columnIndex];
         const fraction = row.source[column.columnIndex]?.match(/\.(\d+)/)?.[1];
         if (fraction && /[1-9]/.test(fraction.slice(3)))
           fail('semantics.time', 'Bucket starts cannot contain sub-millisecond offsets.');
-        if (value instanceof Date && Number(value) % time.intervalMs !== 0)
-          fail('semantics.time', 'Bucket starts must align to the epoch interval.');
+        if (value instanceof Date && (Number(value) - offset) % time.intervalMs !== 0)
+          fail('semantics.time', 'Bucket starts must align to the interval origin.');
         if (
           value instanceof Date &&
           time.window &&

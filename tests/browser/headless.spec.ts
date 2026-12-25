@@ -302,6 +302,31 @@ test('headless views support loading shimmer, explicit error messages in danger 
   await expect(chart.locator('.status')).toBeHidden();
   await chart.locator('.canvas').press('Home');
   await expect(chart.getByRole('tooltip')).toContainText('120');
+
+  // Non-blocking refreshing state keeps the rendered frame and active inspection intact.
+  await page.evaluate(() => {
+    window.headlessFixture.chart.refreshing = true;
+  });
+  await expect(chart).toHaveAttribute('data-state', 'ready');
+  await expect(chart).toHaveAttribute('data-refreshing', '');
+  await expect(chart.locator('.canvas')).toHaveAttribute('aria-busy', 'true');
+  await expect(chart.locator('.status')).toBeHidden();
+  await expect(chart.getByRole('tooltip')).toContainText('120');
+
+  // Blocking error suppresses data-refreshing until cleared.
+  await page.evaluate(() => {
+    window.headlessFixture.chart.error = 'Transient timeout';
+  });
+  await expect(chart).toHaveAttribute('data-state', 'error');
+  await expect(chart).not.toHaveAttribute('data-refreshing', '');
+
+  await page.evaluate(() => {
+    window.headlessFixture.chart.error = null;
+    window.headlessFixture.chart.refreshing = false;
+  });
+  await expect(chart).toHaveAttribute('data-state', 'ready');
+  await expect(chart).not.toHaveAttribute('data-refreshing', '');
+  await expect(chart.locator('.canvas')).toHaveAttribute('aria-busy', 'false');
 });
 
 test('factory, runtime and scalar configuration reject unknown keys without mounting', async ({

@@ -372,6 +372,7 @@ export function parseSemantics(value: unknown, fields: readonly ResultField[]): 
             'field',
             'window',
             'intervalMs',
+            'originMs',
             'coverage',
             'completeThrough',
             'valueKind',
@@ -420,6 +421,8 @@ export function parseSemantics(value: unknown, fields: readonly ResultField[]): 
     if (kind === 'buckets') {
       if (!Number.isSafeInteger(t.intervalMs) || Number(t.intervalMs) < 1)
         fail('semantics.time.intervalMs', 'Expected a positive integer interval.');
+      if (t.originMs !== undefined && !isEpochMs(t.originMs))
+        fail('semantics.time.originMs', 'Expected an epoch-millisecond bucket origin.');
       if (
         t.completeThrough !== undefined &&
         (!isEpochMs(t.completeThrough) ||
@@ -430,6 +433,7 @@ export function parseSemantics(value: unknown, fields: readonly ResultField[]): 
         kind,
         field,
         intervalMs: Number(t.intervalMs),
+        ...(t.originMs === undefined ? {} : { originMs: Number(t.originMs) }),
         coverage: choice(t.coverage, ['complete', 'limited', 'unknown'], 'semantics.time.coverage'),
         ...(t.completeThrough === undefined ? {} : { completeThrough: Number(t.completeThrough) }),
         ...(window ? { window } : {}),

@@ -70,14 +70,30 @@
   background-size: 200% 100%;
   animation: sweep var(--scope-chart-motion-loading) ease-in-out infinite;
 }
+:host([data-refreshing])::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-text-brand), transparent);
+  background-size: 200% 100%;
+  animation: sweep var(--scope-chart-motion-loading) ease-in-out infinite;
+}
 @keyframes sweep {
   to {
     background-position: -200% 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .status.loading {
+  .status.loading,
+  :host([data-refreshing])::after {
     animation: none;
+  }
+  :host([data-refreshing])::after {
+    background: var(--color-text-brand);
+    opacity: 0.5;
   }
 }
 .tooltip {

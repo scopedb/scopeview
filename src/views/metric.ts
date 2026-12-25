@@ -28,6 +28,7 @@ export function createMetric(
   let revision = 0;
   let theme = options.theme ?? 'light';
   let loading = options.loading === true;
+  let refreshing = options.refreshing === true;
   let error: string | null = options.error ? options.error : null;
   let rendered = compiled;
   const mount = () => {
@@ -35,7 +36,7 @@ export function createMetric(
       return renderAggregate(host, compiled, { theme });
     const view = new View(
       host,
-      { ...options, theme, loading, error },
+      { ...options, theme, loading, refreshing, error },
       tokens,
       (width, height, measure, hidden) => {
         rendered = compiled;
@@ -81,6 +82,13 @@ export function createMetric(
     set loading(value) {
       loading = Boolean(value);
       if (inner instanceof View) inner.loading = loading;
+    },
+    get refreshing() {
+      return inner instanceof View ? inner.refreshing : refreshing;
+    },
+    set refreshing(value) {
+      refreshing = Boolean(value);
+      if (inner instanceof View) inner.refreshing = refreshing;
     },
     get error() {
       return inner instanceof View ? inner.error : error;

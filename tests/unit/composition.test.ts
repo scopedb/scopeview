@@ -128,6 +128,43 @@ it('requires stable column references and compatible links', () => {
     bind(spec(line, { ...table, source: 'b' }), { a: snap(), b: snap(input(), 500) })
   ).toThrow(/Incompatible/);
   expect(() => snap(input(), 2000)).toThrow(/aligned/);
+  const shifted = snapshot(
+    {
+      fields: [
+        { name: 'time', data_type: 'timestamp' },
+        { name: 'count', data_type: 'number' }
+      ],
+      rows: [
+        [new Date(500).toISOString(), '4'],
+        [new Date(1500).toISOString(), '9']
+      ]
+    },
+    {
+      scope: 'repo',
+      revision: 'shifted',
+      semantics: {
+        time: {
+          kind: 'buckets',
+          field: 'time',
+          coverage: 'complete',
+          window: { start: 500, end: 2500 },
+          intervalMs: 1000,
+          originMs: 500
+        }
+      }
+    }
+  );
+  const shiftedView = bind(spec(table), { a: shifted });
+  expect(shiftedView.readTime('rows', 1499)).toMatchObject({
+    status: 'observed',
+    interval: { start: 500, end: 1500 },
+    rows: [['4']]
+  });
+  expect(shiftedView.readTime('rows', 1500)).toMatchObject({
+    status: 'observed',
+    interval: { start: 1500, end: 2500 },
+    rows: [['9']]
+  });
 });
 it('exports mixed trees with isolated clip ids, escaped text, exact values and explicit size errors', () => {
   const group: ViewNode = {

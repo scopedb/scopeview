@@ -4,6 +4,11 @@ All significant changes to ScopeView are documented in this file.
 
 ## Unreleased
 
+### New features
+
+- Add optional `semantics.time.originMs` on bucketed time-series documents, `RangeSelectionSession`, `snapTimeRange`, and composed time snapshots so non-UTC and custom-origin buckets (for example local-midnight daily rollups) validate, snap, and align `completeThrough` watermarks cleanly.
+- Add a non-blocking `refreshing` state (`refreshing` property/attribute on `<scope-chart>`, `<scope-trace>`, `<scope-flame>`, and `ViewOptions.refreshing` / `view.refreshing` on headless chart and table views) that renders a subtle top progress indicator while keeping the existing frame and active inspection intact during background refreshes.
+
 ## v0.5.0 (2026-12-22)
 
 ### Breaking changes

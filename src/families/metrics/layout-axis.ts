@@ -13,7 +13,7 @@ import { compactFormat } from '../../data/compact-format.js';
 import { zoneLabel } from '../../data/date-time.js';
 import { formatShare } from '../../data/number-format.js';
 import type { ResultRow } from '../../data/result.js';
-import { parseResultTimestamp } from '../../data/time.js';
+import { floorBucket, parseResultTimestamp } from '../../data/time.js';
 import { formatMetricQuantity as formatQuantity } from './quantity.js';
 import {
   areaFillOpacity as tokenAreaFillOpacity,
@@ -124,7 +124,13 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     model.time = {
       domain: semantic.window ?? semantic.domain,
       window: semantic.window,
-      ...(bucket ? { intervalMs: bucket.intervalMs, coverage: bucket.coverage } : {})
+      ...(bucket
+        ? {
+            intervalMs: bucket.intervalMs,
+            ...(bucket.originMs === undefined ? {} : { originMs: bucket.originMs }),
+            coverage: bucket.coverage
+          }
+        : {})
     };
   const xColumn = chartColumn(dataset, mapping.x)!;
   const positions: (number | string)[] = temporal
@@ -400,10 +406,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     ] as const;
   if (bucket?.completeThrough !== undefined && bucket.completeThrough < domain[1]) {
     const left = x(
-      Math.max(
-        domain[0],
-        Math.floor(bucket.completeThrough / bucket.intervalMs) * bucket.intervalMs
-      )
+      Math.max(domain[0], floorBucket(bucket.completeThrough, bucket.intervalMs, bucket.originMs))
     );
     model.partial = { x: left, y: r.y, width: r.x + r.width - left, height: r.height };
   }

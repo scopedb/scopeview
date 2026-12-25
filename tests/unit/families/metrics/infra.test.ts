@@ -168,6 +168,78 @@ describe('public snapshot semantics', () => {
     const model = compileChart(doc).axisModel;
     expect(model?.kind === 'time-series' && model.sampling).toBe('points');
   });
+  it('supports custom bucket originMs alignment across compile, layout, completeThrough, and range snapping', () => {
+    const day = 86_400_000;
+    const utcPlus8Origin = -8 * hour;
+    const day0 = Date.UTC(2026, 11, 6, 16, 0, 0);
+    const day1 = day0 + day;
+    const day2 = day1 + day;
+    const data: ResultSet = {
+      fields: [
+        { name: 'time', data_type: 'timestamp' },
+        { name: 'count', data_type: 'number' }
+      ],
+      rows: [
+        [new Date(day0).toISOString(), '12'],
+        [new Date(day1).toISOString(), '24']
+      ]
+    };
+    const dataset = buildChartDataset(data);
+    const doc: ChartDocument = {
+      version: 1,
+      data,
+      spec: createChartSpec(dataset, {
+        displayType: 'bar',
+        mapping: { kind: 'axis', x: 'result-column-0', y: ['result-column-1'] }
+      }),
+      semantics: {
+        time: {
+          kind: 'buckets',
+          field: fieldRef(dataset, 'result-column-0'),
+          intervalMs: day,
+          originMs: utcPlus8Origin,
+          coverage: 'complete',
+          window: { start: day0 + 2 * hour, end: day2 },
+          completeThrough: day1 + 4 * hour
+        }
+      }
+    };
+    const compiled = compileChart(doc);
+    expect(compiled.axisModel?.kind).toBe('time-series');
+    if (compiled.axisModel?.kind !== 'time-series' || compiled.axisModel.sampling !== 'buckets')
+      throw new Error('Fixture');
+    expect(compiled.axisModel.originMs).toBe(utcPlus8Origin);
+    expect(compiled.axisModel.domain.start).toBe(day0);
+
+    const model = scene(doc);
+    expect(model.time?.originMs).toBe(utcPlus8Origin);
+    expect(model.interactions[1].time).toEqual({ start: day1, end: day2, partial: true });
+    expect(model.partial).toBeDefined();
+    expect(model.partial!.x).toBeCloseTo(model.interactions[1].band!.x, 1);
+
+    // Reject buckets misaligned with originMs and invalid originMs values.
+    const misaligned = structuredClone(doc);
+    misaligned.data.rows[0][0] = new Date(Date.UTC(2026, 11, 7, 0, 0, 0)).toISOString();
+    expect(() => compileChart(misaligned)).toThrow(/origin/);
+    const badOrigin = structuredClone(doc);
+    if (badOrigin.semantics?.time?.kind === 'buckets') badOrigin.semantics.time.originMs = 1.5;
+    expect(() => compileChart(badOrigin)).toThrow('semantics.time.originMs');
+
+    // Range snapping and RangeSelectionSession respect originMs.
+    const win = { start: day0, end: day2 };
+    expect(snapTimeRange(day0 + hour, day1 + hour, win, day, utcPlus8Origin)).toEqual({
+      start: day0,
+      end: day2
+    });
+    const session = new RangeSelectionSession();
+    const snap = {};
+    session.configure(
+      { snapshot: snap, window: win, intervalMs: day, originMs: utcPlus8Origin },
+      null
+    );
+    session.update(day0 + hour, day0 + 2 * hour);
+    expect(session.commit(snap)).toEqual({ start: day0, end: day1 });
+  });
 });
 
 describe('source precision and presentation', () => {

@@ -1,9 +1,10 @@
-import type { TimeWindow } from '../data/time.js';
+import { bucketOriginOffset, floorBucket, type TimeWindow } from '../data/time.js';
 
 export interface RangeContext {
   snapshot: object;
   window: TimeWindow;
   intervalMs: number;
+  originMs?: number;
   enabled?: boolean;
 }
 export interface RangeSelectionBinding {
@@ -16,22 +17,30 @@ export interface RangeSelectionBinding {
   onPreview?(value: TimeWindow | null): void;
 }
 
-/** Half-open epoch buckets, snapped outwards and clipped to the executed window. */
+/** Half-open buckets anchored at `originMs`, snapped outwards and clipped to the executed window. */
 export function snapTimeRange(
   start: number,
   end: number,
   window: TimeWindow,
-  intervalMs: number
+  intervalMs: number,
+  originMs = 0
 ): TimeWindow | null {
   if (
-    ![start, end, window.start, window.end, intervalMs].every(Number.isFinite) ||
+    ![start, end, window.start, window.end, intervalMs, originMs].every(Number.isFinite) ||
     intervalMs < 1 ||
     window.start >= window.end ||
     start === end
   )
     return null;
-  const from = Math.max(window.start, Math.floor(Math.min(start, end) / intervalMs) * intervalMs);
-  const to = Math.min(window.end, Math.ceil(Math.max(start, end) / intervalMs) * intervalMs);
+  const offset = bucketOriginOffset(intervalMs, originMs);
+  const from = Math.max(
+    window.start,
+    offset + Math.floor((Math.min(start, end) - offset) / intervalMs) * intervalMs
+  );
+  const to = Math.min(
+    window.end,
+    offset + Math.ceil((Math.max(start, end) - offset) / intervalMs) * intervalMs
+  );
   return from < to ? { start: from, end: to } : null;
 }
 function equal(a: TimeWindow | null, b: TimeWindow | null) {
@@ -60,6 +69,8 @@ export class RangeSelectionSession {
       context &&
       (!Number.isSafeInteger(context.intervalMs) ||
         context.intervalMs < 1 ||
+        (context.originMs !== undefined &&
+          (!Number.isSafeInteger(context.originMs) || Math.abs(context.originMs) > 8.64e15)) ||
         !Number.isSafeInteger(context.window.start) ||
         !Number.isSafeInteger(context.window.end) ||
         Math.abs(context.window.start) > 8.64e15 ||
@@ -72,10 +83,17 @@ export class RangeSelectionSession {
       context?.snapshot !== previous?.snapshot ||
       context?.window.start !== previous?.window.start ||
       context?.window.end !== previous?.window.end ||
-      context?.intervalMs !== previous?.intervalMs;
+      context?.intervalMs !== previous?.intervalMs ||
+      context?.originMs !== previous?.originMs;
     const next =
       context && value
-        ? snapTimeRange(value.start, value.end, context.window, context.intervalMs)
+        ? snapTimeRange(
+            value.start,
+            value.end,
+            context.window,
+            context.intervalMs,
+            context.originMs
+          )
         : null;
     // Controlled values must already obey the same contract as pointer/keyboard commits.
     if (context && value && !equal(value, next))
@@ -86,15 +104,21 @@ export class RangeSelectionSession {
   }
   update(start: number, end: number) {
     if (!this.enabled || !this.#context) return null;
-    this.#pending = snapTimeRange(start, end, this.#context.window, this.#context.intervalMs);
+    this.#pending = snapTimeRange(
+      start,
+      end,
+      this.#context.window,
+      this.#context.intervalMs,
+      this.#context.originMs
+    );
     return this.preview;
   }
   adjust(endpoint: 'start' | 'end', action: number | 'Home' | 'End') {
     if (!this.enabled || !this.#context) return null;
-    const { window, intervalMs } = this.#context;
+    const { window, intervalMs, originMs } = this.#context;
     const range = this.displayed ?? {
       start: window.start,
-      end: Math.min(window.end, (Math.floor(window.start / intervalMs) + 1) * intervalMs)
+      end: Math.min(window.end, floorBucket(window.start, intervalMs, originMs) + intervalMs)
     };
     const position =
       action === 'Home'

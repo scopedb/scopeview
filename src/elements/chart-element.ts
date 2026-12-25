@@ -111,7 +111,7 @@ export type ScopeChartEventMap = ScopeEventMap<ScopeChartEventDetails>;
 
 /** Browser-only entry point. Import the package root for SSR/data compilation. */
 export class ScopeChartElement extends HTMLElement {
-  static observedAttributes = ['loading', 'error', 'theme', 'style', 'class'];
+  static observedAttributes = ['loading', 'refreshing', 'error', 'theme', 'style', 'class'];
   #compiled: CompiledChart | null = null;
   #renderedCompiled: CompiledChart | null = null;
   #ui: MetricComponentOptions = {};
@@ -288,6 +288,12 @@ export class ScopeChartElement extends HTMLElement {
   set loading(value: boolean) {
     this.toggleAttribute('loading', value);
   }
+  get refreshing() {
+    return this.hasAttribute('refreshing');
+  }
+  set refreshing(value: boolean) {
+    this.toggleAttribute('refreshing', value);
+  }
   /** Host-supplied error message, reflected to the `error` attribute. Set null to clear it. */
   get error() {
     return this.getAttribute('error');
@@ -371,6 +377,7 @@ export class ScopeChartElement extends HTMLElement {
     upgradeProperties(this, [
       'document',
       'loading',
+      'refreshing',
       'error',
       'theme',
       'viewState',
@@ -461,8 +468,12 @@ export class ScopeChartElement extends HTMLElement {
     this.#clearInspection();
     this.#dispose();
   }
-  attributeChangedCallback(_name: string, oldValue: string | null, newValue: string | null) {
+  attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
     if (oldValue === newValue) return;
+    if (name === 'refreshing') {
+      this.#syncRefreshing();
+      return;
+    }
     this.refresh();
   }
   /** Repaint after inherited design tokens or font availability changes. */
@@ -508,9 +519,16 @@ export class ScopeChartElement extends HTMLElement {
         { force: channel === 'inspect' && force, before: () => this.#notifyControls() }
       );
   }
+  #syncRefreshing() {
+    const state = this.getAttribute('data-state');
+    const active = this.refreshing && state === 'ready';
+    const viewport = this.#el('.viewport');
+    viewport.toggleAttribute('data-refreshing', active);
+    viewport.setAttribute('aria-busy', String(state === 'loading' || active));
+  }
   #status(state: string, message: string | null) {
     this.setAttribute('data-state', state);
-    this.#el('.viewport').setAttribute('aria-busy', String(state === 'loading'));
+    this.#syncRefreshing();
     const status = this.#el('.status');
     status.hidden = message === null;
     status.className = `status ${state}`;

@@ -53,6 +53,8 @@ export type TimeSemantics<F = ChartFieldRef> =
       kind: 'buckets';
       field: F;
       intervalMs: number;
+      /** Optional bucket grid origin in epoch milliseconds (defaults to 0 / UTC epoch). */
+      originMs?: number;
       window?: TimeWindow;
       coverage: 'complete' | 'limited' | 'unknown';
       /** Host watermark in epoch milliseconds. Buckets ending after it are still accumulating. */

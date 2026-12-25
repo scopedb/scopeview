@@ -2,7 +2,7 @@ import { fail, object, text } from '../data/validation.js';
 import type { ChartFieldInput, ChartFieldRef, ResultRow, ResultSet } from '../data/result.js';
 import { buildChartDataset } from '../families/metrics/dataset.js';
 import { fieldRef } from '../families/metrics/spec.js';
-import { parseResultTimestamp } from '../data/time.js';
+import { bucketOriginOffset, floorBucket, parseResultTimestamp } from '../data/time.js';
 import type { ResultSemantics } from '../data/semantics.js';
 import { parseMetricSpec, parseResult, parseSemantics, ref } from '../families/metrics/parse.js';
 import { compileChartDocument, type CompiledChart } from '../families/metrics/document.js';
@@ -71,11 +71,12 @@ export function snapshot(result: ResultSet, options: SnapshotOptions): Snapshot 
     d.timeIndex = i;
     if (time.kind === 'buckets') {
       d.buckets = new Map();
+      const offset = bucketOriginOffset(time.intervalMs, time.originMs);
       for (const [j, row] of data.rows.entries()) {
         const at = stamp(row, i);
         if (
           at === null ||
-          at % time.intervalMs ||
+          (at - offset) % time.intervalMs ||
           /[1-9]/.test(row[i]?.match(/\.(\d+)/)?.[1].slice(3) ?? '') ||
           (time.window && (at >= time.window.end || at + time.intervalMs <= time.window.start))
         )
@@ -162,7 +163,7 @@ function read(leaf: Leaf | undefined, at: number): TimeReading | null {
   const time = d.semantics!.time!;
   if (time.kind !== 'buckets') fail('node', 'Expected buckets.');
   if (time.window && (at < time.window.start || at >= time.window.end)) return null;
-  const start = Math.floor(at / leaf.step) * leaf.step,
+  const start = floorBucket(at, leaf.step, time.originMs),
     end = start + leaf.step;
   const interval = { start, end };
   const rows = d.buckets!.get(start) ?? [];
