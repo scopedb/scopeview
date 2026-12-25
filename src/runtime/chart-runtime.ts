@@ -252,6 +252,7 @@ export class ChartRuntime<Source = ResultRow>
             snapshot: binding.snapshot,
             window: time.window!,
             intervalMs: time.intervalMs!,
+            ...(time.originMs === undefined ? {} : { originMs: time.originMs }),
             enabled: binding.enabled !== false && this.model?.interactive !== false
           }
         : null,

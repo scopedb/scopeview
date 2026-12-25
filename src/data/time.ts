@@ -3,6 +3,17 @@ export interface TimeWindow {
   end: number;
 }
 
+/** Normalize an arbitrary epoch-millisecond origin into `[0, intervalMs)` without overflow. */
+export function bucketOriginOffset(intervalMs: number, originMs = 0): number {
+  return ((originMs % intervalMs) + intervalMs) % intervalMs;
+}
+
+/** Floor an epoch timestamp onto the bucket grid anchored at `originMs`. */
+export function floorBucket(time: number, intervalMs: number, originMs = 0): number {
+  const offset = bucketOriginOffset(intervalMs, originMs);
+  return offset + Math.floor((time - offset) / intervalMs) * intervalMs;
+}
+
 const TIMESTAMP_RE =
   /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,9}))?(Z|([+-])(\d{2}):(\d{2}))?)?$/;
 const DAYS_IN_MONTH = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];

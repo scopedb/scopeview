@@ -797,6 +797,11 @@
                   "minimum": 1,
                   "maximum": 9007199254740991
                 },
+                "originMs": {
+                  "type": "integer",
+                  "minimum": -8640000000000000,
+                  "maximum": 8640000000000000
+                },
                 "coverage": {
                   "enum": ["complete", "limited", "unknown"]
                 },

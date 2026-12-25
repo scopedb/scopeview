@@ -194,6 +194,7 @@ export interface ChartScene<Source = ResultRow> extends RenderModel<Source> {
     domain: TimeWindow;
     window?: TimeWindow;
     intervalMs?: number;
+    originMs?: number;
     coverage?: 'complete' | 'limited' | 'unknown';
   };
 }

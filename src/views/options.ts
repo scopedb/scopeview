@@ -10,6 +10,7 @@ export interface ViewOptions<Source, Context extends InspectionContext = Inspect
   axes?: AxisMode;
   tooltip?: boolean;
   loading?: boolean;
+  refreshing?: boolean;
   error?: string | null;
   onInspect?(target: ChartInteraction<Source> | null, context: Context | null): void;
   onSelect?(target: ChartInteraction<Source> | null, context: Context | null): void;
@@ -26,6 +27,7 @@ export function parseViewOptions<Source, Context extends InspectionContext>(
     'axes',
     'tooltip',
     'loading',
+    'refreshing',
     'error',
     'onInspect',
     'onSelect',
@@ -38,6 +40,7 @@ export function parseViewOptions<Source, Context extends InspectionContext>(
   if (input.axes !== undefined) choice(input.axes, ['full', 'minimal', 'none'], 'options.axes');
   if (input.tooltip !== undefined) boolean(input.tooltip, 'options.tooltip');
   if (input.loading !== undefined) boolean(input.loading, 'options.loading');
+  if (input.refreshing !== undefined) boolean(input.refreshing, 'options.refreshing');
   if (input.error !== undefined && input.error !== null) text(input.error, 'options.error');
   for (const name of ['onInspect', 'onSelect', 'onNavigate', 'onError'])
     if (input[name] !== undefined && typeof input[name] !== 'function')

@@ -239,6 +239,7 @@ export function enableRangeSelection(view: ChartView, binding: RangeSelectionBin
             snapshot: current.snapshot,
             window: time.window,
             intervalMs: time.intervalMs,
+            ...(time.originMs === undefined ? {} : { originMs: time.originMs }),
             enabled: current.enabled !== false && scene.interactive !== false
           }
         : null;

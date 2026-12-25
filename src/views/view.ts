@@ -54,6 +54,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   #status = node('div', 'status');
   #statusMessage: string | null = null;
   #loading = false;
+  #refreshing = false;
   #error: string | null = null;
   #renderError: string | null = null;
   #rendered = false;
@@ -135,6 +136,7 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     const decoration = node('div', 'decoration');
     this.#status.hidden = this.#tooltip.hidden = true;
     this.#loading = options.loading === true;
+    this.#refreshing = options.refreshing === true;
     this.#error = options.error ? options.error : null;
     this.root.append(this.canvas, decoration, this.#status, this.#tooltip);
     this.#syncState();
@@ -280,6 +282,15 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
     this.#loading = next;
     this.#syncState();
   }
+  get refreshing(): boolean {
+    return this.#refreshing;
+  }
+  set refreshing(value: boolean) {
+    const next = Boolean(value);
+    if (this.#refreshing === next) return;
+    this.#refreshing = next;
+    this.#syncState();
+  }
   get error(): string | null {
     return this.#error ?? this.#renderError;
   }
@@ -296,12 +307,14 @@ export class View<Source, Context extends InspectionContext> extends ViewHost im
   }
   #syncState() {
     const err = this.#error ?? this.#renderError;
+    const refreshing = this.#refreshing && !err && !this.#loading;
     const state = err ? 'error' : this.#loading ? 'loading' : this.#rendered ? 'ready' : undefined;
     const message = err ?? (this.#loading ? ABSENCE_LOADING : this.#statusMessage);
     const kind = err ? 'error' : this.#loading ? 'loading' : 'empty';
     if (state) this.element.dataset.state = state;
     else delete this.element.dataset.state;
-    this.canvas.setAttribute('aria-busy', String(state === 'loading'));
+    this.element.toggleAttribute('data-refreshing', refreshing);
+    this.canvas.setAttribute('aria-busy', String(state === 'loading' || refreshing));
     this.#status.textContent = message ?? '';
     this.#status.hidden = message === null;
     this.#status.className = message === null ? 'status' : `status ${kind}`;

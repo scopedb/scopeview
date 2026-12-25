@@ -7,6 +7,7 @@ export interface ChartView {
   refresh(): void;
   theme: ChartTheme;
   loading?: boolean;
+  refreshing?: boolean;
   error?: string | null;
   dispose(): void;
 }

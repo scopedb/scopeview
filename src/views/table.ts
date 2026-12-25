@@ -83,6 +83,7 @@ export interface TableRowTarget {
 export interface TableViewOptions extends TableOptions {
   theme?: ChartTheme;
   loading?: boolean;
+  refreshing?: boolean;
   error?: string | null;
   onInspect?(target: TableRowTarget | null): void;
   onSelect?(target: TableRowTarget | null): void;
@@ -128,6 +129,7 @@ const VIEW_KEYS = [
   ...DATA_KEYS,
   'theme',
   'loading',
+  'refreshing',
   'error',
   'onInspect',
   'onSelect',
@@ -391,6 +393,7 @@ export class TableView extends ViewHost implements ChartView {
   #inspected: number | null = null;
   #focus = 0;
   #loading: boolean;
+  #refreshing: boolean;
   #error: string | null;
 
   constructor(host: HTMLElement, model: TableViewModel, options: TableViewOptions = {}) {
@@ -403,6 +406,7 @@ export class TableView extends ViewHost implements ChartView {
     this.#model = model;
     this.#options = options;
     this.#loading = options.loading === true;
+    this.#refreshing = options.refreshing === true;
     this.#error = options.error ? String(options.error) : null;
     this.#wrap.append(this.#table);
     this.root.append(this.#wrap, this.#status);
@@ -427,6 +431,13 @@ export class TableView extends ViewHost implements ChartView {
   }
   set loading(value: boolean) {
     this.#loading = Boolean(value);
+    this.#sync();
+  }
+  get refreshing() {
+    return this.#refreshing;
+  }
+  set refreshing(value: boolean) {
+    this.#refreshing = Boolean(value);
     this.#sync();
   }
   get error() {
@@ -611,11 +622,13 @@ export class TableView extends ViewHost implements ChartView {
   }
   #sync() {
     const error = this.#error,
-      loading = !error && this.#loading;
+      loading = !error && this.#loading,
+      refreshing = !error && !loading && this.#refreshing;
     const message =
       error ?? (loading ? ABSENCE_LOADING : this.#model.rows.length ? null : ABSENCE_EMPTY);
     this.element.dataset.state = error ? 'error' : loading ? 'loading' : 'ready';
-    this.#wrap.setAttribute('aria-busy', String(loading));
+    this.element.toggleAttribute('data-refreshing', refreshing);
+    this.#wrap.setAttribute('aria-busy', String(loading || refreshing));
     this.#wrap.hidden = message !== null;
     this.#status.hidden = message === null;
     this.#status.textContent = message ?? '';

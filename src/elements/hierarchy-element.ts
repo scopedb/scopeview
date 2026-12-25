@@ -119,7 +119,7 @@ export class HierarchyElement<
   Compiled extends CompiledEntity<Source, Doc>,
   Context extends HierarchyInspectionContext = HierarchyInspectionContext
 > extends HTMLElement {
-  static observedAttributes = ['loading', 'error', 'theme', 'style', 'class'];
+  static observedAttributes = ['loading', 'refreshing', 'error', 'theme', 'style', 'class'];
   #compiled: Compiled | null = null;
   #renderedCompiled: Compiled | null = null;
   #ui: EntityComponentOptions = {};
@@ -305,6 +305,12 @@ export class HierarchyElement<
   }
   set loading(value: boolean) {
     this.toggleAttribute('loading', value);
+  }
+  get refreshing() {
+    return this.hasAttribute('refreshing');
+  }
+  set refreshing(value: boolean) {
+    this.toggleAttribute('refreshing', value);
   }
   get error() {
     return this.getAttribute('error');
@@ -654,6 +660,7 @@ export class HierarchyElement<
     upgradeProperties(this, [
       'document',
       'loading',
+      'refreshing',
       'error',
       'theme',
       'viewport',
@@ -791,7 +798,8 @@ export class HierarchyElement<
   }
   attributeChangedCallback(name: string, oldValue: string | null, newValue: string | null) {
     if (!this.isConnected || oldValue === newValue) return;
-    if (name === 'loading' || name === 'error') this.#schedule();
+    if (name === 'refreshing') this.#syncRefreshing();
+    else if (name === 'loading' || name === 'error') this.#schedule();
     else this.refresh();
   }
   #dispose() {
@@ -801,12 +809,19 @@ export class HierarchyElement<
     this.#input?.dispose();
     this.#input = null;
   }
+  #syncRefreshing() {
+    const state = this.dataset.state;
+    const active = this.refreshing && state === 'ready';
+    const viewport = this.#el('.viewport');
+    viewport.toggleAttribute('data-refreshing', active);
+    viewport.setAttribute('aria-busy', String(state === 'loading' || active));
+  }
   #status(state: string, message: string | null) {
     this.dataset.state = state;
     this.#el('.status').hidden = message === null;
     this.#el('.status').textContent = message;
     this.#el('.status').className = `status ${state}`;
-    this.#el('.viewport').setAttribute('aria-busy', String(state === 'loading'));
+    this.#syncRefreshing();
     this.#notifyControls();
   }
   #render() {

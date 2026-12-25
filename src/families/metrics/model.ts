@@ -1,4 +1,4 @@
-import type { TimeWindow } from '../../data/time.js';
+import { floorBucket, type TimeWindow } from '../../data/time.js';
 import { normalizeGapIntervals, type TimeGapInterval } from '../../data/semantics.js';
 import type { ResultColumnId, ResultRow } from '../../data/result.js';
 import type { AxisMapping } from './spec.js';
@@ -22,6 +22,7 @@ export type TimeSeriesSource =
       valueKind?: 'count' | 'number';
       field: ResultColumnId;
       intervalMs: number;
+      originMs?: number;
       window?: TimeWindow;
       coverage: 'complete' | 'limited' | 'unknown';
       completeThrough?: number;
@@ -50,6 +51,7 @@ export type TimeSeriesModel =
   | (TimeSeriesBase & {
       sampling: 'buckets';
       intervalMs: number;
+      originMs?: number;
       coverage: 'complete' | 'limited' | 'unknown';
       completeThrough?: number;
       gaps: { start: number; end: number; state: 'not-returned' }[];
@@ -81,6 +83,9 @@ export function compileAxisChartModel(
     throw new Error('Time metadata does not match the time field.');
   if (source?.kind === 'buckets' && (!Number.isFinite(source.intervalMs) || source.intervalMs < 1))
     throw new Error('A time bucket requires a positive interval.');
+  const originMs = source?.kind === 'buckets' ? source.originMs : undefined;
+  if (originMs !== undefined && (!Number.isSafeInteger(originMs) || Math.abs(originMs) > 8.64e15))
+    throw new Error('The bucket origin is invalid.');
   const window = source?.window;
   if (
     window &&
@@ -144,11 +149,12 @@ export function compileAxisChartModel(
     .sort((a, b) => a - b)
     .map((time) => new Date(time));
   if (!window && sorted.length) base.domain.end = sorted.at(-1)! + source.intervalMs;
-  if (window) base.domain.start = Math.floor(window.start / source.intervalMs) * source.intervalMs;
+  if (window) base.domain.start = floorBucket(window.start, source.intervalMs, originMs);
   return {
     ...base,
     sampling: 'buckets',
     intervalMs: source.intervalMs,
+    ...(originMs === undefined ? {} : { originMs }),
     coverage: source.coverage,
     completeThrough: source.completeThrough,
     gaps
