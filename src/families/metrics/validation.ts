@@ -60,12 +60,6 @@ function validateAxisMapping(dataset: ChartDataset, mapping: AxisMapping): Valid
         error: 'Axis and series must use different columns.'
       };
     }
-    if (mapping.y.length > 1) {
-      return {
-        valid: false,
-        error: 'Series splitting supports one metric at a time.'
-      };
-    }
   }
   return { valid: true };
 }

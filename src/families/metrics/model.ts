@@ -108,7 +108,9 @@ export function compileAxisChartModel(
       const value = chartValue(row, metric);
       samples.push({
         time: time.getTime(),
-        series: group ? groupSeriesName(chartValue(row, group)) : metric.label,
+        series: group
+          ? groupSeriesName(chartValue(row, group), metrics.length > 1 ? metric.label : undefined)
+          : metric.label,
         value: typeof value === 'number' ? value : null,
         state: typeof value === 'number' ? 'value' : 'null',
         source: row.source

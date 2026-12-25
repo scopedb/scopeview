@@ -27,7 +27,12 @@ export function legendReadings(compiled: CompiledChart, columns: readonly Legend
   for (const row of dataset.rows) {
     if (x && row.values[x.columnIndex] === null) continue;
     for (const metric of metrics) {
-      const name = category ? groupSeriesName(row.source[category.columnIndex]) : metric.label;
+      const name = category
+        ? groupSeriesName(
+            row.source[category.columnIndex],
+            metrics.length > 1 ? metric.label : undefined
+          )
+        : metric.label;
       const values = groups.get(name) ?? [];
       const position = x ? row.values[x.columnIndex] : null;
       values.push({

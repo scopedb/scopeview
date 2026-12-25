@@ -43,10 +43,13 @@ export function axisGroupSourceRows(
 }
 
 /** Keep SQL NULL, empty strings and literal NULL distinct in every shared series. */
-export function groupSeriesName(value: ChartValue | null): string {
-  if (value === null) return 'NULL';
-  const label = String(value);
-  return label === '' || label === 'NULL' || label.startsWith('"') ? JSON.stringify(label) : label;
+export function groupSeriesName(value: ChartValue | null, metric?: string): string {
+  const label = value === null ? 'NULL' : String(value);
+  const name =
+    value !== null && (label === '' || label === 'NULL' || label.startsWith('"'))
+      ? JSON.stringify(label)
+      : label;
+  return metric ? `${name} · ${metric}` : name;
 }
 
 const axisDataCache = new WeakMap<ChartDataset, WeakMap<AxisMapping, PreparedAxisData>>();
@@ -68,53 +71,36 @@ function computeAxisData(dataset: ChartDataset, mapping: AxisMapping): PreparedA
   const xColumn = chartColumn(dataset, mapping.x)!;
   const yColumns = mapping.y.map((id) => chartColumn(dataset, id)!);
   const groupColumn = mapping.groupBy ? chartColumn(dataset, mapping.groupBy) : undefined;
-
-  if (xColumn.kind === 'temporal') {
-    const rows: TemporalAxisDatum[] = [];
-    for (const row of dataset.rows) {
-      const x = chartValue(row, xColumn);
-      const group = groupColumn ? chartValue(row, groupColumn) : null;
-      if (!(x instanceof Date)) continue;
-      for (const yColumn of yColumns) {
-        const y = chartValue(row, yColumn);
-        if (typeof y !== 'number') continue;
-        const series = groupColumn ? groupSeriesName(group) : yColumn.label;
-        rows.push({
-          id: `${row.id}:${yColumn.id}:${series}`,
-          source: row.source,
-          sourceIndex: row.sourceIndex,
-          x,
-          y,
-          series,
-          metric: yColumn.label
-        });
-      }
-    }
-    rows.sort((left, right) => left.x.getTime() - right.x.getTime());
-    return { kind: 'temporal', rows };
-  }
-
-  const rows: CategoricalAxisDatum[] = [];
+  const temporal = xColumn.kind === 'temporal';
+  const multi = yColumns.length > 1;
+  const rows: (TemporalAxisDatum | CategoricalAxisDatum)[] = [];
   for (const row of dataset.rows) {
-    const x = chartValue(row, xColumn);
+    const raw = chartValue(row, xColumn);
+    if (temporal ? !(raw instanceof Date) : raw === null) continue;
+    const x = temporal ? (raw as Date) : String(raw);
     const group = groupColumn ? chartValue(row, groupColumn) : null;
-    if (x === null) continue;
     for (const yColumn of yColumns) {
       const y = chartValue(row, yColumn);
       if (typeof y !== 'number') continue;
-      const series = groupColumn ? groupSeriesName(group) : yColumn.label;
+      const series = groupColumn
+        ? groupSeriesName(group, multi ? yColumn.label : undefined)
+        : yColumn.label;
       rows.push({
         id: `${row.id}:${yColumn.id}:${series}`,
         source: row.source,
         sourceIndex: row.sourceIndex,
-        x: String(x),
+        x,
         y,
         series,
         metric: yColumn.label
-      });
+      } as TemporalAxisDatum | CategoricalAxisDatum);
     }
   }
-  return { kind: 'categorical', rows };
+  if (temporal) {
+    (rows as TemporalAxisDatum[]).sort((left, right) => left.x.getTime() - right.x.getTime());
+    return { kind: 'temporal', rows: rows as TemporalAxisDatum[] };
+  }
+  return { kind: 'categorical', rows: rows as CategoricalAxisDatum[] };
 }
 
 export interface ScatterDatum {

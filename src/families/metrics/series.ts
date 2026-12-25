@@ -221,19 +221,20 @@ function seriesContext(
           'metric',
           colorField(dataset, dataset.columns.find((column) => column.label === name)!.id)
         ]);
+  const singleGroup = Boolean(dimension) && !(mapping.kind === 'axis' && mapping.y.length > 1);
   const fromSums = (sums: Map<string, number>) =>
     seriesInfoFromSums(
       sums,
       colorOverrides,
       identity,
       strategy,
-      dimension ? chartColumn(dataset, dimension)?.field.name : undefined,
+      singleGroup ? chartColumn(dataset, dimension!)?.field.name : undefined,
       mapping.kind === 'axis'
         ? mapping.y.length === 1
         : mapping.kind === 'scatter' ||
             (mapping.kind === 'aggregate' && mapping.values.length === 1),
       undefined,
-      Boolean(dimension && mapping.kind === 'axis')
+      singleGroup && mapping.kind === 'axis'
     );
   return { dimension, fromSums };
 }
@@ -253,9 +254,13 @@ export function buildAxisSeriesInfo(
   if (prepared.kind === 'temporal')
     for (const row of dataset.rows)
       for (const id of mapping.y) {
+        const label = chartColumn(dataset, id)!.label;
         const name = dimension
-          ? groupSeriesName(chartValue(row, chartColumn(dataset, dimension)!))
-          : chartColumn(dataset, id)!.label;
+          ? groupSeriesName(
+              chartValue(row, chartColumn(dataset, dimension)!),
+              mapping.y.length > 1 ? label : undefined
+            )
+          : label;
         if (!sums.has(name)) sums.set(name, 0);
       }
   const series = fromSums(sums);
