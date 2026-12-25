@@ -374,6 +374,242 @@ describe('native chart layout contracts', () => {
     expect(nullInteraction.anchor.y).toBeGreaterThanOrEqual(r.y);
     expect(nullInteraction.anchor.y).toBeLessThanOrEqual(r.y + r.height);
   });
+
+  it('connects unaligned multi-series point lines and unstacked areas without fabricating readings', () => {
+    const rows: (string | null)[][] = [
+      ['2026-12-25T10:00:20.100Z', 'host-a', '24'],
+      ['2026-12-25T10:00:00.540Z', 'host-b', '40'],
+      ['2026-12-25T10:00:00.100Z', 'host-a', '12'],
+      ['2026-12-25T10:00:20.541Z', 'host-b', '48'],
+      ['2026-12-25T10:00:10.100Z', 'host-a', '18'],
+      ['2026-12-25T10:00:10.544Z', 'host-b', '44']
+    ];
+    for (const [visualization, options] of [
+      ['line', undefined],
+      ['area', { stack: false as const }]
+    ] as const) {
+      const doc = {
+        version: 1,
+        data: {
+          fields: [
+            { name: 'time', data_type: 'timestamp' },
+            { name: 'host', data_type: 'string' },
+            { name: 'cpu', data_type: 'number' }
+          ],
+          rows
+        },
+        spec: { visualization, encoding: { x: 'time', y: ['cpu'], series: 'host' } },
+        ...(options ? { options } : {})
+      };
+      const scene = layout(doc);
+      const strokes = scene.marks.filter((m) => m.kind === 'path').filter((m) => Boolean(m.stroke));
+      expect(strokes).toHaveLength(2);
+      for (const stroke of strokes) expect(stroke.d.match(/L/g)).toHaveLength(2);
+      expect(scene.marks.filter((m) => m.kind === 'circle')).toEqual([]);
+      if (visualization === 'area')
+        expect(scene.marks.filter((m) => m.kind === 'path' && m.fill !== 'none')).toHaveLength(2);
+      // Unreturned peer timestamps still read as absent (—), never interpolated or NULL.
+      const firstA = scene.interactionByKey.get(`time:${Date.parse('2026-12-25T10:00:00.100Z')}`)!;
+      expect(firstA.tooltip.rows.map((row) => [row.label, row.value])).toEqual([
+        ['host-a', '12'],
+        ['host-b', '—']
+      ]);
+    }
+  });
+
+  it('breaks unaligned point series on own explicit NULLs and declared gapIntervals only', () => {
+    const doc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'host', data_type: 'string' },
+          { name: 'cpu', data_type: 'number' }
+        ],
+        rows: [
+          ['2026-12-25T10:00:30.100Z', 'host-a', '30'],
+          ['2026-12-25T10:00:00.100Z', 'host-a', '10'],
+          ['2026-12-25T10:00:10.100Z', 'host-a', null],
+          ['2026-12-25T10:00:20.100Z', 'host-a', '20'],
+          ['2026-12-25T10:00:00.540Z', 'host-b', '5'],
+          ['2026-12-25T10:00:10.544Z', 'host-b', '6'],
+          ['2026-12-25T10:00:20.541Z', 'host-b', '7'],
+          ['2026-12-25T10:00:30.540Z', 'host-b', '8']
+        ]
+      },
+      spec: { visualization: 'line', encoding: { x: 'time', y: ['cpu'], series: 'host' } }
+    };
+    const scene = layout(doc);
+    const pathsOf = (name: string) =>
+      scene.marks.filter((m) => m.kind === 'path').filter((m) => m.stroke && m.series === name);
+    expect(pathsOf('host-a')).toHaveLength(2);
+    expect(pathsOf('host-b')).toHaveLength(1);
+    expect(pathsOf('host-b')[0].d.match(/L/g)).toHaveLength(3);
+    expect(scene.marks.filter((m) => m.kind === 'circle').map((m) => m.series)).toEqual(['host-a']);
+    const nullSlot = scene.interactionByKey.get(`time:${Date.parse('2026-12-25T10:00:10.100Z')}`)!;
+    expect(nullSlot.tooltip.rows.map((row) => [row.label, row.value])).toEqual([
+      ['host-a', 'NULL'],
+      ['host-b', '—']
+    ]);
+
+    const gapped = layout({
+      ...doc,
+      data: {
+        ...doc.data,
+        rows: doc.data.rows.filter((row) => row[2] !== null)
+      },
+      semantics: {
+        time: {
+          kind: 'points',
+          field: 'time',
+          gapIntervals: [
+            {
+              start: Date.parse('2026-12-25T10:00:12.000Z'),
+              end: Date.parse('2026-12-25T10:00:18.000Z')
+            }
+          ]
+        }
+      }
+    });
+    for (const name of ['host-a', 'host-b']) {
+      expect(
+        gapped.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === name)
+      ).toHaveLength(2);
+    }
+  });
+
+  it('still breaks missing buckets per series and preserves stacked area and categorical gaps', () => {
+    const start = Date.parse('2026-12-25T10:00:00Z');
+    const bucketed = layout({
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'host', data_type: 'string' },
+          { name: 'cpu', data_type: 'number' }
+        ],
+        rows: [
+          [new Date(start).toISOString(), 'host-a', '10'],
+          [new Date(start + 120_000).toISOString(), 'host-a', '20'],
+          [new Date(start).toISOString(), 'host-b', '5'],
+          [new Date(start + 60_000).toISOString(), 'host-b', '6'],
+          [new Date(start + 120_000).toISOString(), 'host-b', '7']
+        ]
+      },
+      spec: { visualization: 'line', encoding: { x: 'time', y: ['cpu'], series: 'host' } },
+      semantics: {
+        time: {
+          kind: 'buckets',
+          field: 'time',
+          intervalMs: 60_000,
+          coverage: 'complete',
+          window: { start, end: start + 180_000 }
+        }
+      }
+    });
+    expect(
+      bucketed.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'host-a')
+    ).toHaveLength(2);
+    expect(
+      bucketed.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'host-b')
+    ).toHaveLength(1);
+    expect(bucketed.marks.filter((m) => m.kind === 'circle').map((m) => m.series)).toEqual([
+      'host-a',
+      'host-a'
+    ]);
+
+    // Stacked point-mode area breaks when another visible stacked series occupies an intermediate position,
+    // and reconnects cleanly once that competing series is hidden.
+    const stackedAreaDoc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'service', data_type: 'string' },
+          { name: 'requests', data_type: 'number' }
+        ],
+        rows: [
+          [new Date(start).toISOString(), 'api', '50'],
+          [new Date(start + 60_000).toISOString(), 'api', '90'],
+          [new Date(start + 120_000).toISOString(), 'api', '50'],
+          [new Date(start).toISOString(), 'worker', '30'],
+          [new Date(start + 120_000).toISOString(), 'worker', '30']
+        ]
+      },
+      spec: { visualization: 'area', encoding: { x: 'time', y: ['requests'], series: 'service' } }
+    };
+    const bothVisible = layout(stackedAreaDoc);
+    expect(
+      bothVisible.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'api')
+    ).toHaveLength(1);
+    expect(
+      bothVisible.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'worker')
+    ).toHaveLength(2);
+    const workerOnly = layout(stackedAreaDoc, new Set(['api']));
+    expect(
+      workerOnly.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'worker')
+    ).toHaveLength(1);
+    expect(workerOnly.marks.filter((m) => m.kind === 'circle')).toEqual([]);
+
+    // Categorical multi-series line still breaks across skipped intermediate categories.
+    const categorical = layout(
+      axis(
+        [
+          ['a', 'one', '1'],
+          ['a', 'two', '3'],
+          ['b', 'two', '4'],
+          ['c', 'one', '2'],
+          ['c', 'two', '5']
+        ],
+        'line'
+      )
+    );
+    expect(
+      categorical.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'one')
+    ).toHaveLength(2);
+    expect(
+      categorical.marks.filter((m) => m.kind === 'path' && m.stroke && m.series === 'two')
+    ).toHaveLength(1);
+  });
+
+  it('connects folded residual point series when at least one folded member is numeric and breaks when all are NULL', () => {
+    const start = Date.parse('2026-12-25T10:00:00Z');
+    const doc = {
+      version: 1,
+      data: {
+        fields: [
+          { name: 'time', data_type: 'timestamp' },
+          { name: 'service', data_type: 'string' },
+          { name: 'requests', data_type: 'number' }
+        ],
+        rows: [
+          [new Date(start).toISOString(), 'api', '100'],
+          [new Date(start + 60_000).toISOString(), 'api', '110'],
+          [new Date(start + 120_000).toISOString(), 'api', '120'],
+          [new Date(start + 180_000).toISOString(), 'api', '130'],
+          [new Date(start).toISOString(), 'cache', '5'],
+          [new Date(start + 60_000).toISOString(), 'cache', '6'],
+          [new Date(start + 120_000).toISOString(), 'cache', null],
+          [new Date(start + 180_000).toISOString(), 'cache', '8'],
+          [new Date(start).toISOString(), 'queue', '2'],
+          [new Date(start + 60_000).toISOString(), 'queue', null],
+          [new Date(start + 120_000).toISOString(), 'queue', null],
+          [new Date(start + 180_000).toISOString(), 'queue', '4']
+        ]
+      },
+      spec: { visualization: 'line', encoding: { x: 'time', y: ['requests'], series: 'service' } },
+      options: { seriesLimit: { max: 1 } }
+    };
+    const scene = layout(doc);
+    const otherPaths = scene.marks
+      .filter((m) => m.kind === 'path')
+      .filter((m) => m.stroke && m.series === 'Other');
+    // At +60s cache=6 & queue=null -> Other=6 (connected: 0 -> +60s); at +120s both null -> break before +180s!
+    expect(otherPaths).toHaveLength(2);
+    expect(otherPaths[0].d.match(/L/g)).toHaveLength(1);
+    expect(otherPaths[1].d.match(/L/g)).toBeNull();
+    expect(scene.marks.filter((m) => m.kind === 'circle').map((m) => m.series)).toEqual(['Other']);
+  });
 });
 
 describe('linear scales', () => {

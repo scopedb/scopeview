@@ -164,6 +164,7 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   const sumsByAxis = [0, 1].map(() =>
     [0, 1].map(() => new Array<number>(positions.length).fill(0))
   );
+  const stackedAt = new Set<number>();
   const inGap = (position: number | string) =>
     declaredGaps.length > 0 && sampleInGap(Number(position));
   // Percent stacks divide by the visible same-sign total at each position.
@@ -205,7 +206,10 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
         const top = base + value;
         if (!Number.isFinite(top))
           throw new Error('The stack total exceeds finite number precision.');
-        if (stacking) sums[index] = top;
+        if (stacking) {
+          sums[index] = top;
+          stackedAt.add(index);
+        }
         pts.push({ row, base, top, position, index, ...(share === undefined ? {} : { share }) });
         const target = axis ? extents2 : extents;
         target.push(top);
@@ -676,17 +680,39 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
   );
   const barsAtPosition = positions.map(() => [] as NonNullable<SceneInteraction['bars']>);
   const samplesAtPosition = new Map<number, TimeSample[]>();
+  const nullTimes = new Map<string, number[]>();
   if (temporal)
     for (const sample of semantic.samples) {
       const samples = samplesAtPosition.get(sample.time) ?? [];
       samples.push(sample);
       samplesAtPosition.set(sample.time, samples);
+      if (!bucket && sample.state === 'null') {
+        const times = nullTimes.get(sample.series) ?? [];
+        times.push(sample.time);
+        nullTimes.set(sample.series, times);
+      }
     }
+  const stackedIndices =
+    temporal && !bucket && displayType === 'area' && stackedAt.size
+      ? [...stackedAt].sort((a, b) => a - b)
+      : undefined;
+  const hasBetween = (sorted: readonly number[] | undefined, low: number, high: number) => {
+    if (!sorted?.length) return false;
+    let lo = 0,
+      hi = sorted.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (sorted[mid] <= low) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < sorted.length && sorted[lo] < high;
+  };
   seriesData.forEach(({ series, points }, seriesIndex) => {
     const mark = markOf(series),
       stacking = stacks(series),
       ys = scaleOf(series),
       slot = mark === 'bar' ? barSlots.indexOf(barKey(series)) : -1;
+    const nulls = nullTimes.get(series.name)?.sort((a, b) => a - b);
     let segment: { x: number; y: number; base: number; color: string }[] = [];
     let previousIndex = -2;
     let previousTime: number | null = null;
@@ -736,7 +762,12 @@ export const layoutAxis: MetricLayout = (compiled, hidden, width, height, measur
     for (const p of points) {
       const currentTime = temporal ? Number(p.position) : null;
       if (
-        p.index !== previousIndex + 1 ||
+        (previousIndex >= 0 &&
+          p.index !== previousIndex + 1 &&
+          (!temporal ||
+            !!bucket ||
+            hasBetween(nulls, previousTime!, currentTime!) ||
+            (stacking && hasBetween(stackedIndices, previousIndex, p.index)))) ||
         (declaredGaps.length &&
           previousTime !== null &&
           currentTime !== null &&

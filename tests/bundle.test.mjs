@@ -53,7 +53,7 @@ for (const [entry, limit] of Object.entries({
   'chart/treemap': 41,
   'chart/heatmap': 42.5,
   'chart/waterfall': 44.5,
-  svg: 61,
+  svg: 61.5,
   trace: 33,
   flame: 32,
   headless: 75
