@@ -124,10 +124,55 @@ it('requires stable column references and compatible links', () => {
   );
   expect(renderViewToSvg(view, { width: 300, height: 220 })).toContain('>7<');
   expect(() => view.readTime('rows', 0)).toThrow();
-  expect(() =>
-    bind(spec(line, { ...table, source: 'b' }), { a: snap(), b: snap(input(), 500) })
-  ).toThrow(/Incompatible/);
+  expect(() => bind(spec(line), { a: snapshot(input(), { scope: 'raw', revision: '1' }) })).toThrow(
+    /bucketed/
+  );
+  const linked = bind(spec(line, { ...table, source: 'b' }), { a: snap(), b: snap(input(), 500) });
+  expect(linked.readTime('trend', 1500)).toMatchObject({
+    interval: { start: 1000, end: 2000 },
+    rows: [[expect.any(String), null]]
+  });
+  expect(linked.readTime('rows', 1500)).toMatchObject({
+    interval: { start: 1500, end: 2000 },
+    status: 'unknown'
+  });
   expect(() => snap(input(), 2000)).toThrow(/aligned/);
+});
+it('keeps unscaled precision, units and raw cells distinct in tables and metrics', () => {
+  const a = snapshot(
+    {
+      fields: [
+        { name: 'size', data_type: 'number' },
+        { name: 'ratio', data_type: 'number' }
+      ],
+      rows: [['9007199254740993', '0.16899757396941']]
+    },
+    {
+      scope: 'metrics',
+      revision: '1',
+      units: [
+        { field: 'size', unit: 'B' },
+        { field: 'ratio', decimals: 3 }
+      ]
+    }
+  );
+  const values = ['size', 'ratio'];
+  const view = bind(
+    spec(
+      {
+        kind: 'chart',
+        id: 'kpi',
+        source: 'a',
+        spec: { visualization: 'big-number', encoding: { values } }
+      },
+      { kind: 'table', id: 'table', source: 'a', fields: values }
+    ),
+    { a }
+  );
+  const svg = renderViewToSvg(view, { width: 800, height: 300 });
+  expect(svg).toContain('9,007,199,254,740,993 B');
+  expect(svg).toContain('>9007199254740993<');
+  expect(svg.match(/>0\.169</g)).toHaveLength(2);
 });
 it('exports mixed trees with isolated clip ids, escaped text, exact values and explicit size errors', () => {
   const group: ViewNode = {

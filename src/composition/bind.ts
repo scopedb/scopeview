@@ -68,8 +68,13 @@ export function snapshot(result: ResultSet, options: SnapshotOptions): Snapshot 
     const index = column(d, item.field as ChartFieldInput, `${path}.field`);
     if (fields[index].data_type !== 'number' || d.units.has(index))
       fail(path, 'Expected a distinct numeric field.');
-    if (item.unit === undefined && item.divisor === undefined && item.unitFamily === undefined)
-      fail(path, 'Expected unit, divisor or unitFamily.');
+    if (
+      item.unit === undefined &&
+      item.divisor === undefined &&
+      item.unitFamily === undefined &&
+      item.decimals === undefined
+    )
+      fail(path, 'Expected unit, divisor, decimals or unitFamily.');
     if (item.divisor !== undefined && item.unitFamily !== undefined)
       fail(path, 'Specify either divisor or unitFamily, not both.');
     let divisor: string | undefined;
@@ -91,6 +96,8 @@ export function snapshot(result: ResultSet, options: SnapshotOptions): Snapshot 
         (item.decimals as number) > 8)
     )
       fail(`${path}.decimals`, 'Expected an integer between 0 and 8.');
+    // Precision without scaling uses the same fixed-point path as an explicit divisor.
+    if (item.decimals !== undefined && !unitFamily) divisor ??= '1';
     const unit = item.unit === undefined ? undefined : text(item.unit, `${path}.unit`, true);
     d.units.set(index, {
       field: fields[index],
@@ -189,16 +196,18 @@ function bindLeaf(node: Leaf['node'], sources: Bindings): Leaf {
   const columns = indices.map((index) => {
     const field = d.fields[index],
       display = d.units.get(index);
-    const unitLabel = display?.unit && !display.unitFamily ? ` (${display.unit})` : '';
+    const inline = display?.unitFamily || display?.divisor;
+    const unitLabel = display?.unit && !inline ? ` (${display.unit})` : '';
     return {
       index,
       field,
       label: dataset.columns[index].label + unitLabel,
-      ...(display ? { display } : {})
+      ...(inline ? { display } : {})
     };
   });
   const time = chart ? chart.document.semantics?.time : d.semantics?.time;
   const step = time?.kind === 'buckets' ? time.intervalMs : undefined;
+  const at = (row: ResultRow) => (step ? stamp(row, d.timeIndex!) : null);
   if (node.linkTime && !step) fail('linkTime', 'Expected a bucketed time axis.');
   return {
     node,
@@ -210,16 +219,26 @@ function bindLeaf(node: Leaf['node'], sources: Bindings): Leaf {
     timeField: step ? d.fields[d.timeIndex!] : undefined,
     window: time?.window,
     rows: d.data.rows,
-    at: (row) => (step ? stamp(row, d.timeIndex!) : null),
-    reading: (rows) => ({
-      node: node.id,
-      source: node.source,
-      scope: snapshot.scope,
-      revision: snapshot.revision,
-      status: 'observed',
-      fields: columns.map((c) => c.field),
-      rows: rows.map((row) => indices.map((i) => row[i]))
-    })
+    at,
+    reading(rows) {
+      const start = rows.length ? at(rows[0]) : null;
+      const interval = start !== null && step ? { start, end: start + step } : undefined;
+      const partial =
+        interval &&
+        time?.kind === 'buckets' &&
+        time.completeThrough !== undefined &&
+        interval.end > time.completeThrough;
+      return {
+        node: node.id,
+        source: node.source,
+        scope: snapshot.scope,
+        revision: snapshot.revision,
+        ...(interval ? { interval } : {}),
+        status: partial ? 'partial' : 'observed',
+        fields: columns.map((c) => c.field),
+        rows: rows.map((row) => indices.map((i) => row[i]))
+      };
+    }
   };
 }
 function read(leaf: Leaf | undefined, at: number): TimeReading | null {
@@ -233,18 +252,9 @@ function read(leaf: Leaf | undefined, at: number): TimeReading | null {
   const start = Math.floor(at / leaf.step) * leaf.step,
     end = start + leaf.step;
   const interval = { start, end };
-  const rows = d.buckets!.get(start) ?? [];
-  const gap = !rows.length && time.gapIntervals?.some((g) => g.start < end && start < g.end);
-  const result = leaf.reading(rows);
-  if (
-    !gap &&
-    time.completeThrough !== undefined &&
-    end > time.completeThrough &&
-    result.status === 'observed'
-  )
-    return { ...result, interval, status: 'partial' };
-  if (rows.length) return { ...result, interval };
-
+  const rows = d.buckets!.get(start);
+  if (rows) return { ...leaf.reading(rows), interval };
+  const gap = time.gapIntervals?.some((g) => g.start < end && start < g.end);
   return {
     node: leaf.node.id,
     source: leaf.node.source,
@@ -258,21 +268,17 @@ function read(leaf: Leaf | undefined, at: number): TimeReading | null {
 export function bind(spec: ViewSpec, sources: Bindings): BoundView {
   const { root } = parseViewSpec(spec);
   object(sources, 'sources');
-  const leaves = new Map<string, Leaf>(),
-    links = new Map<string, number>();
+  const leaves = new Map<string, Leaf>();
   function visit(node: ViewNode, path: string) {
     if (node.kind === 'group' || node.kind === 'grid') {
       for (const [i, child] of node.children.entries()) visit(child, `${path}.children[${i}]`);
       return;
     }
     if (node.kind === 'text') return;
-    const leaf = within(path, () => bindLeaf(node, sources));
-    if (node.linkTime && leaf.step) {
-      const prior = links.get(node.linkTime);
-      if (prior && prior !== leaf.step) fail(`${path}.linkTime`, 'Incompatible bucket intervals.');
-      links.set(node.linkTime, leaf.step);
-    }
-    leaves.set(node.id, leaf);
+    leaves.set(
+      node.id,
+      within(path, () => bindLeaf(node, sources))
+    );
   }
   visit(root, 'root');
   const view = Object.freeze({

@@ -1352,7 +1352,7 @@ export class CanvasPainter<Source = ResultRow> implements ScenePainter<Source> {
       });
       if (r && pill) {
         ctx.fillStyle = this.color('var(--color-text-primary)');
-        ctx.fillRect(pill.left, r.y + r.height + 6, pill.width, 20);
+        this.rectangle(ctx, { x: pill.left, y: r.y + r.height + 6, width: pill.width, height: 20 });
         ctx.fillStyle = this.color('var(--color-surface)');
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';

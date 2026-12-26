@@ -8,6 +8,12 @@ All significant changes to ScopeView are documented in this file.
 
 - Expand composed views (`ViewSpec v1`, `snapshot()`, `/browser`, and `/svg`) with embeddable dashboard primitives: 12-column responsive Bento `grid` nodes (`columns` and child `span`) with matching SVG track alignment, self-contained `title`/`description`/`height` card metadata, safe agent-validated `chart.options` (`stack`, `yAxis`, `thresholds`, `annotations`, `compare`, `seriesOrder`, `seriesLimit`, `seriesMarks`, `timeZone`, `labels`, `orientation`, `colors`), compact interactive solo/toggle `legend` bars, proportional table `barFields`, and full `QuantityDisplay` (`unitFamily`, `divisor`, `decimals`) support on `SnapshotOptions.units`.
 - Upgrade `mount()` in `@scopedb/scopeview/browser` with optional `surface: 'cards'` framing, synchronized live hover crosshairs across `linkTime` peers (`onCursorChange`), bucket-snapped Brush-to-Zoom callbacks (`onRangeSelect`), flicker-free in-place `update()` reconciliation preserving hidden series and `<canvas>` instances, non-blocking `ui.refreshing` indicator, and Hover-Pause reading protection (`update(next, { deferWhileInspecting: true })`, `pendingUpdate`, `flushPending()`).
+- Link charts and tables with different bucket durations through the same `linkTime`. Each panel reads its own bucket at the selected instant.
+
+### Bug fixes
+
+- Keep pinned values consistent with visible series and metric units. Receive the clicked row or chart target in `onSelect` and use `readTime` to read the full bucket.
+- Deliver a brush selection against its original snapshot before applying a deferred refresh.
 
 ## v0.5.0 (2026-12-22)
 

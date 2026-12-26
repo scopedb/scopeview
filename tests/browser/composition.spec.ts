@@ -104,7 +104,7 @@ test('reparents a selected chart and links exact data across chart and table wit
     })
   ).toEqual([true, true, true]);
   await expect(canvas).toBeFocused();
-  await expect(out).toHaveText('1970-01-01 03:00 UTC · count 9007199254740993');
+  await expect(out).toHaveText('1970-01-01 03:00 UTC · 1 h · count 9,007,199,254,740,993');
   await expect(page.locator('[data-node=values] output')).toBeHidden();
   await expect(page.locator('[data-node=bluesky] output')).toContainText('Missing data');
   await expect(page.locator('tr[data-active]')).toHaveText('9007199254740993');
@@ -451,7 +451,10 @@ test('bento grid cards reconcile in place with solo legend state, unit formattin
     };
     const v1 = bind(viewSpec, { fleet: makeSeries('1', 1) });
     const v2 = bind(viewSpec, { fleet: makeSeries('2', 2) });
-    const ui = mount(host, v1, { surface: 'cards' });
+    const ui = mount(host, v1, {
+      surface: 'cards',
+      onSelect: (r: Reading | null) => window.composed.events.push(r)
+    });
     (window as unknown as Record<string, unknown>).dash = { ui, v1, v2 };
   });
 
@@ -498,10 +501,36 @@ test('bento grid cards reconcile in place with solo legend state, unit formattin
   await expect(dash.locator('[data-node=hosts] td.bar').first()).toHaveText('2.0 KiB');
   await expect(betaBtn).toHaveAttribute('aria-pressed', 'false');
 
+  // The pin follows the visible series, including after a refresh and legend changes.
+  await dash.locator('.canvas').press('End');
+  await dash.locator('.canvas').press('Enter');
+  const reading = dash.locator('[data-node=mem] output');
+  await expect(reading).toContainText('alpha 4.0 KiB');
+  await expect(reading).not.toContainText('beta');
+  expect(await page.evaluate(() => window.composed.events.at(-1))).toMatchObject({
+    rows: [[expect.any(String), 'alpha', '4096']]
+  });
+  await page.evaluate(() => {
+    const { ui, v1 } = (window as unknown as { dash: { ui: MountedView; v1: BoundView } }).dash;
+    return ui.update(v1);
+  });
+  await expect(reading).toContainText('alpha 2.0 KiB');
+  await dash.locator('.legend-item').nth(1).click();
+  await expect(reading).toContainText('beta 4.0 KiB');
+  await expect(reading).not.toContainText('alpha');
+
   // Show all restores every series
   await dash.locator('[data-node=mem] .legend-reset').click();
   await expect(betaBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(dash.locator('[data-node=mem] .legend-reset')).toHaveCount(0);
+
+  await expect(reading).toContainText('alpha 2.0 KiB');
+  await expect(reading).toContainText('beta 4.0 KiB');
+
+  await dash.locator('[data-node=hosts] tbody button').nth(2).click();
+  expect(await page.evaluate(() => window.composed.events.at(-1))).toMatchObject({
+    rows: [['beta', '4096']]
+  });
 
   // Container query collapses grid cleanly below 640px without horizontal overflow
   await page.setViewportSize({ width: 390, height: 844 });
@@ -685,10 +714,20 @@ test('linked hover cursor, brush range selection, refreshing bar, and hover-paus
   });
   expect(manualFlush).toEqual({ ok: true, resolved: true, nowV3: true });
 
-  // 4. Brush-to-Zoom drag emits snapped ComposedRangeSelection
+  // A deferred refresh must let the brush commit against its original revision.
   await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.5);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 6 });
+  expect(
+    await page.evaluate(async () => {
+      const w = window as unknown as {
+        live: { ui: MountedView; v2: BoundView; promise: Promise<boolean> };
+      };
+      w.live.promise = w.live.ui.update(w.live.v2, { deferWhileInspecting: true });
+      await Promise.resolve();
+      return w.live.ui.pendingUpdate;
+    })
+  ).toBe(true);
   await page.mouse.up();
   await expect
     .poll(() =>
@@ -713,4 +752,113 @@ test('linked hover cursor, brush range selection, refreshing bar, and hover-paus
     return r.end > r.start;
   });
   expect(validRange).toBe(true);
+  expect(
+    await page.evaluate(async () => {
+      const { ui, promise, v2 } = (
+        window as unknown as { live: { ui: MountedView; promise: Promise<boolean>; v2: BoundView } }
+      ).live;
+      return (await promise) && ui.current === v2;
+    })
+  ).toBe(true);
+});
+
+test('links the same instant across native buckets and formats quantities without changing source rows', async ({
+  page
+}) => {
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts';
+    const { bind, snapshot } = await import(entry);
+    const metrics = [
+      { name: 'mem', data_type: 'number' },
+      { name: 'cpu', data_type: 'number' }
+    ];
+    const values = ['927989760', '0.16899757396941'];
+    const units = [
+      { field: 'mem', unitFamily: 'bytes-iec', decimals: 1 },
+      { field: 'cpu', unit: 'cores', decimals: 3 }
+    ];
+    const data = (scope: string, intervalMs: number, starts: number[], start = 0) =>
+      snapshot(
+        {
+          fields: [{ name: 't', data_type: 'timestamp' }, ...metrics],
+          rows: starts.map((t) => [new Date(t).toISOString(), ...values])
+        },
+        {
+          scope,
+          revision: '1',
+          units,
+          semantics: {
+            time: {
+              kind: 'buckets',
+              field: 't',
+              intervalMs,
+              window: { start, end: 60000 },
+              coverage: 'unknown'
+            }
+          }
+        }
+      );
+    const line = (id: string) => ({
+      kind: 'chart',
+      id,
+      source: id,
+      linkTime: 'incident',
+      spec: { visualization: 'line', encoding: { x: 't', y: ['mem'] } }
+    });
+    await window.composed.ui.update(
+      bind(
+        {
+          version: 1,
+          root: {
+            id: 'root',
+            kind: 'grid',
+            children: [
+              {
+                id: 'kpi',
+                kind: 'chart',
+                source: 'totals',
+                spec: { visualization: 'big-number', encoding: { values: ['mem', 'cpu'] } }
+              },
+              line('second'),
+              line('minute'),
+              {
+                id: 'host',
+                kind: 'table',
+                source: 'host',
+                linkTime: 'incident',
+                fields: ['t', 'mem', 'cpu']
+              }
+            ]
+          }
+        },
+        {
+          totals: snapshot(
+            { fields: metrics, rows: [values] },
+            { scope: 'totals', revision: '1', units }
+          ),
+          second: data('second', 1000, [0, 13000, 41000]),
+          host: data('host', 10000, [10000, 40000], 13000),
+          minute: data('minute', 60000, [0])
+        }
+      )
+    );
+  });
+  const plot = page.locator('[data-node=second] .canvas');
+  await plot.press('End');
+  await plot.press('Enter');
+  const row = page.locator('tr[data-active]');
+  await expect(row).toContainText('00:00:40');
+  await expect(page.locator('[data-node=minute] output')).toContainText('1 min · mem 885.0 MiB');
+  expect(await page.evaluate(() => window.composed.events.at(-1))).toMatchObject({
+    interval: { start: 41000, end: 42000 },
+    rows: [[expect.any(String), '927989760', '0.16899757396941']]
+  });
+  await expect(page.locator('.value-number')).toHaveText(['885.0 MiB', '0.169 cores']);
+  await expect(row.locator('td.number')).toHaveText(['885.0 MiB', '0.169 cores']);
+  // No clamping to a later peer window. A clipped first bucket starts at 13s.
+  await plot.press('Home');
+  await plot.press('Enter');
+  await expect(row).toHaveCount(0);
+  await page.locator('tbody button').first().click();
+  await expect(page.locator('[data-node=second] output')).toContainText('00:00:13');
 });

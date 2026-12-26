@@ -2,6 +2,7 @@ import { identifyScatter } from '../families/metrics/identity.js';
 import { ABSENCE_EMPTY } from '../data/absence.js';
 import { parseViewOptions } from './options.js';
 import type { CompiledChart } from '../families/metrics/document.js';
+import { formatMetricQuantity } from '../families/metrics/quantity.js';
 import type { MetricLayout } from '../families/metrics/layout-common.js';
 import type { ResultRow } from '../data/result.js';
 import type { MetricInspectionContext } from '../core/inspection-context.js';
@@ -32,7 +33,7 @@ export function createMetric(
   let rendered = compiled;
   const mount = () => {
     if (renderAggregate && compiled.config.mapping.kind === 'aggregate')
-      return renderAggregate(host, compiled, { theme });
+      return renderAggregate(host, compiled, { theme }, formatMetricQuantity);
     const view = new View(
       host,
       { ...options, theme, loading, error },

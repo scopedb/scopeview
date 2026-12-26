@@ -1286,14 +1286,7 @@ export function renderViewToSvg(
             const drawCell = (value: string, row: number) =>
               label(value, x, (row + 0.5) * line, cell - 16, row === 0, end);
             const formatted = (raw: string | null) =>
-              raw === null
-                ? 'NULL'
-                : display &&
-                    (display.unitFamily !== undefined ||
-                      display.divisor !== undefined ||
-                      display.decimals !== undefined)
-                  ? formatQuantity(raw, display)
-                  : raw;
+              display ? formatQuantity(raw, display) : (raw ?? 'NULL');
             return (
               drawCell(header, 0) +
               leaf.rows.map((r, j) => drawCell(formatted(r[index]), j + 1)).join('')

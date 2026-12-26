@@ -1,7 +1,9 @@
 import { type Leaf, planOf } from './composition/store.js';
 import type { BoundView, Reading, ViewLegendOption, ViewNode } from './composition/types.js';
 import { ChartLinkGroup } from './core/link-group.js';
+import type { ChartScene } from './core/scene.js';
 import type { TimeWindow } from './data/time.js';
+import { formatUnitReading } from './data/unit-format.js';
 import type { LegendColumn } from './families/component-options.js';
 import { layoutChart } from './families/metrics/layout.js';
 import { formatMetricQuantity as formatQuantity } from './families/metrics/quantity.js';
@@ -73,7 +75,12 @@ function legendColumns(option: ViewLegendOption | undefined): readonly LegendCol
   return option === true ? DEFAULT_LEGEND_COLUMNS : option;
 }
 
-function describe(leaf: Leaf, r: Reading) {
+// A bucket at the leading edge can begin before the visible window.
+function visibleStart(leaf: Leaf, start: number) {
+  return Math.max(start, leaf.window?.start ?? start);
+}
+
+function describe(leaf: Leaf, r: Reading, scene: ChartScene<unknown> | null) {
   const stamp = r.interval
     ? new Date(r.interval.start)
         .toISOString()
@@ -82,13 +89,23 @@ function describe(leaf: Leaf, r: Reading) {
         .replace(/Z$/, ' UTC')
     : '';
   const parts = [stamp];
+  if (r.interval)
+    parts.push(formatUnitReading(String(r.interval.end - r.interval.start), 'duration-ms'));
   if (r.status === 'gap') parts.push('Missing data');
   if (r.status === 'unknown') parts.push('Unknown coverage');
   if (r.status === 'partial') parts.push('Partial data');
-  if ('rows' in r && r.rows.length) {
+  if (r.interval && leaf.chart && 'rows' in r) {
+    // Reuse the chart's visible, formatted series, including NULLs, comparisons and folded rows.
+    const start = visibleStart(leaf, r.interval.start);
+    const target = scene?.interactions.find(
+      (t) => t.time?.start === start && t.time.end !== undefined
+    );
+    for (const row of target?.tooltip.rows ?? []) parts.push(`${row.label} ${row.value}`);
+  } else if ('rows' in r && r.rows.length) {
     r.rows[0].forEach((value, i) => {
-      const { field, label } = leaf.columns[i];
-      if (!stamp || field !== leaf.timeField) parts.push(`${label} ${value ?? 'NULL'}`);
+      const { field, label, display } = leaf.columns[i];
+      if (!stamp || field !== leaf.timeField)
+        parts.push(`${label} ${display ? formatQuantity(value, display) : (value ?? 'NULL')}`);
     });
     if (r.rows.length > 1) parts.push(`+${r.rows.length - 1}`);
   }
@@ -144,7 +161,7 @@ interface TableHandle {
 function table(
   host: HTMLElement,
   initialLeaf: Leaf,
-  select: (reading: Reading, at: number | null) => void
+  select: (reading: Reading) => void
 ): TableHandle {
   let leaf = initialLeaf;
   const tableEl = node('table'),
@@ -198,18 +215,6 @@ function table(
     }
   }
 
-  function formatTableNumber(raw: string, col: Leaf['columns'][number]): string {
-    const display = col.display;
-    if (
-      display &&
-      (display.unitFamily !== undefined ||
-        display.divisor !== undefined ||
-        display.decimals !== undefined)
-    )
-      return formatQuantity(raw, display);
-    return raw;
-  }
-
   function draw(start: number) {
     offset = Math.max(0, Math.min(start, Math.max(0, leaf.rows.length - 1)));
     if (offset % pageSize !== 0) offset = Math.floor(offset / pageSize) * pageSize;
@@ -217,7 +222,7 @@ function table(
     const end = Math.min(offset + pageSize, leaf.rows.length);
     for (const row of leaf.rows.slice(offset, end)) {
       const tr = body.insertRow();
-      const choose = () => select(leaf.reading([row]), leaf.at(row));
+      const choose = () => select(leaf.reading([row]));
       // One keyboard stop per row. Cell padding and numeric cells also accept taps.
       tr.addEventListener('click', (event) => {
         if (event.target instanceof Element && !event.target.closest('button')) choose();
@@ -244,7 +249,8 @@ function table(
           time.append(node('span', 'date', label.slice(0, 10)), ' ', label.slice(11, 16), ' UTC');
           target.append(time);
         } else if (field.data_type === 'number' && cell !== null) {
-          target.textContent = formatTableNumber(cell, col);
+          target.textContent = col.display ? formatQuantity(cell, col.display) : cell;
+          if (col.display) target.title = cell;
           const max = maxByColumn.get(index);
           const mag = Math.abs(Number(cell));
           if (max && max > 0 && Number.isFinite(mag) && mag > 0) {
@@ -283,15 +289,7 @@ function table(
   };
 }
 
-// A partial edge bucket can begin before the query window.
-function bucket(view: BoundView, leaf: Leaf, start: number) {
-  const at = Math.max(start, leaf.window?.start ?? start);
-  if (!leaf.step || at >= start + leaf.step) return null;
-  return view.readTime(leaf.node.id, at);
-}
-
 interface ChartLeafSlot {
-  leaf: Leaf;
   chart: ReturnType<typeof createMetric>['view'];
   replace: ReturnType<typeof createMetric>['replace'];
   renderLegend(): void;
@@ -429,7 +427,8 @@ function stage(
     } else if (n.kind === 'text') {
       el.textContent = n.text;
     } else {
-      const leaf = plan.leaves.get(n.id)!;
+      const currentLeaf = () => plan.leaves.get(n.id)!;
+      const leaf = currentLeaf();
       if (n.title !== undefined || n.description !== undefined) {
         const head = node('header', 'panel-head');
         if (n.title !== undefined) head.append(node('div', 'panel-title', n.title));
@@ -443,13 +442,18 @@ function stage(
         content.style.setProperty('--scope-chart-height', `${n.height}px`);
       el.append(content);
       let mark: (r: Reading | null) => void;
+      let pinned: Reading | null = null;
+      let scene: ChartScene<unknown> | null = null;
+      function renderReading() {
+        output.textContent = pinned ? describe(currentLeaf(), pinned, scene) : '';
+        output.title = output.textContent;
+      }
       if (n.kind === 'chart' && leaf.chart) {
-        let currentLeaf = leaf;
         const metric = createMetric(
           content,
           leaf.chart,
           layoutChart,
-          () => currentLeaf.chart!,
+          () => currentLeaf().chart!,
           {
             theme,
             onInspect(target) {
@@ -458,10 +462,7 @@ function stage(
             onSelect(target) {
               // Focus leaving a plot dismisses its local pin. A composed selection
               // belongs to the whole mount and survives host controls until Escape.
-              if (!target) return;
-              const t = target.sources[0] && currentLeaf.at(target.sources[0]);
-              if (t != null) callbacks.select(bucket(boundView, currentLeaf, t));
-              else callbacks.select(currentLeaf.reading(target.sources));
+              if (target) callbacks.select(currentLeaf().reading(target.sources));
             }
           },
           aggregateView
@@ -472,6 +473,16 @@ function stage(
 
         const disposers: (() => void)[] = [];
         let rangeDisposer: (() => void) | null = null;
+        if (driver?.watch) {
+          disposers.push(
+            driver.watch(() => {
+              const next = driver.scene?.() ?? null;
+              if (scene === next) return;
+              scene = next;
+              if (pinned) renderReading();
+            })
+          );
+        }
         if (n.linkTime && driver?.canvas) {
           disposers.push(
             enableChartLinks(chart, groupFor(n.linkTime), {
@@ -501,7 +512,6 @@ function stage(
               callbacks.onBrushNode(n.id, preview !== null);
             },
             onCommit(range) {
-              callbacks.onBrushNode(n.id, false);
               options.onRangeSelect?.({
                 range,
                 node: n.id,
@@ -526,25 +536,14 @@ function stage(
         };
         renderLegend();
 
-        const slot: ChartLeafSlot = {
-          leaf,
+        chartSlots.set(n.id, {
           chart,
-          replace: (nextCompiled, nextLayout, preserve) => {
-            metric.replace(nextCompiled, nextLayout, preserve);
-          },
+          replace: metric.replace,
           renderLegend,
           bindRange,
           disposeExtras: () => {
             rangeDisposer?.();
             for (const d of disposers) d();
-          }
-        };
-        chartSlots.set(n.id, slot);
-        // Keep currentLeaf synced with slot.leaf for callbacks.
-        Object.defineProperty(slot, 'leaf', {
-          get: () => currentLeaf,
-          set: (next: Leaf) => {
-            currentLeaf = next;
           }
         });
 
@@ -553,20 +552,17 @@ function stage(
           driver?.paint?.({ range: range ?? null });
         };
       } else {
-        const handle = table(content, leaf, (r, at) =>
-          callbacks.select(at === null ? r : bucket(boundView, plan.leaves.get(n.id)!, at))
-        );
+        const handle = table(content, leaf, callbacks.select);
         tableSlots.set(n.id, handle);
         mark = (reading) => handle.show(reading);
       }
       el.append(output);
       outputs.set(n.id, (reading) => {
-        const activeLeaf = plan.leaves.get(n.id)!;
+        pinned = reading;
         // A selected table row already contains its exact cells.
         output.hidden =
           !reading || (n.kind === 'table' && !!reading.interval && reading.status === 'observed');
-        output.textContent = reading ? describe(activeLeaf, reading) : '';
-        output.title = output.textContent;
+        renderReading();
         mark(reading);
       });
     }
@@ -602,7 +598,6 @@ function stage(
       plan = planOf(nextView);
       for (const [id, slot] of chartSlots) {
         const nextLeaf = plan.leaves.get(id)!;
-        slot.leaf = nextLeaf;
         if (nextLeaf.chart) {
           slot.replace(nextLeaf.chart, layoutChart, true);
           slot.bindRange(nextLeaf);
@@ -614,16 +609,13 @@ function stage(
       }
     },
     show(r: Reading | null) {
-      const group = r && plan.leaves.get(r.node)?.node.linkTime;
+      const origin = r && plan.leaves.get(r.node);
+      const group = origin?.node.linkTime;
+      // Only clip the origin. Peers outside their window must stay blank.
+      const at = r?.interval && origin ? visibleStart(origin, r.interval.start) : null;
       for (const [id, update] of outputs) {
         const peer = group && plan.leaves.get(id)?.node.linkTime === group;
-        update(
-          r?.node === id
-            ? r
-            : peer && r?.interval
-              ? bucket(boundView, plan.leaves.get(id)!, r.interval.start)
-              : null
-        );
+        update(r?.node === id ? r : peer && at !== null ? boundView.readTime(id, at) : null);
       }
     }
   };
@@ -682,8 +674,10 @@ export function mount(host: HTMLElement, view: BoundView, options: MountOptions 
         leaf.snapshot.scope === scope &&
         before?.node.kind === leaf.node.kind &&
         JSON.stringify(before.timeField) === JSON.stringify(leaf.timeField)
-      )
-        keep = bucket(next, leaf, interval.start);
+      ) {
+        const at = visibleStart(leaf, interval.start);
+        if (at < interval.end) keep = next.readTime(nodeId, at);
+      }
     }
     const cleared = selection && !keep;
 
@@ -701,6 +695,8 @@ export function mount(host: HTMLElement, view: BoundView, options: MountOptions 
     const focus =
       previous.frame.root.activeElement?.closest<HTMLElement>('[data-node]')?.dataset.node;
     current = next;
+    hovered.clear();
+    brushing.clear();
     active = candidate;
     selection = keep;
     previous.dispose();
@@ -719,6 +715,16 @@ export function mount(host: HTMLElement, view: BoundView, options: MountOptions 
     return true;
   }
 
+  function inspect(nodes: Set<string>, id: string, on: boolean) {
+    if (on) {
+      nodes.add(id);
+      return;
+    }
+    nodes.delete(id);
+    // The same gesture may start a brush after hover ends, or commit after preview clears.
+    if (deferred && !isInspecting()) queueMicrotask(maybeFlushDeferred);
+  }
+
   function maybeFlushDeferred() {
     if (!deferred || isInspecting() || disposed) return;
     const item = deferred;
@@ -734,20 +740,10 @@ export function mount(host: HTMLElement, view: BoundView, options: MountOptions 
         if (ready && active === candidate) select(r);
       },
       onHoverNode: (id, on) => {
-        if (active !== candidate) return;
-        if (on) hovered.add(id);
-        else {
-          hovered.delete(id);
-          maybeFlushDeferred();
-        }
+        if (active === candidate) inspect(hovered, id, on);
       },
       onBrushNode: (id, on) => {
-        if (active !== candidate) return;
-        if (on) brushing.add(id);
-        else {
-          brushing.delete(id);
-          maybeFlushDeferred();
-        }
+        if (active === candidate) inspect(brushing, id, on);
       }
     });
     ready = true;
