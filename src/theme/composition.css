@@ -7,6 +7,33 @@
   color: var(--color-text-primary);
   background: var(--color-surface);
   overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+[hidden] {
+  display: none !important;
+}
+:host([data-refreshing])::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--color-text-brand), transparent);
+  background-size: 200% 100%;
+  animation: scope-sweep var(--scope-chart-motion-loading) ease-in-out infinite;
+}
+@keyframes scope-sweep {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :host([data-refreshing])::after {
+    animation: none;
+    background: var(--color-text-brand);
+    opacity: 0.5;
+  }
 }
 .row,
 .column {
@@ -24,6 +51,21 @@
 .row > * {
   flex: 1 1 280px;
 }
+.grid {
+  display: grid;
+  grid-template-columns: repeat(var(--scope-grid-cols, 12), minmax(0, 1fr));
+  gap: var(--scope-chart-space-panel);
+  min-width: 0;
+}
+.grid > * {
+  grid-column: span var(--scope-grid-span, var(--scope-grid-cols, 12));
+  min-width: 0;
+}
+@container (max-width: 640px) {
+  .grid > * {
+    grid-column: 1 / -1;
+  }
+}
 .column > .text:first-child:has(+ :is(.chart, .table)) {
   font-size: var(--scope-chart-font-size-title);
   font-weight: var(--scope-chart-font-weight-strong);
@@ -31,6 +73,84 @@
 .chart,
 .table {
   min-width: 0;
+}
+:host([data-surface="cards"]) .chart[data-node],
+:host([data-surface="cards"]) .table[data-node] {
+  border: 1px solid var(--color-border-light);
+  border-radius: 8px;
+  padding: var(--scope-chart-space-panel);
+  background: var(--color-surface);
+}
+.panel-head {
+  margin-bottom: var(--scope-chart-space-inline);
+  min-width: 0;
+}
+.panel-title {
+  font-size: var(--scope-chart-font-size-title);
+  font-weight: var(--scope-chart-font-weight-strong);
+  line-height: 1.35;
+}
+.panel-desc {
+  margin: 2px 0 0;
+  font-size: var(--scope-chart-font-size-control);
+  color: var(--color-text-secondary);
+}
+.legend {
+  margin-top: var(--scope-chart-space-inline);
+  padding-top: var(--scope-chart-space-inline);
+  border-top: 1px solid var(--color-border-light);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--scope-chart-space-inline);
+  flex-wrap: wrap;
+}
+.legend-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  flex: 1;
+  min-width: 0;
+}
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--color-border-light);
+  color: var(--color-text-primary);
+  font-size: var(--scope-chart-font-size-control);
+  white-space: nowrap;
+}
+.legend-item:hover {
+  background: var(--color-surface-hover);
+}
+.legend-item[aria-pressed="false"] {
+  opacity: 0.4;
+}
+.legend-swatch {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex: none;
+}
+.legend-name {
+  font-weight: var(--scope-chart-font-weight-strong);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+.legend-reading {
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.legend-reading:first-of-type {
+  color: var(--color-text-primary);
+}
+.legend-reset {
+  font-size: var(--scope-chart-font-size-control);
+  color: var(--color-text-brand);
 }
 .table > .table {
   overflow: auto;
@@ -58,6 +178,13 @@ th {
 }
 .number {
   text-align: end;
+}
+td.bar {
+  background: linear-gradient(
+    to left,
+    color-mix(in srgb, var(--color-chart-series-1) 16%, transparent) var(--bar, 0%),
+    transparent var(--bar, 0%)
+  );
 }
 .null,
 .date {

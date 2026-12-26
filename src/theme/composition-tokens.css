@@ -10,6 +10,7 @@
   --color-surface-pressed: light-dark(rgba(0, 0, 0, 0.075), #374252);
   --color-border: light-dark(rgba(0, 0, 0, 0.12), #465362);
   --color-border-light: light-dark(rgba(0, 0, 0, 0.06), #333d4b);
+  --color-chart-series-1: light-dark(#418be6, #4993ee);
   --scope-chart-space-micro: 2px;
   --scope-chart-space-inline: 6px;
   --scope-chart-space-reading: 10px;
@@ -20,6 +21,7 @@
   --scope-chart-font-size-control: calc(12px * var(--scope-chart-font-scale));
   --scope-chart-font-scale: 1;
   --scope-chart-font-weight-strong: 600;
+  --scope-chart-motion-loading: 1800ms;
   --scope-chart-focus-width: 2px;
   --scope-report-height: 240px;
 }

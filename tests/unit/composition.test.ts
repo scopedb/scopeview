@@ -167,3 +167,163 @@ it('styles static table labels and numeric alignment without exporting action co
   expect(svg).toMatch(/text-anchor="end"[^>]*>9007199254740993</);
   expect(svg).not.toContain('#7535ab');
 });
+
+it('validates bento grids, panel metadata, safe chart options, unit families, and barFields', () => {
+  const valid = parseViewSpec({
+    version: 1,
+    root: {
+      id: 'dash',
+      kind: 'grid',
+      columns: 12,
+      children: [
+        {
+          ...line,
+          id: 'c1',
+          span: 6,
+          title: 'Request Rate',
+          description: 'Aligned 1s buckets',
+          height: 220,
+          legend: ['last', 'max'],
+          options: {
+            stack: true,
+            yAxis: { min: '0', softMax: '100' },
+            thresholds: [{ value: '80', label: 'Warn', tone: 'warning' }],
+            annotations: [{ time: '1970-01-01T00:00:02Z', label: 'Deploy' }]
+          }
+        },
+        {
+          ...table,
+          id: 't1',
+          span: 6,
+          title: 'Details',
+          barFields: ['count']
+        }
+      ]
+    }
+  });
+  expect(valid.root.kind).toBe('grid');
+
+  // Span rules and grid column bounds
+  expect(() => parseViewSpec(spec({ ...line, span: 6 }))).toThrow(/root\.children\[0\]\.span/);
+  expect(() =>
+    parseViewSpec({
+      version: 1,
+      root: { id: 'g', kind: 'grid', columns: 6, children: [{ ...line, span: 7 }] }
+    })
+  ).toThrow(/root\.children\[0\]\.span/);
+  expect(() =>
+    parseViewSpec({ version: 1, root: { id: 'g', kind: 'grid', columns: 13, children: [line] } })
+  ).toThrow(/root\.columns/);
+
+  // Height and legend bounds
+  expect(() => parseViewSpec(spec({ ...line, height: 80 }))).toThrow(/root\.children\[0\]\.height/);
+  expect(() => parseViewSpec(spec({ ...line, height: 1500 }))).toThrow(/height/);
+  expect(() => parseViewSpec(spec({ ...line, legend: [] as never }))).toThrow(/legend/);
+  expect(() => parseViewSpec(spec({ ...line, legend: ['last', 'last'] }))).toThrow(/Duplicate/);
+
+  // Disallowed interactive / URL / chrome chart options stay rejected on untrusted ViewSpecs
+  for (const unsafeOption of [
+    { rowLinks: { a: 'https://example.com' } },
+    { interactive: false },
+    { presentation: 'sparkline' },
+    { rowSparklines: { a: ['1', '2'] } },
+    { values: [{ field: 'count', unitFamily: 'bytes-iec' }] },
+    { sql: 'SELECT 1' }
+  ]) {
+    expect(() => parseViewSpec(spec({ ...line, options: unsafeOption as never }))).toThrow(
+      /root\.children\[0\]\.options/
+    );
+  }
+
+  // Unit family and divisor validation on snapshot()
+  const byteData: ResultSet = {
+    fields: [
+      { name: 'time', data_type: 'timestamp' },
+      { name: 'bytes', data_type: 'number' },
+      { name: 'host', data_type: 'string' }
+    ],
+    rows: [
+      ['1970-01-01T00:00:00Z', '1024', 'mac'],
+      ['1970-01-01T00:00:01Z', '2097152', 'linux']
+    ]
+  };
+  expect(() =>
+    snapshot(byteData, {
+      scope: 's',
+      revision: '1',
+      units: [{ field: 'bytes', divisor: '1024', unitFamily: 'bytes-iec' }]
+    })
+  ).toThrow(/not both/);
+  expect(() =>
+    snapshot(byteData, {
+      scope: 's',
+      revision: '1',
+      units: [{ field: 'bytes', unit: 'B', unitFamily: 'bytes-iec' }]
+    })
+  ).toThrow(/unitFamily/);
+
+  const byteSnap = snapshot(byteData, {
+    scope: 's',
+    revision: '1',
+    units: [{ field: 'bytes', unitFamily: 'bytes-iec', decimals: 1 }]
+  });
+  // barFields must reference a visible numeric column
+  expect(() =>
+    bind(spec({ id: 't', kind: 'table', source: 'b', fields: ['host'], barFields: ['host'] }), {
+      b: byteSnap
+    })
+  ).toThrow(/barFields\[0\]/);
+  expect(() =>
+    bind(spec({ id: 't', kind: 'table', source: 'b', fields: ['host'], barFields: ['bytes'] }), {
+      b: byteSnap
+    })
+  ).toThrow(/barFields\[0\]/);
+
+  // Bento grid SVG export renders panel titles, unique ids, and QuantityDisplay cells
+  const gridView = bind(
+    {
+      version: 1,
+      root: {
+        id: 'bento',
+        kind: 'grid',
+        columns: 12,
+        children: [
+          {
+            id: 'mem',
+            kind: 'chart',
+            source: 'b',
+            span: 6,
+            title: 'Memory <RSS>',
+            spec: { visualization: 'line', encoding: { x: 'time', y: ['bytes'] } },
+            options: { thresholds: [{ value: '1048576', label: '1 MiB', tone: 'warning' }] }
+          },
+          {
+            id: 'mem2',
+            kind: 'chart',
+            source: 'b',
+            span: 6,
+            title: 'Memory Copy',
+            spec: { visualization: 'bar', encoding: { x: 'time', y: ['bytes'] } }
+          },
+          {
+            id: 'hosts',
+            kind: 'table',
+            source: 'b',
+            span: 12,
+            title: 'Host Breakdown',
+            fields: ['host', 'bytes'],
+            barFields: ['bytes']
+          }
+        ]
+      }
+    },
+    { b: byteSnap }
+  );
+  const svg = renderViewToSvg(gridView, { width: 960, height: 480 });
+  expect(svg).toContain('Memory &lt;RSS&gt;');
+  expect(svg).toContain('Host Breakdown');
+  expect(svg).toContain('1.0 KiB');
+  expect(svg).toContain('2.0 MiB');
+  const ids = [...svg.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+  expect(new Set(ids).size).toBe(ids.length);
+});

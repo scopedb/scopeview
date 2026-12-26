@@ -368,3 +368,341 @@ test('the host can clear a composed selection once without disposing the surface
     null
   ]);
 });
+
+test('bento grid cards reconcile in place with solo legend state, unit formatting, and barFields', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts',
+      browser = '/src/browser.ts';
+    const { bind, snapshot } = await import(entry);
+    const { mount } = await import(browser);
+    const host = document.createElement('div');
+    host.id = 'dash';
+    document.body.append(host);
+    const makeSeries = (rev: string, mult: number) =>
+      snapshot(
+        {
+          fields: [
+            { name: 'time', data_type: 'timestamp' },
+            { name: 'host', data_type: 'string' },
+            { name: 'bytes', data_type: 'number' }
+          ],
+          rows: [
+            ['2026-01-01T00:00:00Z', 'alpha', String(1024 * mult)],
+            ['2026-01-01T00:01:00Z', 'alpha', String(2048 * mult)],
+            ['2026-01-01T00:00:00Z', 'beta', String(4096 * mult)],
+            ['2026-01-01T00:01:00Z', 'beta', String(4096 * mult)]
+          ]
+        },
+        {
+          scope: 'fleet',
+          revision: rev,
+          units: [{ field: 'bytes', unitFamily: 'bytes-iec', decimals: 1 }],
+          semantics: {
+            time: {
+              kind: 'buckets',
+              field: 'time',
+              intervalMs: 60000,
+              window: {
+                start: Date.parse('2026-01-01T00:00:00Z'),
+                end: Date.parse('2026-01-01T00:02:00Z')
+              },
+              coverage: 'complete'
+            }
+          }
+        }
+      );
+    const viewSpec = {
+      version: 1 as const,
+      root: {
+        id: 'grid',
+        kind: 'grid' as const,
+        columns: 12,
+        children: [
+          {
+            id: 'mem',
+            kind: 'chart' as const,
+            source: 'fleet',
+            span: 6,
+            linkTime: 't',
+            title: 'Memory RSS',
+            description: 'Live per-host bytes',
+            height: 180,
+            legend: ['last', 'max'] as ('last' | 'max')[],
+            spec: {
+              visualization: 'line' as const,
+              encoding: { x: 'time', y: ['bytes'], series: 'host' }
+            },
+            options: { thresholds: [{ value: '3072', label: 'Warn', tone: 'warning' as const }] }
+          },
+          {
+            id: 'hosts',
+            kind: 'table' as const,
+            source: 'fleet',
+            span: 6,
+            title: 'Host Table',
+            fields: ['host', 'bytes'],
+            barFields: ['bytes']
+          }
+        ]
+      }
+    };
+    const v1 = bind(viewSpec, { fleet: makeSeries('1', 1) });
+    const v2 = bind(viewSpec, { fleet: makeSeries('2', 2) });
+    const ui = mount(host, v1, { surface: 'cards' });
+    (window as unknown as Record<string, unknown>).dash = { ui, v1, v2 };
+  });
+
+  const dash = page.locator('#dash');
+  await expect(dash.locator('> .scopeview-view')).toHaveAttribute('data-surface', 'cards');
+  await expect(dash.locator('[data-node=mem] .panel-title')).toHaveText('Memory RSS');
+  await expect(dash.locator('[data-node=mem] .panel-desc')).toHaveText('Live per-host bytes');
+  await expect(dash.locator('[data-node=mem] .canvas')).toHaveCSS('height', '180px');
+  await expect(dash.locator('[data-node=hosts] td.bar').first()).toHaveText('1.0 KiB');
+  await expect(dash.locator('[data-node=hosts] td.bar').nth(2)).toHaveText('4.0 KiB');
+
+  // Solo 'alpha' in the legend
+  const alphaBtn = dash.locator('[data-node=mem] .legend-item', { hasText: 'alpha' });
+  const betaBtn = dash.locator('[data-node=mem] .legend-item', { hasText: 'beta' });
+  await alphaBtn.click();
+  await expect(alphaBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(betaBtn).toHaveAttribute('aria-pressed', 'false');
+  await expect(dash.locator('[data-node=mem] .legend-reset')).toHaveText('Show all');
+
+  // Reconcile in place: same <canvas> element identity AND hidden series survive update()
+  const sameCanvas = await page.evaluate(async () => {
+    const w = window as unknown as {
+      dash: { ui: MountedView; v2: BoundView };
+    };
+    const getCanvas = () =>
+      document
+        .querySelector('#dash > .scopeview-view')!
+        .shadowRoot!.querySelector('[data-node=mem] .scopeview-view')!
+        .shadowRoot!.querySelector('canvas');
+    const before = getCanvas();
+    const ok = await w.dash.ui.update(w.dash.v2);
+    const after = getCanvas();
+    return ok && before !== null && before === after;
+  });
+  expect(sameCanvas).toBe(true);
+  await expect(dash.locator('[data-node=hosts] td.bar').first()).toHaveText('2.0 KiB');
+  await expect(betaBtn).toHaveAttribute('aria-pressed', 'false');
+
+  // Show all restores every series
+  await dash.locator('[data-node=mem] .legend-reset').click();
+  await expect(betaBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(dash.locator('[data-node=mem] .legend-reset')).toHaveCount(0);
+
+  // Container query collapses grid cleanly below 640px without horizontal overflow
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
+
+test('linked hover cursor, brush range selection, refreshing bar, and hover-pause deferral work together', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await page.evaluate(async () => {
+    const entry = '/src/index.ts',
+      browser = '/src/browser.ts';
+    const { bind, snapshot } = await import(entry);
+    const { mount } = await import(browser);
+    const host = document.createElement('div');
+    host.id = 'live';
+    document.body.append(host);
+    const base = Date.parse('2026-01-01T00:00:00Z');
+    const makeSnap = (scope: string, rev: string, offset: number) =>
+      snapshot(
+        {
+          fields: [
+            { name: 't', data_type: 'timestamp' },
+            { name: 'v', data_type: 'number' }
+          ],
+          rows: Array.from({ length: 10 }, (_, i) => [
+            new Date(base + i * 60000).toISOString(),
+            String(offset + i * 5)
+          ])
+        },
+        {
+          scope,
+          revision: rev,
+          semantics: {
+            time: {
+              kind: 'buckets',
+              field: 't',
+              intervalMs: 60000,
+              window: { start: base, end: base + 10 * 60000 },
+              coverage: 'complete'
+            }
+          }
+        }
+      );
+    const viewSpec = {
+      version: 1 as const,
+      root: {
+        id: 'g',
+        kind: 'grid' as const,
+        columns: 12,
+        children: [
+          {
+            id: 'cpu',
+            kind: 'chart' as const,
+            source: 'cpu',
+            span: 6,
+            linkTime: 'sync',
+            height: 180,
+            spec: { visualization: 'line' as const, encoding: { x: 't', y: ['v'] } }
+          },
+          {
+            id: 'mem',
+            kind: 'chart' as const,
+            source: 'mem',
+            span: 6,
+            linkTime: 'sync',
+            height: 180,
+            spec: { visualization: 'line' as const, encoding: { x: 't', y: ['v'] } }
+          }
+        ]
+      }
+    };
+    const v1 = bind(viewSpec, { cpu: makeSnap('cpu', '1', 10), mem: makeSnap('mem', '1', 20) });
+    const v2 = bind(viewSpec, { cpu: makeSnap('cpu', '2', 50), mem: makeSnap('mem', '2', 60) });
+    const v3 = bind(viewSpec, { cpu: makeSnap('cpu', '3', 80), mem: makeSnap('mem', '3', 90) });
+    const cursors: { timeMs: number | null; linkTime: string }[] = [];
+    const ranges: unknown[] = [];
+    const pendingLog: boolean[] = [];
+    const ui = mount(host, v1, {
+      onCursorChange: (c: { timeMs: number | null; linkTime: string }) => cursors.push(c),
+      onRangeSelect: (r: unknown) => ranges.push(r),
+      onPendingChange: (p: boolean) => pendingLog.push(p)
+    });
+    (window as unknown as Record<string, unknown>).live = {
+      ui,
+      v1,
+      v2,
+      v3,
+      cursors,
+      ranges,
+      pendingLog
+    };
+  });
+
+  // 1. Non-blocking refreshing indicator
+  await page.evaluate(() => {
+    const w = window as unknown as { live: { ui: MountedView } };
+    w.live.ui.refreshing = true;
+  });
+  const liveView = page.locator('#live > .scopeview-view');
+  await expect(liveView).toHaveAttribute('data-refreshing', '');
+  await expect(liveView).toHaveAttribute('aria-busy', 'true');
+
+  // 2. Hover chart A -> linked cursor fires, and deferWhileInspecting holds v2 until pointer leaves
+  const cpuCanvas = page.locator('#live [data-node=cpu] .canvas');
+  const box = (await cpuCanvas.boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as unknown as {
+          live: { cursors: { timeMs: number | null; linkTime: string }[] };
+        };
+        return w.live.cursors.find((c) => c.timeMs !== null) ?? null;
+      })
+    )
+    .toMatchObject({ linkTime: 'sync', timeMs: expect.any(Number) });
+
+  const deferredState = await page.evaluate(async () => {
+    const w = window as unknown as {
+      live: {
+        ui: MountedView;
+        v1: BoundView;
+        v2: BoundView;
+        pendingLog: boolean[];
+        promise?: Promise<boolean>;
+      };
+    };
+    w.live.promise = w.live.ui.update(w.live.v2, { deferWhileInspecting: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    return {
+      pending: w.live.ui.pendingUpdate,
+      stillV1: w.live.ui.current === w.live.v1,
+      pendingLog: [...w.live.pendingLog]
+    };
+  });
+  expect(deferredState).toEqual({ pending: true, stillV1: true, pendingLog: [true] });
+
+  // Leaving the chart automatically commits the deferred v2 update and clears cursor
+  await page.mouse.move(5, 5);
+  const flushed = await page.evaluate(async () => {
+    const w = window as unknown as {
+      live: { ui: MountedView; v2: BoundView; promise: Promise<boolean>; pendingLog: boolean[] };
+    };
+    const committed = await w.live.promise;
+    return {
+      committed,
+      pending: w.live.ui.pendingUpdate,
+      nowV2: w.live.ui.current === w.live.v2,
+      pendingLog: [...w.live.pendingLog]
+    };
+  });
+  expect(flushed).toEqual({
+    committed: true,
+    pending: false,
+    nowV2: true,
+    pendingLog: [true, false]
+  });
+
+  // 3. Explicit flushPending() commits immediately even while hovering
+  await page.mouse.move(box.x + box.width * 0.6, box.y + box.height * 0.5);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as unknown as {
+          live: { cursors: { timeMs: number | null }[] };
+        };
+        return w.live.cursors.at(-1)?.timeMs ?? null;
+      })
+    )
+    .not.toBeNull();
+  const manualFlush = await page.evaluate(async () => {
+    const w = window as unknown as { live: { ui: MountedView; v3: BoundView } };
+    const p = w.live.ui.update(w.live.v3, { deferWhileInspecting: true });
+    await Promise.resolve();
+    await Promise.resolve();
+    const ok = w.live.ui.flushPending();
+    return { ok, resolved: await p, nowV3: w.live.ui.current === w.live.v3 };
+  });
+  expect(manualFlush).toEqual({ ok: true, resolved: true, nowV3: true });
+
+  // 4. Brush-to-Zoom drag emits snapped ComposedRangeSelection
+  await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * 0.5, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const w = window as unknown as { live: { ranges: unknown[] } };
+        return w.live.ranges.at(-1) ?? null;
+      })
+    )
+    .toMatchObject({
+      node: 'cpu',
+      source: 'cpu',
+      linkTime: 'sync',
+      scope: 'cpu',
+      revision: '3',
+      range: { start: expect.any(Number), end: expect.any(Number) }
+    });
+  const validRange = await page.evaluate(() => {
+    const w = window as unknown as {
+      live: { ranges: { range: { start: number; end: number } }[] };
+    };
+    const r = w.live.ranges.at(-1)!.range;
+    return r.end > r.start;
+  });
+  expect(validRange).toBe(true);
+});
