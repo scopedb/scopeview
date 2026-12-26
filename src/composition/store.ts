@@ -1,12 +1,19 @@
 import type { ChartFieldRef, ResultRow } from '../data/result.js';
+import type { QuantityDisplay } from '../data/semantics.js';
 import type { CompiledChart } from '../families/metrics/document.js';
-import type { BoundView, Snapshot, ViewNode, Reading } from './types.js';
+import type { BoundView, Reading, Snapshot, ViewNode } from './types.js';
 
 export interface Leaf {
   node: Extract<ViewNode, { kind: 'table' | 'chart' }>;
   snapshot: Snapshot;
   chart?: CompiledChart;
-  columns: { index: number; label: string; field: ChartFieldRef }[];
+  columns: {
+    index: number;
+    label: string;
+    field: ChartFieldRef;
+    display?: QuantityDisplay;
+  }[];
+  barIndices?: ReadonlySet<number>;
   rows: readonly ResultRow[];
   step?: number;
   timeField?: ChartFieldRef;

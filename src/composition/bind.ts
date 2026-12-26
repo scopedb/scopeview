@@ -1,13 +1,20 @@
-import { fail, object, text } from '../data/validation.js';
 import type { ChartFieldInput, ChartFieldRef, ResultRow, ResultSet } from '../data/result.js';
-import { buildChartDataset } from '../families/metrics/dataset.js';
-import { fieldRef } from '../families/metrics/spec.js';
+import type { QuantityDisplay, ResultSemantics } from '../data/semantics.js';
 import { parseResultTimestamp } from '../data/time.js';
-import type { ResultSemantics } from '../data/semantics.js';
-import { parseMetricSpec, parseResult, parseSemantics, ref } from '../families/metrics/parse.js';
-import { compileChartDocument, type CompiledChart } from '../families/metrics/document.js';
+import { resolveUnitFamily } from '../data/unit-format.js';
+import { fail, object, text } from '../data/validation.js';
+import { buildChartDataset } from '../families/metrics/dataset.js';
+import { type CompiledChart, compileChartDocument } from '../families/metrics/document.js';
+import {
+  parseChartOptions,
+  parseMetricSpec,
+  parseResult,
+  parseSemantics,
+  ref
+} from '../families/metrics/parse.js';
+import { fieldRef } from '../families/metrics/spec.js';
 import { parseViewSpec, within } from './spec.js';
-import { viewPlans, type Leaf } from './store.js';
+import { type Leaf, viewPlans } from './store.js';
 import type {
   Bindings,
   BoundView,
@@ -22,7 +29,7 @@ interface Data {
   data: ResultSet;
   fields: ChartFieldRef[];
   semantics?: ResultSemantics;
-  units: Map<number, string>;
+  units: Map<number, QuantityDisplay>;
   timeIndex?: number;
   buckets?: Map<number, ResultRow[]>;
   charts: Map<string, CompiledChart>;
@@ -57,11 +64,48 @@ export function snapshot(result: ResultSet, options: SnapshotOptions): Snapshot 
     fail('units', 'Expected a bounded unit list.');
   for (const [i, u] of units.entries()) {
     const path = `units[${i}]`;
-    object(u, path, ['field', 'unit']);
-    const index = column(d, u.field, `${path}.field`);
+    const item = object(u, path, ['field', 'unit', 'divisor', 'decimals', 'unitFamily']);
+    const index = column(d, item.field as ChartFieldInput, `${path}.field`);
     if (fields[index].data_type !== 'number' || d.units.has(index))
       fail(path, 'Expected a distinct numeric field.');
-    d.units.set(index, text(u.unit, `${path}.unit`, true));
+    if (
+      item.unit === undefined &&
+      item.divisor === undefined &&
+      item.unitFamily === undefined &&
+      item.decimals === undefined
+    )
+      fail(path, 'Expected unit, divisor, decimals or unitFamily.');
+    if (item.divisor !== undefined && item.unitFamily !== undefined)
+      fail(path, 'Specify either divisor or unitFamily, not both.');
+    let divisor: string | undefined;
+    if (item.divisor !== undefined) {
+      divisor = text(item.divisor, `${path}.divisor`, true);
+      if (!/^[1-9]\d*$/.test(divisor) || !Number.isFinite(Number(divisor)))
+        fail(`${path}.divisor`, 'Expected a finite positive integer string.');
+    }
+    const unitFamily =
+      item.unitFamily === undefined
+        ? undefined
+        : resolveUnitFamily(item.unitFamily, `${path}.unitFamily`);
+    if (unitFamily !== undefined && item.unit !== undefined)
+      fail(`${path}.unit`, 'unitFamily selects units automatically.');
+    if (
+      item.decimals !== undefined &&
+      (!Number.isInteger(item.decimals) ||
+        (item.decimals as number) < 0 ||
+        (item.decimals as number) > 8)
+    )
+      fail(`${path}.decimals`, 'Expected an integer between 0 and 8.');
+    // Precision without scaling uses the same fixed-point path as an explicit divisor.
+    if (item.decimals !== undefined && !unitFamily) divisor ??= '1';
+    const unit = item.unit === undefined ? undefined : text(item.unit, `${path}.unit`, true);
+    d.units.set(index, {
+      field: fields[index],
+      ...(unit === undefined ? {} : { unit }),
+      ...(divisor === undefined ? {} : { divisor }),
+      ...(unitFamily === undefined ? {} : { unitFamily }),
+      ...(item.decimals === undefined ? {} : { decimals: item.decimals as number })
+    });
   }
   const time = semantics?.time;
   if (time) {
@@ -92,7 +136,12 @@ export function snapshot(result: ResultSet, options: SnapshotOptions): Snapshot 
 }
 
 function chartFor(d: Data, node: Extract<ViewNode, { kind: 'chart' }>) {
-  const key = JSON.stringify(node.spec);
+  const key = JSON.stringify([
+    node.spec,
+    node.options ?? null,
+    node.title ?? null,
+    node.description ?? null
+  ]);
   const cached = d.charts.get(key);
   if (cached) return cached;
   const spec = parseMetricSpec(node.spec, d.data.fields);
@@ -102,16 +151,24 @@ function chartFor(d: Data, node: Extract<ViewNode, { kind: 'chart' }>) {
     'x' in spec.encoding &&
     ['bar', 'area', 'line'].includes(spec.visualization) &&
     column(d, spec.encoding.x, 'spec.encoding.x') === d.timeIndex;
-  const values = Array.from(d.units, ([index, unit]) => ({ field: d.fields[index], unit }));
+  const values = Array.from(d.units.values());
+  const parsedOptions = node.options ? parseChartOptions(node.options, d.data.fields) : undefined;
+  const options = {
+    ...parsedOptions,
+    ...(values.length ? { values } : {}),
+    ...(timed && parsedOptions?.timeZone === undefined ? { timeZone: 'UTC' } : {})
+  };
   const chart = compileChartDocument({
     version: 1,
     data: d.data,
     spec,
+    ...(node.title === undefined ? {} : { title: node.title }),
+    ...(node.description === undefined ? {} : { description: node.description }),
     ...(timed ? { semantics: d.semantics } : {}),
-    options: { ...(values.length ? { values } : {}), ...(timed ? { timeZone: 'UTC' } : {}) }
+    ...(Object.keys(options).length ? { options } : {})
   });
   // Keep only a small set of compiled mappings alive per reusable snapshot.
-  if (d.charts.size >= 8) d.charts.delete(d.charts.keys().next().value!);
+  if (d.charts.size >= 16) d.charts.delete(d.charts.keys().next().value!);
   d.charts.set(key, chart);
   return chart;
 }
@@ -124,34 +181,64 @@ function bindLeaf(node: Leaf['node'], sources: Bindings): Leaf {
     node.kind === 'table'
       ? node.fields.map((field, i) => column(d, field, `fields[${i}]`))
       : d.fields.map((_, i) => i);
+  let barIndices: Set<number> | undefined;
+  if (node.kind === 'table' && node.barFields?.length) {
+    const allowed = new Set(indices);
+    barIndices = new Set();
+    for (const [i, field] of node.barFields.entries()) {
+      const idx = column(d, field, `barFields[${i}]`);
+      if (!allowed.has(idx) || d.fields[idx].data_type !== 'number')
+        fail(`barFields[${i}]`, 'Expected a visible numeric table column.');
+      barIndices.add(idx);
+    }
+  }
   const dataset = buildChartDataset(d.data);
   const columns = indices.map((index) => {
     const field = d.fields[index],
-      unit = d.units.get(index);
-    return { index, field, label: dataset.columns[index].label + (unit ? ` (${unit})` : '') };
+      display = d.units.get(index);
+    const inline = display?.unitFamily || display?.divisor;
+    const unitLabel = display?.unit && !inline ? ` (${display.unit})` : '';
+    return {
+      index,
+      field,
+      label: dataset.columns[index].label + unitLabel,
+      ...(inline ? { display } : {})
+    };
   });
   const time = chart ? chart.document.semantics?.time : d.semantics?.time;
   const step = time?.kind === 'buckets' ? time.intervalMs : undefined;
+  const at = (row: ResultRow) => (step ? stamp(row, d.timeIndex!) : null);
   if (node.linkTime && !step) fail('linkTime', 'Expected a bucketed time axis.');
   return {
     node,
     snapshot,
     chart,
     columns,
+    ...(barIndices ? { barIndices } : {}),
     step,
     timeField: step ? d.fields[d.timeIndex!] : undefined,
     window: time?.window,
     rows: d.data.rows,
-    at: (row) => (step ? stamp(row, d.timeIndex!) : null),
-    reading: (rows) => ({
-      node: node.id,
-      source: node.source,
-      scope: snapshot.scope,
-      revision: snapshot.revision,
-      status: 'observed',
-      fields: columns.map((c) => c.field),
-      rows: rows.map((row) => indices.map((i) => row[i]))
-    })
+    at,
+    reading(rows) {
+      const start = rows.length ? at(rows[0]) : null;
+      const interval = start !== null && step ? { start, end: start + step } : undefined;
+      const partial =
+        interval &&
+        time?.kind === 'buckets' &&
+        time.completeThrough !== undefined &&
+        interval.end > time.completeThrough;
+      return {
+        node: node.id,
+        source: node.source,
+        scope: snapshot.scope,
+        revision: snapshot.revision,
+        ...(interval ? { interval } : {}),
+        status: partial ? 'partial' : 'observed',
+        fields: columns.map((c) => c.field),
+        rows: rows.map((row) => indices.map((i) => row[i]))
+      };
+    }
   };
 }
 function read(leaf: Leaf | undefined, at: number): TimeReading | null {
@@ -165,18 +252,9 @@ function read(leaf: Leaf | undefined, at: number): TimeReading | null {
   const start = Math.floor(at / leaf.step) * leaf.step,
     end = start + leaf.step;
   const interval = { start, end };
-  const rows = d.buckets!.get(start) ?? [];
-  const gap = !rows.length && time.gapIntervals?.some((g) => g.start < end && start < g.end);
-  const result = leaf.reading(rows);
-  if (
-    !gap &&
-    time.completeThrough !== undefined &&
-    end > time.completeThrough &&
-    result.status === 'observed'
-  )
-    return { ...result, interval, status: 'partial' };
-  if (rows.length) return { ...result, interval };
-
+  const rows = d.buckets!.get(start);
+  if (rows) return { ...leaf.reading(rows), interval };
+  const gap = time.gapIntervals?.some((g) => g.start < end && start < g.end);
   return {
     node: leaf.node.id,
     source: leaf.node.source,
@@ -190,21 +268,17 @@ function read(leaf: Leaf | undefined, at: number): TimeReading | null {
 export function bind(spec: ViewSpec, sources: Bindings): BoundView {
   const { root } = parseViewSpec(spec);
   object(sources, 'sources');
-  const leaves = new Map<string, Leaf>(),
-    links = new Map<string, number>();
+  const leaves = new Map<string, Leaf>();
   function visit(node: ViewNode, path: string) {
-    if (node.kind === 'group') {
+    if (node.kind === 'group' || node.kind === 'grid') {
       for (const [i, child] of node.children.entries()) visit(child, `${path}.children[${i}]`);
       return;
     }
     if (node.kind === 'text') return;
-    const leaf = within(path, () => bindLeaf(node, sources));
-    if (node.linkTime && leaf.step) {
-      const prior = links.get(node.linkTime);
-      if (prior && prior !== leaf.step) fail(`${path}.linkTime`, 'Incompatible bucket intervals.');
-      links.set(node.linkTime, leaf.step);
-    }
-    leaves.set(node.id, leaf);
+    leaves.set(
+      node.id,
+      within(path, () => bindLeaf(node, sources))
+    );
   }
   visit(root, 'root');
   const view = Object.freeze({

@@ -174,6 +174,15 @@ export async function generateTokens({ check = false } = {}) {
     .join('\n');
   const scalarSources = `${scalarStyles}\n${scalarPalette}`;
   const compositionStyles = await readFile(resolve(root, 'src/theme/composition.css'), 'utf8');
+  // Composed chart legends paint swatches from series and semantic chart palette tokens.
+  const compositionPalette = [
+    ...compiled.css.matchAll(
+      /(--color-chart-(?:series-\d+|semantic-[a-z]+)(?:-line)?|--color-chart-other):/g
+    )
+  ]
+    .map((match) => `var(${match[1]})`)
+    .join('\n');
+  const compositionSources = `${compositionStyles}\n${compositionPalette}`;
   const headlessStyles =
     (await readFile(resolve(root, 'src/theme/headless.css'), 'utf8')) +
     '\n' +
@@ -199,7 +208,7 @@ export async function generateTokens({ check = false } = {}) {
     ['src/theme/tokens.css', compiled.css],
     ['src/theme/scalar-tokens.css', tokenSubset(compiled.css, scalarSources)],
     ['src/theme/headless-tokens.css', baseTokens],
-    ['src/theme/composition-tokens.css', tokenSubset(compiled.css, compositionStyles)],
+    ['src/theme/composition-tokens.css', tokenSubset(compiled.css, compositionSources)],
     ['src/theme/metric-tokens.css', metricTokens],
     ['src/theme/visual-tokens.ts', compiled.runtime]
   ]) {

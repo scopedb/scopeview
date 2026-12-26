@@ -116,7 +116,7 @@ function parseValues(input: unknown): readonly ScalarValue[] {
   });
 }
 
-function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
+function content(values: readonly ScalarValue[], locale: string, format: typeof formatQuantity) {
   if (!values.length) {
     const empty = node('span', 'value-label', ABSENCE_EMPTY);
     empty.setAttribute('role', 'status');
@@ -125,7 +125,7 @@ function content(values: readonly ScalarValue[], locale = DEFAULT_LOCALE) {
   return values.map(({ value, label, display, delta, sparkline }) => {
     const group = node('div', 'value');
     if (label) group.append(node('span', 'value-label', label));
-    const number = node('span', 'value-number', formatQuantity(value, display, locale));
+    const number = node('span', 'value-number', format(value, display, locale));
     if (value !== null) number.title = value;
     group.append(number);
     if (delta) {
@@ -168,9 +168,10 @@ function scalarView<T>(
   value: T,
   options: { theme?: ChartTheme; locale?: string },
   valuesFor: (value: T) => readonly ScalarValue[],
-  localeFor: (value: T) => string = () => options.locale ?? DEFAULT_LOCALE
+  localeFor: (value: T) => string = () => options.locale ?? DEFAULT_LOCALE,
+  format = formatQuantity
 ) {
-  const children = content(valuesFor(value), localeFor(value));
+  const children = content(valuesFor(value), localeFor(value), format);
   const frame = new ViewHost(host, styles, tokens, options.theme);
   frame.element.classList.add('scopeview-scalar');
   frame.element.dataset.state = 'ready';
@@ -181,7 +182,7 @@ function scalarView<T>(
     update(value: T) {
       const next = valuesFor(value);
       frame.assertActive();
-      values.replaceChildren(...content(next, localeFor(value)));
+      values.replaceChildren(...content(next, localeFor(value), format));
     },
     get theme() {
       return frame.theme;
@@ -198,7 +199,8 @@ function scalarView<T>(
 export function aggregateView(
   host: HTMLElement,
   compiled: CompiledChart,
-  options: { theme?: ChartTheme }
+  options: { theme?: ChartTheme },
+  format: typeof formatQuantity
 ) {
   return scalarView(
     host,
@@ -216,7 +218,8 @@ export function aggregateView(
         };
       });
     },
-    (chart) => chart.document.options?.locale ?? DEFAULT_LOCALE
+    (chart) => chart.document.options?.locale ?? DEFAULT_LOCALE,
+    format
   );
 }
 

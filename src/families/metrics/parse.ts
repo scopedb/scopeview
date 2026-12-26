@@ -467,6 +467,270 @@ export function parseSemantics(value: unknown, fields: readonly ResultField[]): 
   return result;
 }
 
+export function parseChartOptions(value: unknown, fields: readonly ResultField[]): ChartOptions;
+export function parseChartOptions(value: unknown): ChartOptions<ChartFieldInput>;
+export function parseChartOptions(
+  value: unknown,
+  fields?: readonly ResultField[]
+): ChartOptions<ChartFieldInput> {
+  const options = object(value, 'options', [
+    'interactive',
+    'colorStrategy',
+    'colorScale',
+    'midpoint',
+    'lowSampleThreshold',
+    'labels',
+    'presentation',
+    'orientation',
+    'values',
+    'colors',
+    'stack',
+    'annotations',
+    'rowSparklines',
+    'rowLinks',
+    'locale',
+    'seriesOrder',
+    'seriesLimit',
+    'thresholds',
+    'seriesMarks',
+    'compare',
+    'yAxis',
+    'timeZone',
+    'waterfallTotals',
+    'waterfallPolarity'
+  ]);
+  const out: ChartOptions<ChartFieldInput> = {};
+  if (options.interactive !== undefined)
+    out.interactive = boolean(options.interactive, 'options.interactive');
+  if (options.locale !== undefined) out.locale = resolveLocale(options.locale, 'options.locale');
+  if (options.timeZone !== undefined)
+    out.timeZone = resolveTimeZone(options.timeZone, 'options.timeZone');
+  if (options.yAxis !== undefined) {
+    const y = object(options.yAxis, 'options.yAxis', ['scale', 'min', 'max', 'softMax']);
+    const scale =
+      y.scale === undefined
+        ? undefined
+        : choice(y.scale, ['linear', 'log', 'symlog'], 'options.yAxis.scale');
+    const min = y.min === undefined ? undefined : numeric(y.min, 'options.yAxis.min');
+    const max = y.max === undefined ? undefined : numeric(y.max, 'options.yAxis.max');
+    const softMax =
+      y.softMax === undefined ? undefined : numeric(y.softMax, 'options.yAxis.softMax');
+    if (min !== undefined && max !== undefined && !(Number(min) < Number(max)))
+      fail('options.yAxis.max', 'Expected max greater than min.');
+    if (scale === 'log' && min !== undefined && !(Number(min) > 0))
+      fail('options.yAxis.min', 'Logarithmic scale requires positive min.');
+    if (scale === 'log' && max !== undefined && !(Number(max) > 0))
+      fail('options.yAxis.max', 'Logarithmic scale requires positive max.');
+    out.yAxis = {
+      ...(scale === undefined ? {} : { scale }),
+      ...(min === undefined ? {} : { min }),
+      ...(max === undefined ? {} : { max }),
+      ...(softMax === undefined ? {} : { softMax })
+    };
+  }
+  if (options.colorStrategy !== undefined)
+    out.colorStrategy = choice(
+      options.colorStrategy,
+      ['auto', 'consistent', 'ranked', 'semantic'],
+      'options.colorStrategy'
+    );
+  if (options.colorScale !== undefined)
+    out.colorScale = choice(options.colorScale, ['sequential', 'diverging'], 'options.colorScale');
+  if (options.midpoint !== undefined) {
+    if (typeof options.midpoint !== 'number' || !Number.isFinite(options.midpoint))
+      fail('options.midpoint', 'Expected a finite number.');
+    out.midpoint = options.midpoint;
+  }
+  if (options.lowSampleThreshold !== undefined) {
+    if (
+      typeof options.lowSampleThreshold !== 'number' ||
+      !Number.isFinite(options.lowSampleThreshold) ||
+      options.lowSampleThreshold < 0
+    )
+      fail('options.lowSampleThreshold', 'Expected a finite non-negative number.');
+    out.lowSampleThreshold = options.lowSampleThreshold;
+  }
+  if (options.presentation !== undefined)
+    out.presentation = choice(options.presentation, ['full', 'sparkline'], 'options.presentation');
+  if (options.labels !== undefined)
+    out.labels = choice(options.labels, ['auto', 'none'], 'options.labels');
+  if (options.stack !== undefined)
+    out.stack = options.stack === 'percent' ? 'percent' : boolean(options.stack, 'options.stack');
+  if (options.seriesOrder !== undefined)
+    out.seriesOrder = list(options.seriesOrder, 'options.seriesOrder', 64).map((name, i) =>
+      string(name, `options.seriesOrder[${i}]`)
+    );
+  if (options.waterfallTotals !== undefined)
+    out.waterfallTotals = list(options.waterfallTotals, 'options.waterfallTotals', 64).map(
+      (name, i) => string(name, `options.waterfallTotals[${i}]`, true)
+    );
+  if (options.waterfallPolarity !== undefined)
+    out.waterfallPolarity = choice(
+      options.waterfallPolarity,
+      ['higher-is-better', 'lower-is-better', 'neutral'],
+      'options.waterfallPolarity'
+    );
+  if (options.seriesLimit !== undefined) {
+    const limit = object(options.seriesLimit, 'options.seriesLimit', ['max', 'otherLabel']);
+    if (!Number.isInteger(limit.max) || Number(limit.max) < 1 || Number(limit.max) > 50)
+      fail('options.seriesLimit.max', 'Expected an integer between 1 and 50.');
+    out.seriesLimit = {
+      max: Number(limit.max),
+      ...(limit.otherLabel === undefined
+        ? {}
+        : { otherLabel: string(limit.otherLabel, 'options.seriesLimit.otherLabel', true) })
+    };
+  }
+  if (options.thresholds !== undefined)
+    out.thresholds = list(options.thresholds, 'options.thresholds', 16).map((entry, i) => {
+      const path = `options.thresholds[${i}]`,
+        t = object(entry, path, ['value', 'to', 'label', 'tone']),
+        value = numeric(t.value, `${path}.value`),
+        to = t.to === undefined ? undefined : numeric(t.to, `${path}.to`);
+      if (to !== undefined && !(Number(to) > Number(value)))
+        fail(`${path}.to`, 'Expected a band end greater than value.');
+      return {
+        value,
+        ...(to === undefined ? {} : { to }),
+        ...(t.label === undefined ? {} : { label: string(t.label, `${path}.label`) }),
+        ...(t.tone === undefined
+          ? {}
+          : {
+              tone: choice(
+                t.tone,
+                ['info', 'warning', 'danger', 'success', 'neutral'],
+                `${path}.tone`
+              )
+            })
+      };
+    });
+  if (options.seriesMarks !== undefined)
+    out.seriesMarks = recordMap(
+      options.seriesMarks,
+      'options.seriesMarks',
+      'Too many series marks.',
+      (value, path) => choice(value, ['bar', 'line', 'area'], path)
+    );
+  if (options.compare !== undefined)
+    out.compare = list(options.compare, 'options.compare', 16).map((entry, i) => {
+      const path = `options.compare[${i}]`,
+        c = object(entry, path, ['field', 'baseline', 'label']);
+      return {
+        field: ref(c.field, `${path}.field`, fields),
+        baseline: ref(c.baseline, `${path}.baseline`, fields),
+        ...(c.label === undefined ? {} : { label: string(c.label, `${path}.label`) })
+      };
+    });
+  if (options.orientation !== undefined)
+    out.orientation = choice(
+      options.orientation,
+      ['vertical', 'horizontal'],
+      'options.orientation'
+    );
+  if (options.values !== undefined) {
+    if (
+      !Array.isArray(options.values) ||
+      options.values.length > (fields?.length ?? DOCUMENT_LIMITS.columns)
+    )
+      fail('options.values', 'Expected a bounded display list.');
+    out.values = options.values.map((value, i) => {
+      const path = `options.values[${i}]`,
+        item = object(value, path, ['field', 'divisor', 'unit', 'decimals', 'unitFamily']);
+      if (item.divisor === undefined && item.unitFamily === undefined)
+        fail(path, 'Expected divisor or unitFamily.');
+      if (item.divisor !== undefined && item.unitFamily !== undefined)
+        fail(path, 'Specify either divisor or unitFamily, not both.');
+      let divisor: string | undefined;
+      if (item.divisor !== undefined) {
+        divisor = string(item.divisor, `${path}.divisor`);
+        if (!/^[1-9]\d*$/.test(divisor) || !Number.isFinite(Number(divisor)))
+          fail(`${path}.divisor`, 'Expected a finite positive integer string.');
+      }
+      const unitFamily =
+        item.unitFamily === undefined
+          ? undefined
+          : resolveUnitFamily(item.unitFamily, `${path}.unitFamily`);
+      if (unitFamily !== undefined && item.unit !== undefined)
+        fail(`${path}.unit`, 'unitFamily selects units automatically.');
+      if (
+        item.decimals !== undefined &&
+        (!Number.isInteger(item.decimals) || Number(item.decimals) < 0 || Number(item.decimals) > 8)
+      )
+        fail(`${path}.decimals`, 'Expected an integer between 0 and 8.');
+      return {
+        field: ref(item.field, `${path}.field`, fields),
+        ...(divisor === undefined ? {} : { divisor }),
+        ...(unitFamily === undefined ? {} : { unitFamily }),
+        ...(item.unit === undefined ? {} : { unit: string(item.unit, `${path}.unit`) }),
+        ...(item.decimals === undefined ? {} : { decimals: Number(item.decimals) })
+      };
+    });
+  }
+  if (options.colors !== undefined) {
+    out.colors = recordMap(options.colors, 'options.colors', 'Too many colors.', parseSafeColor);
+  }
+  if (options.annotations !== undefined) {
+    if (!Array.isArray(options.annotations) || options.annotations.length > 500)
+      fail('options.annotations', 'Expected an array of at most 500 annotations.');
+    out.annotations = options.annotations.map((entry, i) => {
+      const path = `options.annotations[${i}]`;
+      const a = object(entry, path, [
+        'time',
+        'endTime',
+        'label',
+        'description',
+        'kind',
+        'value',
+        'color'
+      ]);
+      const start = timestamp(a.time, `${path}.time`);
+      const time = a.time as string | number;
+      if (a.endTime !== undefined && !(timestamp(a.endTime, `${path}.endTime`) > start))
+        fail(`${path}.endTime`, 'Expected a range end after time.');
+      const value = a.value === undefined ? undefined : numeric(a.value, `${path}.value`);
+      const color = a.color === undefined ? undefined : parseSafeColor(a.color, `${path}.color`);
+      return {
+        time,
+        ...(a.endTime === undefined ? {} : { endTime: a.endTime as string | number }),
+        ...(a.label === undefined ? {} : { label: string(a.label, `${path}.label`) }),
+        ...(a.description === undefined
+          ? {}
+          : { description: string(a.description, `${path}.description`) }),
+        ...(a.kind === undefined
+          ? {}
+          : { kind: choice(a.kind, ['line', 'point'], `${path}.kind`) }),
+        ...(value === undefined ? {} : { value }),
+        ...(color === undefined ? {} : { color })
+      };
+    });
+  }
+  if (options.rowSparklines !== undefined) {
+    out.rowSparklines = recordMap(
+      options.rowSparklines,
+      'options.rowSparklines',
+      'Too many row sparklines.',
+      parseSparklineInput
+    );
+  }
+  if (options.rowLinks !== undefined) {
+    out.rowLinks = recordMap(
+      options.rowLinks,
+      'options.rowLinks',
+      'Too many row links.',
+      (value, path) => {
+        const href = string(value, path, true);
+        if (!isSafeRowHref(href))
+          fail(
+            path,
+            'Expected an http(s) URL or a same-origin site-relative path starting with /.'
+          );
+        return href;
+      }
+    );
+  }
+  return out;
+}
+
 /** Decode untrusted JSON into an owned snapshot. No source object is retained. */
 export function parseChartDocument(value: unknown): ChartDocument {
   const doc = object(value, 'document', [
@@ -490,271 +754,7 @@ export function parseChartDocument(value: unknown): ChartDocument {
   };
   for (const key of ['title', 'description'] as const)
     if (doc[key] !== undefined) result[key] = string(doc[key], key);
-  if (doc.options !== undefined) {
-    const options = object(doc.options, 'options', [
-      'interactive',
-      'colorStrategy',
-      'colorScale',
-      'midpoint',
-      'lowSampleThreshold',
-      'labels',
-      'presentation',
-      'orientation',
-      'values',
-      'colors',
-      'stack',
-      'annotations',
-      'rowSparklines',
-      'rowLinks',
-      'locale',
-      'seriesOrder',
-      'seriesLimit',
-      'thresholds',
-      'seriesMarks',
-      'compare',
-      'yAxis',
-      'timeZone',
-      'waterfallTotals',
-      'waterfallPolarity'
-    ]);
-    const out: ChartOptions = {};
-    result.options = out;
-    if (options.interactive !== undefined)
-      out.interactive = boolean(options.interactive, 'options.interactive');
-    if (options.locale !== undefined) out.locale = resolveLocale(options.locale, 'options.locale');
-    if (options.timeZone !== undefined)
-      out.timeZone = resolveTimeZone(options.timeZone, 'options.timeZone');
-    if (options.yAxis !== undefined) {
-      const y = object(options.yAxis, 'options.yAxis', ['scale', 'min', 'max', 'softMax']);
-      const scale =
-        y.scale === undefined
-          ? undefined
-          : choice(y.scale, ['linear', 'log', 'symlog'], 'options.yAxis.scale');
-      const min = y.min === undefined ? undefined : numeric(y.min, 'options.yAxis.min');
-      const max = y.max === undefined ? undefined : numeric(y.max, 'options.yAxis.max');
-      const softMax =
-        y.softMax === undefined ? undefined : numeric(y.softMax, 'options.yAxis.softMax');
-      if (min !== undefined && max !== undefined && !(Number(min) < Number(max)))
-        fail('options.yAxis.max', 'Expected max greater than min.');
-      if (scale === 'log' && min !== undefined && !(Number(min) > 0))
-        fail('options.yAxis.min', 'Logarithmic scale requires positive min.');
-      if (scale === 'log' && max !== undefined && !(Number(max) > 0))
-        fail('options.yAxis.max', 'Logarithmic scale requires positive max.');
-      out.yAxis = {
-        ...(scale === undefined ? {} : { scale }),
-        ...(min === undefined ? {} : { min }),
-        ...(max === undefined ? {} : { max }),
-        ...(softMax === undefined ? {} : { softMax })
-      };
-    }
-    if (options.colorStrategy !== undefined)
-      out.colorStrategy = choice(
-        options.colorStrategy,
-        ['auto', 'consistent', 'ranked', 'semantic'],
-        'options.colorStrategy'
-      );
-    if (options.colorScale !== undefined)
-      out.colorScale = choice(
-        options.colorScale,
-        ['sequential', 'diverging'],
-        'options.colorScale'
-      );
-    if (options.midpoint !== undefined) {
-      if (typeof options.midpoint !== 'number' || !Number.isFinite(options.midpoint))
-        fail('options.midpoint', 'Expected a finite number.');
-      out.midpoint = options.midpoint;
-    }
-    if (options.lowSampleThreshold !== undefined) {
-      if (
-        typeof options.lowSampleThreshold !== 'number' ||
-        !Number.isFinite(options.lowSampleThreshold) ||
-        options.lowSampleThreshold < 0
-      )
-        fail('options.lowSampleThreshold', 'Expected a finite non-negative number.');
-      out.lowSampleThreshold = options.lowSampleThreshold;
-    }
-    if (options.presentation !== undefined)
-      out.presentation = choice(
-        options.presentation,
-        ['full', 'sparkline'],
-        'options.presentation'
-      );
-    if (options.labels !== undefined)
-      out.labels = choice(options.labels, ['auto', 'none'], 'options.labels');
-    if (options.stack !== undefined)
-      out.stack = options.stack === 'percent' ? 'percent' : boolean(options.stack, 'options.stack');
-    if (options.seriesOrder !== undefined)
-      out.seriesOrder = list(options.seriesOrder, 'options.seriesOrder', 64).map((name, i) =>
-        string(name, `options.seriesOrder[${i}]`)
-      );
-    if (options.waterfallTotals !== undefined)
-      out.waterfallTotals = list(options.waterfallTotals, 'options.waterfallTotals', 64).map(
-        (name, i) => string(name, `options.waterfallTotals[${i}]`, true)
-      );
-    if (options.waterfallPolarity !== undefined)
-      out.waterfallPolarity = choice(
-        options.waterfallPolarity,
-        ['higher-is-better', 'lower-is-better', 'neutral'],
-        'options.waterfallPolarity'
-      );
-    if (options.seriesLimit !== undefined) {
-      const limit = object(options.seriesLimit, 'options.seriesLimit', ['max', 'otherLabel']);
-      if (!Number.isInteger(limit.max) || Number(limit.max) < 1 || Number(limit.max) > 50)
-        fail('options.seriesLimit.max', 'Expected an integer between 1 and 50.');
-      out.seriesLimit = {
-        max: Number(limit.max),
-        ...(limit.otherLabel === undefined
-          ? {}
-          : { otherLabel: string(limit.otherLabel, 'options.seriesLimit.otherLabel', true) })
-      };
-    }
-    if (options.thresholds !== undefined)
-      out.thresholds = list(options.thresholds, 'options.thresholds', 16).map((entry, i) => {
-        const path = `options.thresholds[${i}]`,
-          t = object(entry, path, ['value', 'to', 'label', 'tone']),
-          value = numeric(t.value, `${path}.value`),
-          to = t.to === undefined ? undefined : numeric(t.to, `${path}.to`);
-        if (to !== undefined && !(Number(to) > Number(value)))
-          fail(`${path}.to`, 'Expected a band end greater than value.');
-        return {
-          value,
-          ...(to === undefined ? {} : { to }),
-          ...(t.label === undefined ? {} : { label: string(t.label, `${path}.label`) }),
-          ...(t.tone === undefined
-            ? {}
-            : {
-                tone: choice(
-                  t.tone,
-                  ['info', 'warning', 'danger', 'success', 'neutral'],
-                  `${path}.tone`
-                )
-              })
-        };
-      });
-    if (options.seriesMarks !== undefined)
-      out.seriesMarks = recordMap(
-        options.seriesMarks,
-        'options.seriesMarks',
-        'Too many series marks.',
-        (value, path) => choice(value, ['bar', 'line', 'area'], path)
-      );
-    if (options.compare !== undefined)
-      out.compare = list(options.compare, 'options.compare', 16).map((entry, i) => {
-        const path = `options.compare[${i}]`,
-          c = object(entry, path, ['field', 'baseline', 'label']);
-        return {
-          field: ref(c.field, `${path}.field`, fields),
-          baseline: ref(c.baseline, `${path}.baseline`, fields),
-          ...(c.label === undefined ? {} : { label: string(c.label, `${path}.label`) })
-        };
-      });
-    if (options.orientation !== undefined)
-      out.orientation = choice(
-        options.orientation,
-        ['vertical', 'horizontal'],
-        'options.orientation'
-      );
-    if (options.values !== undefined) {
-      if (!Array.isArray(options.values) || options.values.length > fields.length)
-        fail('options.values', 'Expected a bounded display list.');
-      out.values = options.values.map((value, i) => {
-        const path = `options.values[${i}]`,
-          item = object(value, path, ['field', 'divisor', 'unit', 'decimals', 'unitFamily']);
-        if (item.divisor === undefined && item.unitFamily === undefined)
-          fail(path, 'Expected divisor or unitFamily.');
-        if (item.divisor !== undefined && item.unitFamily !== undefined)
-          fail(path, 'Specify either divisor or unitFamily, not both.');
-        let divisor: string | undefined;
-        if (item.divisor !== undefined) {
-          divisor = string(item.divisor, `${path}.divisor`);
-          if (!/^[1-9]\d*$/.test(divisor) || !Number.isFinite(Number(divisor)))
-            fail(`${path}.divisor`, 'Expected a finite positive integer string.');
-        }
-        const unitFamily =
-          item.unitFamily === undefined
-            ? undefined
-            : resolveUnitFamily(item.unitFamily, `${path}.unitFamily`);
-        if (unitFamily !== undefined && item.unit !== undefined)
-          fail(`${path}.unit`, 'unitFamily selects units automatically.');
-        if (
-          item.decimals !== undefined &&
-          (!Number.isInteger(item.decimals) ||
-            Number(item.decimals) < 0 ||
-            Number(item.decimals) > 8)
-        )
-          fail(`${path}.decimals`, 'Expected an integer between 0 and 8.');
-        return {
-          field: ref(item.field, `${path}.field`, fields),
-          ...(divisor === undefined ? {} : { divisor }),
-          ...(unitFamily === undefined ? {} : { unitFamily }),
-          ...(item.unit === undefined ? {} : { unit: string(item.unit, `${path}.unit`) }),
-          ...(item.decimals === undefined ? {} : { decimals: Number(item.decimals) })
-        };
-      });
-    }
-    if (options.colors !== undefined) {
-      out.colors = recordMap(options.colors, 'options.colors', 'Too many colors.', parseSafeColor);
-    }
-    if (options.annotations !== undefined) {
-      if (!Array.isArray(options.annotations) || options.annotations.length > 500)
-        fail('options.annotations', 'Expected an array of at most 500 annotations.');
-      out.annotations = options.annotations.map((entry, i) => {
-        const path = `options.annotations[${i}]`;
-        const a = object(entry, path, [
-          'time',
-          'endTime',
-          'label',
-          'description',
-          'kind',
-          'value',
-          'color'
-        ]);
-        const start = timestamp(a.time, `${path}.time`);
-        const time = a.time as string | number;
-        if (a.endTime !== undefined && !(timestamp(a.endTime, `${path}.endTime`) > start))
-          fail(`${path}.endTime`, 'Expected a range end after time.');
-        const value = a.value === undefined ? undefined : numeric(a.value, `${path}.value`);
-        const color = a.color === undefined ? undefined : parseSafeColor(a.color, `${path}.color`);
-        return {
-          time,
-          ...(a.endTime === undefined ? {} : { endTime: a.endTime as string | number }),
-          ...(a.label === undefined ? {} : { label: string(a.label, `${path}.label`) }),
-          ...(a.description === undefined
-            ? {}
-            : { description: string(a.description, `${path}.description`) }),
-          ...(a.kind === undefined
-            ? {}
-            : { kind: choice(a.kind, ['line', 'point'], `${path}.kind`) }),
-          ...(value === undefined ? {} : { value }),
-          ...(color === undefined ? {} : { color })
-        };
-      });
-    }
-    if (options.rowSparklines !== undefined) {
-      out.rowSparklines = recordMap(
-        options.rowSparklines,
-        'options.rowSparklines',
-        'Too many row sparklines.',
-        parseSparklineInput
-      );
-    }
-    if (options.rowLinks !== undefined) {
-      out.rowLinks = recordMap(
-        options.rowLinks,
-        'options.rowLinks',
-        'Too many row links.',
-        (value, path) => {
-          const href = string(value, path, true);
-          if (!isSafeRowHref(href))
-            fail(
-              path,
-              'Expected an http(s) URL or a same-origin site-relative path starting with /.'
-            );
-          return href;
-        }
-      );
-    }
-  }
+  if (doc.options !== undefined) result.options = parseChartOptions(doc.options, fields);
   if (doc.semantics !== undefined) result.semantics = parseSemantics(doc.semantics, fields);
   return result;
 }

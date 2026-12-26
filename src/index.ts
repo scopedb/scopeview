@@ -167,6 +167,9 @@ export { parseViewSpec } from './composition/spec.js';
 export type {
   Snapshot,
   SnapshotOptions,
+  SnapshotUnit,
+  ViewChartOptions,
+  ViewLegendOption,
   ViewNode,
   ViewSpec,
   Reading,

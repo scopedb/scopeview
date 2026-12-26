@@ -140,19 +140,18 @@ export function formatQuantity(
   if (raw === null) return ABSENCE_NULL;
   const loc = normalizedLocale(locale);
   const trimmed = raw.trim();
-  if (!display || display.divisor === undefined) {
-    if (!trimmed) return '0';
-    if (/^[+-]?\d+$/.test(trimmed)) return formatInteger(BigInt(trimmed), loc);
-    if (/^0(?:x[\da-f]+|o[0-7]+|b[01]+)$/i.test(trimmed))
-      return formatInteger(BigInt(trimmed), loc);
-    return exactDecimal(trimmed, loc);
+  const suffix = display?.unit ? ` ${display.unit}` : '';
+  if (display?.divisor === undefined) {
+    if (!trimmed) return '0' + suffix;
+    if (/^(?:[+-]?\d+|0x[\da-f]+|0o[0-7]+|0b[01]+)$/i.test(trimmed))
+      return formatInteger(BigInt(trimmed), loc) + suffix;
+    return exactDecimal(trimmed, loc) + suffix;
   }
   if (!/^[1-9]\d*$/.test(display.divisor))
     throw new TypeError('A quantity divisor must be a positive integer.');
   const decimals = display.decimals ?? 2;
   if (!Number.isInteger(decimals) || decimals < 0 || decimals > 8)
     throw new TypeError('Quantity decimals must be between 0 and 8.');
-  const suffix = display.unit ? ` ${display.unit}` : '';
   if (!/^[+-]?\d+$/.test(trimmed))
     return formatScaledNumber(Number(trimmed) / Number(display.divisor), decimals, suffix, loc);
   const n = BigInt(trimmed),
