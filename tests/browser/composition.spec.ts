@@ -463,9 +463,17 @@ test('bento grid cards reconcile in place with solo legend state, unit formattin
   await expect(dash.locator('[data-node=hosts] td.bar').first()).toHaveText('1.0 KiB');
   await expect(dash.locator('[data-node=hosts] td.bar').nth(2)).toHaveText('4.0 KiB');
 
-  // Solo 'alpha' in the legend
+  // Solo 'alpha' in the legend and verify default theme resolves real swatch paint
   const alphaBtn = dash.locator('[data-node=mem] .legend-item', { hasText: 'alpha' });
   const betaBtn = dash.locator('[data-node=mem] .legend-item', { hasText: 'beta' });
+  await expect(alphaBtn.locator('.legend-swatch')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  );
+  await expect(betaBtn.locator('.legend-swatch')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)'
+  );
   await alphaBtn.click();
   await expect(alphaBtn).toHaveAttribute('aria-pressed', 'true');
   await expect(betaBtn).toHaveAttribute('aria-pressed', 'false');
