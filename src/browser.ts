@@ -325,17 +325,21 @@ function renderLegendDom(
     button.setAttribute('aria-pressed', String(!item.hidden));
     button.title = 'Click to solo; Cmd/Ctrl/Shift-click to toggle';
     const swatch = node('span', 'legend-swatch');
-    swatch.style.background = item.lineColor ?? item.color;
+    const paint = item.lineColor ?? item.color;
+    swatch.style.background =
+      item.lineType === 'dashed'
+        ? `repeating-linear-gradient(90deg, ${paint} 0 4px, transparent 4px 6px)`
+        : paint;
     const name = node('span', 'legend-name', item.name);
     button.append(swatch, name);
     for (const col of columns) {
-      button.append(
-        node(
-          'span',
-          'legend-reading',
-          col === columns[0] ? item.readings[col] : `${col} ${item.readings[col]}`
-        )
-      );
+      const reading = node('span', 'legend-reading');
+      if (col === columns[0]) {
+        reading.textContent = item.readings[col];
+      } else {
+        reading.append(node('span', 'legend-stat-key', col), item.readings[col]);
+      }
+      button.append(reading);
     }
     button.addEventListener('click', (event) => {
       const mode = event.metaKey || event.ctrlKey || event.shiftKey ? 'toggle' : 'isolate';

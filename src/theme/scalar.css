@@ -12,6 +12,7 @@
 .value {
   display: flex;
   flex-direction: column;
+  flex: var(--scope-scalar-item-flex, 0 1 auto);
   min-width: 0;
   max-width: 100%;
 }
